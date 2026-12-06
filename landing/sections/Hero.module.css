@@ -2,13 +2,15 @@
   position: relative;
   overflow: hidden;
   padding-top: calc(var(--top-h) + clamp(28px, 5vw, 64px));
-  padding-bottom: clamp(28px, 4vw, 48px);
+  padding-bottom: clamp(48px, 6vw, 88px);
 }
 
+/* Kept fully inside the hero: .hero clips overflow, so a glow reaching past the bottom was cut off
+   mid-gradient, leaving a hard horizontal line above the cards below. The gradient now fades out
+   before every edge. */
 .glow {
   position: absolute;
-  inset: auto -10% -40% 30%;
-  height: 90%;
+  inset: 0 -10% 0 30%;
   background: radial-gradient(closest-side, rgba(0, 104, 216, 0.28), transparent 70%);
   pointer-events: none;
 }
@@ -165,6 +167,10 @@
 }
 
 @media (max-width: 899px) {
+  /* Stacked layout: the phone sits below the copy, so keep the glow in the lower half behind it. */
+  .glow {
+    inset: 45% -20% 0 -20%;
+  }
   .grid {
     grid-template-columns: 1fr;
   }

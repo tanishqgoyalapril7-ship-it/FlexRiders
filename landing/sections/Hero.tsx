@@ -10,9 +10,12 @@ import MagneticButton from "@/components/MagneticButton";
 import s from "./Hero.module.css";
 
 const ease = [0.22, 1, 0.36, 1] as const;
+// The hero copy only slides up; it never fades in from opacity 0. The server-rendered HTML carries the
+// initial state, so a fade would keep the headline (the page's largest content) invisible until JavaScript
+// loads: blank on slow phones and a worse Largest Contentful Paint. The phone visual below may still fade.
 const enter = (delay: number, y = 20) => ({
-  initial: { opacity: 0, y },
-  animate: { opacity: 1, y: 0 },
+  initial: { y },
+  animate: { y: 0 },
   transition: { duration: 0.9, ease, delay },
 });
 
