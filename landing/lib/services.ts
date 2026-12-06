@@ -1,7 +1,8 @@
 import type { StaticImageData } from "next/image";
 import ridersCover from "@/public/images/riders-cover-900.webp";
 import autoAd from "@/public/images/auto-advertising.webp";
-import type { VehicleKind } from "./pricing";
+
+export type VehicleKind = "bike" | "auto";
 
 /** Service pages for search ("bike advertising Gurugram", …). Only real product facts, as on the homepage. */
 export type ServiceFaq = { q: string; a: string };
