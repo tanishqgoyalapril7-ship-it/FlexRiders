@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { LEGAL } from "@/lib/legal";
-import { PLAN_EVENT, PRICING, planSummary, type PlanDetail } from "@/lib/pricing";
 import MagneticButton from "./MagneticButton";
 import styles from "./Contact.module.css";
 
@@ -40,26 +39,6 @@ export default function EnquiryForm({
   const [error, setError] = useState("");
   const [sentMessage, setSentMessage] = useState("");
   const business = role === "business";
-  const formRef = useRef<HTMLFormElement>(null);
-  const prefilled = useRef("");
-
-  // A plan from the campaign planner pre-selects the vehicle and fills the message (both stay editable).
-  useEffect(() => {
-    if (!business) return;
-    const onPlan = (e: Event) => {
-      const plan = (e as CustomEvent<PlanDetail>).detail;
-      const form = formRef.current;
-      if (!form || !plan) return;
-      const vehicle = form.elements.namedItem("vehicle_interest") as HTMLSelectElement | null;
-      if (vehicle) vehicle.value = PRICING[plan.kind].enquiry;
-      const message = form.elements.namedItem("message") as HTMLTextAreaElement | null;
-      if (message && (!message.value.trim() || message.value === prefilled.current)) {
-        message.value = prefilled.current = planSummary(plan);
-      }
-    };
-    window.addEventListener(PLAN_EVENT, onPlan);
-    return () => window.removeEventListener(PLAN_EVENT, onPlan);
-  }, [business]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -106,7 +85,7 @@ export default function EnquiryForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit}>
+    <form onSubmit={onSubmit}>
       {/* Honeypot: hidden from people; bots that fill it are ignored by the server. */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className={styles.honeypot} aria-hidden="true" />
       <div className={styles.fields}>

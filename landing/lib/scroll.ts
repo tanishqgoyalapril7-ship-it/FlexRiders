@@ -37,13 +37,3 @@ export function scrollToHash(hash: string, opts: { offset?: number } = {}) {
     (el as HTMLElement).focus({ preventScroll: true });
   }
 }
-
-/** Scroll so that a given progress (0–1) through a tall sticky section is reached. */
-export function scrollToProgress(el: HTMLElement, progress: number) {
-  const rect = el.getBoundingClientRect();
-  const start = rect.top + window.scrollY;
-  const distance = el.offsetHeight - window.innerHeight;
-  const y = start + distance * progress;
-  if (lenis) lenis.scrollTo(y, { duration: 1 });
-  else window.scrollTo({ top: y, behavior: "smooth" });
-}
