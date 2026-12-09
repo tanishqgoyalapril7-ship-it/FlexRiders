@@ -335,3 +335,32 @@ def test_closing_snapshot_is_immutable(db_session, admin):
     fs.create_snapshot(db_session, campaign)
     db_session.refresh(snapshot)
     assert json.loads(snapshot.data) == data
+
+
+def test_paid_excuse_keeps_streak_pays_rider_but_is_not_delivered(db_session, admin):
+    """A new rider misses a day: the admin excuses it and pays it anyway. The streak continues, the rider
+    earns the rate for it, and the brand's delivered rider-days don't change."""
+    campaign = make_campaign(db_session, riders=1, days=10)
+    rider = add_rider(db_session, campaign)
+    add_days(db_session, rider, [day(1), day(3)])  # Day 2 missed
+    fs.recalculate_campaign_payouts(db_session, campaign)
+    assert rider.payout.total_amount == 20
+
+    svc.excuse_day(db_session, rider, day(2), "First days, learning the app", admin, paid=True)
+    db_session.refresh(rider.payout)
+    assert rider.payout.total_amount == 30 and rider.payout.eligible_days == 3  # Paid for the excused day too
+    progress = svc.rider_progress(rider, today=day(4))
+    excused = [d for d in progress["days"] if d["date"] == day(2).isoformat()][0]
+    assert excused["status"] == ActivityStatus.EXCUSED and excused["excuse_paid"] and excused["earned"] == 10
+    assert progress["current_streak"] == 2 and not progress["streak_broken"]  # Day 1 and 3, not broken by day 2
+    f = fs.campaign_fulfillment(db_session, campaign, today=day(4))
+    assert f["delivered_rider_days"] == 2 and f["excused_rider_days"] == 1  # Never counted as delivered
+
+    # Excusing again without pay takes the payment back off.
+    svc.excuse_day(db_session, rider, day(2), "First days, learning the app", admin, paid=False)
+    db_session.refresh(rider.payout)
+    assert rider.payout.total_amount == 20
+
+    # A completed day can't be turned into an excuse.
+    with pytest.raises(svc.CampaignError):
+        svc.excuse_day(db_session, rider, day(1), "Mistake", admin, paid=True)

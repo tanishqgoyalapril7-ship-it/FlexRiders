@@ -839,6 +839,7 @@ def derive_day_status(activity: CampaignDailyActivity) -> None:
         activity.photo_status = PhotoStatus.APPROVED
         activity.rejection_reason = None
         activity.excuse_reason = None
+        activity.excuse_paid = False
         return
     activity.approved_at = None
     if activity.status == ActivityStatus.EXCUSED:
@@ -1059,6 +1060,7 @@ def review_activity(db: Session, activity: CampaignDailyActivity, admin: User, a
         activity.approved_at = now
         activity.rejection_reason = None
         activity.excuse_reason = None
+        activity.excuse_paid = False
     else:
         activity.status = ActivityStatus.REJECTED
         activity.photo_status = PhotoStatus.REJECTED
@@ -1090,8 +1092,11 @@ def review_activity(db: Session, activity: CampaignDailyActivity, admin: User, a
     return activity
 
 
-def excuse_day(db: Session, assignment: CampaignAssignment, day: date, reason: str, admin: User) -> CampaignDailyActivity:
-    """Approved absence (e.g. medical): not delivered, not paid, and not counted against the rider."""
+def excuse_day(db: Session, assignment: CampaignAssignment, day: date, reason: str, admin: User, paid: bool = False) -> CampaignDailyActivity:
+    """Approved absence (e.g. medical, or a new rider still learning the app): not delivered to the brand and
+    not counted against the rider, so the streak continues. With paid=True the rider still earns the daily rate
+    for it (FlexRiders' cost: it never counts as a delivered rider-day). Calling again on an excused day changes
+    whether it is paid."""
     campaign = assignment.campaign
     if not (reason or "").strip():
         raise CampaignError("Please give a reason for the excused absence.")
@@ -1100,6 +1105,16 @@ def excuse_day(db: Session, assignment: CampaignAssignment, day: date, reason: s
         raise CampaignError("That date is outside this rider's campaign period.")
     if day > today_ist():
         raise CampaignError("Only past or current days can be excused.")
+    if (
+        db.query(CampaignDailyActivity.id)
+        .filter(
+            CampaignDailyActivity.assignment_id == assignment.id,
+            CampaignDailyActivity.activity_date == day,
+            CampaignDailyActivity.status == ActivityStatus.COMPLETED,
+        )
+        .first()
+    ):
+        raise CampaignError("That day is already completed and paid.")
 
     activity = (
         db.query(CampaignDailyActivity)
@@ -1116,18 +1131,20 @@ def excuse_day(db: Session, assignment: CampaignAssignment, day: date, reason: s
     activity.photo_status = PhotoStatus.NONE
     activity.approved_at = None
     activity.excuse_reason = reason.strip()
+    activity.excuse_paid = bool(paid)
     activity.reviewed_by_id = admin.id
     db.commit()
     fs.recalculate_campaign_payouts(db, campaign)
     db.refresh(activity)
-    _log_change(db, activity, old_status, old_earned, f"Excused: {reason.strip()}", admin)
+    label = "Excused (paid)" if paid else "Excused"
+    _log_change(db, activity, old_status, old_earned, f"{label}: {reason.strip()}", admin)
     log_admin_action(
         db=db,
         admin_user=admin,
         action="CAMPAIGN_DAY_EXCUSED",
         target_type="CAMPAIGN",
         target_id=str(campaign.id),
-        details=f"{assignment.rider.rider_id} excused for {day:%d %b}: {reason.strip()}",
+        details=f"{assignment.rider.rider_id} excused{' (paid)' if paid else ''} for {day:%d %b}: {reason.strip()}",
     )
     return activity
 
@@ -1581,6 +1598,7 @@ def rider_progress(assignment: CampaignAssignment, today: Optional[date] = None,
                 "period": fs.period_of(campaign, current),
                 "status": status,
                 "earned": activity.earned_amount if activity else 0.0,
+                "excuse_paid": bool(activity and activity.status == ActivityStatus.EXCUSED and activity.excuse_paid),
                 # Approved but not paid: delivered beyond the contract with surplus payout switched off.
                 "unpaid_surplus": approved and (activity.earned_amount or 0) == 0,
                 "activity_id": activity.id if activity else None,

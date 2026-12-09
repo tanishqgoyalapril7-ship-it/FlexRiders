@@ -339,8 +339,8 @@ export const api = {
   deletePickupLocation: (id, locationId) => fetchWithAuth(`/campaigns/${id}/pickup-locations/${locationId}`, { method: 'DELETE' }),
   updateRiderKit: (id, kitId, data) =>
     fetchWithAuth(`/campaigns/${id}/brand-kit/riders/${kitId}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  excuseRiderDay: (id, assignmentId, day, reason) =>
-    fetchWithAuth(`/campaigns/${id}/riders/${assignmentId}/excuse`, { method: 'POST', body: JSON.stringify({ day, reason }) }),
+  excuseRiderDay: (id, assignmentId, day, reason, paid = false) =>
+    fetchWithAuth(`/campaigns/${id}/riders/${assignmentId}/excuse`, { method: 'POST', body: JSON.stringify({ day, reason, paid }) }),
   getCampaignTerms: (id) => fetchWithAuth(`/campaigns/${id}/terms`),
   getStandardTerms: () => fetchWithAuth('/campaigns/standard-terms'),
   publishCampaignTerms: (id, data) => fetchWithAuth(`/campaigns/${id}/terms`, { method: 'POST', body: JSON.stringify(data) }),

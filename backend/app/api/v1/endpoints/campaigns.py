@@ -2285,7 +2285,7 @@ def excuse_rider_day(
     admin: User = Depends(get_current_admin),
 ):
     assignment = _get_assignment(db, campaign_id, assignment_id)
-    _run(lambda: svc.excuse_day(db, assignment, payload.day, payload.reason, admin))
+    _run(lambda: svc.excuse_day(db, assignment, payload.day, payload.reason, admin, paid=payload.paid))
     return rider_activity(campaign_id, assignment_id, db, admin)
 
 

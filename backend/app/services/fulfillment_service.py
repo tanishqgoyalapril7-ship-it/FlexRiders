@@ -140,7 +140,9 @@ def recalculate_campaign_payouts(db: Session, campaign: Campaign) -> None:
     activities = db.query(CampaignDailyActivity).filter(CampaignDailyActivity.campaign_id == campaign.id).all()
     for a in activities:
         payable = a.id in counted_ids and (a.id in contract_ids or allow_beyond)
-        new_earned = a.assignment.daily_rate if payable else 0.0
+        # An excused day the admin chose to pay: earns the rate but is never a delivered (contract) day.
+        paid_excuse = a.status == ActivityStatus.EXCUSED and bool(a.excuse_paid) and is_eligible_date(campaign, a.activity_date)
+        new_earned = a.assignment.daily_rate if (payable or paid_excuse) else 0.0
         if round(a.earned_amount or 0, 2) != round(new_earned, 2):
             db.add(
                 ActivityChangeLog(

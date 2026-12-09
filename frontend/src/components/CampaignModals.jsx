@@ -816,6 +816,7 @@ export function RiderActivityModal({ campaignId, assignmentId, onClose, onChange
                         <span className="activity-day-status">
                           <Icon size={13} />
                           {DAY_LABELS[day.status]}
+                          {day.excuse_paid ? ' · paid' : ''}
                         </span>
                         <span style={{ fontSize: '0.72rem', color: '#64748B' }}>
                           Photos {Math.min(day.photos_valid, day.photos_required)}/{day.photos_required}
@@ -826,8 +827,18 @@ export function RiderActivityModal({ campaignId, assignmentId, onClose, onChange
                           {day.unpaid_surplus ? 'Surplus – unpaid' : formatINR(day.earned)}
                         </span>
                         {['MISSED', 'REJECTED', 'INCOMPLETE'].includes(day.status) && day.date <= new Date().toISOString().slice(0, 10) ? (
-                          <button className="card-action-link" style={{ fontSize: '0.7rem', textAlign: 'left' }} onClick={() => setExcusing(day)}>
-                            Excuse
+                          <span style={{ display: 'flex', gap: '10px' }}>
+                            <button className="card-action-link" style={{ fontSize: '0.7rem', textAlign: 'left' }} onClick={() => setExcusing({ day, paid: false })}>
+                              Excuse
+                            </button>
+                            <button className="card-action-link" style={{ fontSize: '0.7rem', textAlign: 'left' }} onClick={() => setExcusing({ day, paid: true })}>
+                              Excuse &amp; pay
+                            </button>
+                          </span>
+                        ) : null}
+                        {day.status === 'EXCUSED' && !day.excuse_paid ? (
+                          <button className="card-action-link" style={{ fontSize: '0.7rem', textAlign: 'left' }} onClick={() => setExcusing({ day, paid: true })}>
+                            Pay this day
                           </button>
                         ) : null}
                       </div>
@@ -863,13 +874,17 @@ export function RiderActivityModal({ campaignId, assignmentId, onClose, onChange
       <PhotoLightbox url={preview} onClose={() => setPreview(null)} />
       {excusing ? (
         <ConfirmDialog
-          title="Excuse absence"
-          message={`Mark ${formatDate(excusing.date)} as an excused absence (e.g. medical or emergency)? It won't count against the rider, but it isn't delivered or paid.`}
-          confirmLabel="Excuse Day"
+          title={excusing.paid ? 'Excuse & pay' : 'Excuse absence'}
+          message={
+            excusing.paid
+              ? `Excuse ${formatDate(excusing.day.date)} and pay the rider for it? Their streak continues and they earn the daily rate, but the day isn't counted as delivered to the brand.`
+              : `Mark ${formatDate(excusing.day.date)} as an excused absence (e.g. medical or emergency)? It won't count against the rider, but it isn't delivered or paid.`
+          }
+          confirmLabel={excusing.paid ? 'Excuse & Pay' : 'Excuse Day'}
           reasonLabel="Reason (required)"
           onConfirm={async (reason) => {
             if (!reason) throw new Error('Please give a reason.');
-            await api.excuseRiderDay(campaignId, assignmentId, excusing.date, reason);
+            await api.excuseRiderDay(campaignId, assignmentId, excusing.day.date, reason, excusing.paid);
             refresh();
           }}
           onClose={() => setExcusing(null)}

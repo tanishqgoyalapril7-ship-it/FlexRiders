@@ -334,6 +334,7 @@ class RiderKitUpdate(BaseModel):
 class ExcuseRequest(BaseModel):
     day: date
     reason: str = Field(..., min_length=3, max_length=255)
+    paid: bool = False  # Pay the rider's daily rate for the excused day anyway
 
 
 class ShareCampaignRequest(BaseModel):

@@ -400,6 +400,9 @@ class CampaignDailyActivity(Base):
     reviewed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     rejection_reason = Column(String(255), nullable=True)
     excuse_reason = Column(String(255), nullable=True)
+    # An excused day the admin chose to pay anyway (e.g. a new rider's first days): the streak continues and
+    # the rider earns the daily rate, but it is still not a delivered day for the brand.
+    excuse_paid = Column(Boolean, default=False, nullable=True)
     earned_amount = Column(Float, default=0.0, nullable=False)
     # Set when a payout covering this day is paid, so later corrections can't silently move it to surplus.
     payout_locked = Column(Boolean, default=False, nullable=True)
