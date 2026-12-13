@@ -20,6 +20,7 @@ from app.api.v1.endpoints import (
     geo,
     rider_documents,
     offers,
+    sales,
 )
 
 api_router = APIRouter()
@@ -54,3 +55,5 @@ api_router.include_router(enquiries.public_router, prefix="/public", tags=["Webs
 api_router.include_router(enquiries.admin_router, prefix="/admin/enquiries", tags=["Website enquiries (admin)"])
 api_router.include_router(password.router, prefix="/auth", tags=["Password recovery & email verification"])
 api_router.include_router(consent.router, prefix="/auth", tags=["Terms & Privacy acceptance"])
+api_router.include_router(sales.admin_router, prefix="/admin/sales", tags=["AI sales command centre (admin)"])
+api_router.include_router(sales.agent_router, prefix="/internal/sales", tags=["AI sales scheduled jobs"])

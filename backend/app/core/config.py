@@ -165,6 +165,10 @@ class Settings(BaseSettings):
     STORAGE_BUCKET: str = "uploads"
     # Shared secret for POST /api/v1/internal/cron/slot-reminders (called every minute by Supabase pg_cron).
     CRON_SECRET: str = ""
+    # AI sales command centre (admin Sales section)
+    ANTHROPIC_API_KEY: str = ""  # Server-side only; never sent to the browser. Empty = AI drafting off.
+    SALES_AI_MODEL: str = "claude-opus-5-5"
+    SALES_AGENT_TOKEN: str = ""  # Shared secret for the scheduled Scout / Founder Report jobs (X-Sales-Agent-Token)
     # Vercel sets VERCEL=1: serverless mode (no startup migrations, no background thread, no local disk).
     VERCEL: str = ""
 

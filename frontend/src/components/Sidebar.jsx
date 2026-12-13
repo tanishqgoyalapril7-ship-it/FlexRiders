@@ -236,6 +236,17 @@ export default function Sidebar({ open = false, onClose, activeView, setActiveVi
           )}
         </div>
 
+        {/* AI sales command centre */}
+        <div
+          className={`nav-item ${activeView === 'sales' ? 'active' : ''}`}
+          onClick={() => setActiveView('sales')}
+        >
+          <div className="nav-item-left">
+            <Megaphone size={18} />
+            <span>Sales</span>
+          </div>
+        </div>
+
         {/* Website enquiries (leads) */}
         <div
           className={`nav-item ${activeView === 'enquiries' ? 'active' : ''}`}
