@@ -53,7 +53,7 @@ DEFAULT_KNOWLEDGE = {
         {"q": "How do you verify campaigns?", "a": "Participating riders submit morning, evening and night photographs every day. Our admin team reviews and approves them. Brands can view campaign proof through the brand portal."},
         {"q": "Can you target my area?", "a": "Brands choose their target area. Our team checks rider availability for the preferred locations and confirms it personally."},
         {"q": "How many people will see my brand?", "a": "These are estimates, not guarantees. A delivery rider visits about 20 homes a day, so about 600 homes in a month; 10 riders reach about 6,000 homes in a month. For autos, each passenger ride gives roughly 20 minutes of brand exposure, plus time stopped at every traffic signal, seen by passengers, pedestrians and nearby traffic."},
-        {"q": "How do I contact you?", "a": "WhatsApp or call +91 70155 46885, email flexridersindia@gmail.com, or visit flexriders.in."},
+        {"q": "How do I contact you?", "a": "WhatsApp or call +91 70155 46885, email team@flexriders.in, or visit flexriders.in."},
     ],
 }
 
