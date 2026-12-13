@@ -68,8 +68,10 @@ function followMsg(l, n, hi) {
   return `Hello ${l.name} team, this is my last note. If the timing isn't right, no problem. Whenever you want local promotion around ${l.area}, just reply here. ${SITE}`;
 }
 const waLink = (phone, text) => `https://wa.me/91${mob10(phone)}?text=${encodeURIComponent(text)}`;
-const gmailLink = (to, subject, body, sender) =>
-  `https://mail.google.com/mail/?authuser=team@flexriders.in&view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${body}\n\nRegards,\n${sender || 'FlexRiders'}\nFlexRiders · ${PHONE} · ${EMAIL}\n\nIf you'd rather not hear from us, reply STOP.`)}`;
+const signature = (sender) => `\n\nRegards,\n${sender || 'FlexRiders'}\nFlexRiders · ${PHONE} · ${EMAIL}\n\nIf you'd rather not hear from us, reply STOP.`;
+// Our mail is on Zoho (team@flexriders.in): mailto opens the mail app set on this computer; Copy email works everywhere.
+const mailtoLink = (to, subject, body, sender) => `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + signature(sender))}`;
+const emailText = (to, subject, body, sender) => `To: ${to}\nSubject: ${subject}\n\n${body}${signature(sender)}`;
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast.success('Copied'); return true; } catch { toast.error('Copy failed: select the text and copy it.'); return false; }
@@ -86,7 +88,15 @@ function SendButtons({ lead, text, subject, sender, onSent }) {
   return (
     <>
       {isMob(lead.phone) && <a className="sl-btn wa" href={waLink(lead.phone, text)} target="_blank" rel="noopener noreferrer" onClick={onSent}>Send on WhatsApp</a>}
-      {lead.email && <a className="sl-btn pri" href={gmailLink(lead.email, subject || `FlexRiders: rider advertising in ${lead.area || 'Gurugram'}`, text, sender)} target="_blank" rel="noopener noreferrer" onClick={onSent}>Email from Gmail</a>}
+      {lead.email && (() => {
+        const subj = subject || `FlexRiders: rider advertising in ${lead.area || 'Gurugram'}`;
+        return (
+          <>
+            <a className="sl-btn pri" href={mailtoLink(lead.email, subj, text, sender)} onClick={onSent}>Email (Zoho)</a>
+            <button type="button" className="sl-btn" onClick={async () => { if (await copy(emailText(lead.email, subj, text, sender))) onSent?.(); }}>Copy email</button>
+          </>
+        );
+      })()}
       <button type="button" className="sl-btn" onClick={async () => { if (await copy(text)) onSent?.(); }}>Copy</button>
     </>
   );
