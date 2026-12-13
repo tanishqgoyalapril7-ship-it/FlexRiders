@@ -44,6 +44,19 @@ const mob10 = (p) => String(p || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/
 const isMob = (p) => /^[6-9]\d{9}$/.test(mob10(p));
 const chOf = (l) => l.channel || (isMob(l.phone) ? 'whatsapp' : l.email ? 'email' : l.phone ? 'call' : 'research');
 const tierOf = (l) => (l.score == null ? '' : l.score >= 80 ? 'Premium' : l.score >= 60 ? 'High' : l.score >= 40 ? 'Medium' : 'Low');
+// Area filter: "Sector 56" from the area or address, else the broad zone (Golf Course Road, Sohna Road…)
+const areaOf = (l) => {
+  const m = /sector[\s-]*(\d+\s*[a-z]?)\b/i.exec(`${l.area || ''} ${l.address || ''}`);
+  return m ? `Sector ${m[1].replace(/\s+/g, '').toUpperCase()}` : l.zone || l.area || 'Other';
+};
+const sectorNum = (x) => { const m = /^Sector (\d+)/.exec(x); return m ? +m[1] : null; };
+const areaList = (leads) => [...new Set(leads.map(areaOf))].sort((x, y) => {
+  const a = sectorNum(x); const b = sectorNum(y);
+  return a != null && b != null ? a - b || x.localeCompare(y) : a != null ? -1 : b != null ? 1 : x.localeCompare(y);
+});
+function AreaSelect({ leads, value, onChange }) {
+  return <select className="sl-input" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Area"><option value="">All areas</option>{areaList(leads).map((a) => <option key={a}>{a}</option>)}</select>;
+}
 const byScore = (a, b) => (b.score || 0) - (a.score || 0) || String(a.name).localeCompare(b.name);
 
 function introMsg(l, hi, sender) {
@@ -281,15 +294,17 @@ function Dashboard({ data, D, leads, convos, briefs, today, setTab, setOpenConvo
 function Outreach({ D, sender, sentToday, markSent, onStage, onReplied }) {
   const [ch, setCh] = useState('');
   const [cat, setCat] = useState('');
+  const [area, setArea] = useState('');
   const [show, setShow] = useState(24);
-  const list = D.queue.filter((l) => (!ch || chOf(l) === ch) && (!cat || l.category === cat));
+  const list = D.queue.filter((l) => (!ch || chOf(l) === ch) && (!cat || l.category === cat) && (!area || areaOf(l) === area));
   return (
     <>
       <div className="sl-row">
         <span className={`sl-pill ${sentToday > LIMIT ? 'bad' : 'blue'}`}>New contacts today: {sentToday} / {LIMIT}</span>
         <select className="sl-input" value={ch} onChange={(e) => setCh(e.target.value)} aria-label="Channel"><option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="call">Call</option></select>
         <select className="sl-input" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Type"><option value="">All types</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select>
-        <span className="sl-small sl-muted">Highest priority first. Nothing is sent automatically: you press Send.</span>
+        <AreaSelect leads={D.queue} value={area} onChange={setArea} />
+        <span className="sl-small sl-muted">{list.length} shown. Highest priority first. Nothing is sent automatically: you press Send.</span>
       </div>
       <div className="sl-list">{list.slice(0, show).map((l) => <LeadCard key={l.id} l={l} kind="intro" sender={sender} onMark={markSent} onStage={onStage} onReplied={onReplied} />)}</div>
       {!list.length && <div className="sl-empty">Nothing to contact with these filters.</div>}
@@ -456,15 +471,16 @@ function Crm({ leads, convos, patchLead, stagePatch, reload, open }) {
   const [q, setQ] = useState('');
   const [stage, setStage] = useState('');
   const [tier, setTier] = useState('');
+  const [area, setArea] = useState('');
   const [sort, setSort] = useState(['score', -1]);
   const [importText, setImportText] = useState('');
   const [add, setAdd] = useState({ name: '', category: 'Other', area: '', phone: '', email: '' });
   const rows = useMemo(() => {
     const s = q.toLowerCase();
     const val = (l, k) => (k === 'stage' ? STAGES.indexOf(l.stage) : k === 'score' ? l.score || 0 : String(l[k] || ''));
-    return leads.filter((l) => (!s || [l.name, l.area, l.zone, l.category].join(' ').toLowerCase().includes(s)) && (!stage || l.stage === stage) && (!tier || tierOf(l) === tier))
+    return leads.filter((l) => (!s || [l.name, l.area, l.zone, l.category].join(' ').toLowerCase().includes(s)) && (!stage || l.stage === stage) && (!tier || tierOf(l) === tier) && (!area || areaOf(l) === area))
       .sort((a, b) => { const x = val(a, sort[0]); const y = val(b, sort[0]); return (x > y ? 1 : x < y ? -1 : 0) * sort[1]; });
-  }, [leads, q, stage, tier, sort]);
+  }, [leads, q, stage, tier, area, sort]);
   const th = (k, t) => <th onClick={() => setSort(sort[0] === k ? [k, -sort[1]] : [k, k === 'score' ? -1 : 1])}>{t}{sort[0] === k ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>;
   const doImport = async () => {
     let parsed;
@@ -479,6 +495,7 @@ function Crm({ leads, convos, patchLead, stagePatch, reload, open }) {
         <input className="sl-input" style={{ flex: '1 1 200px' }} type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
         <select className="sl-input" value={stage} onChange={(e) => setStage(e.target.value)} aria-label="Stage"><option value="">All stages</option>{STAGES.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="sl-input" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Priority"><option value="">All priorities</option>{['Premium', 'High', 'Medium', 'Low'].map((s) => <option key={s}>{s}</option>)}</select>
+        <AreaSelect leads={leads} value={area} onChange={setArea} />
         <span className="sl-small sl-muted">{rows.length} shown</span>
       </div>
       <div className="sl-table"><table><thead><tr>{th('name', 'Business')}{th('category', 'Category')}{th('area', 'Location')}<th>Contact</th>{th('score', 'Score')}{th('stage', 'Stage')}{th('sentOn', 'Last contact')}{th('nextFollowUp', 'Next follow-up')}<th>Deal value (you)</th></tr></thead><tbody>
