@@ -297,21 +297,23 @@ function Outreach({ D, sender, sentToday, markSent, onStage, onReplied }) {
   const [area, setArea] = useState('');
   const [show, setShow] = useState(24);
   const list = D.queue.filter((l) => (!ch || chOf(l) === ch) && (!cat || l.category === cat) && (!area || areaOf(l) === area));
+  const rlist = D.research.filter((l) => (!cat || l.category === cat) && (!area || areaOf(l) === area));
   return (
     <>
       <div className="sl-row">
         <span className={`sl-pill ${sentToday > LIMIT ? 'bad' : 'blue'}`}>New contacts today: {sentToday} / {LIMIT}</span>
         <select className="sl-input" value={ch} onChange={(e) => setCh(e.target.value)} aria-label="Channel"><option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="call">Call</option></select>
         <select className="sl-input" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Type"><option value="">All types</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select>
-        <AreaSelect leads={D.queue} value={area} onChange={setArea} />
-        <span className="sl-small sl-muted">{list.length} shown. Highest priority first. Nothing is sent automatically: you press Send.</span>
+        <AreaSelect leads={[...D.queue, ...D.research]} value={area} onChange={setArea} />
+        <span className="sl-pill blue">{area ? `${area}: ` : ''}{list.length} ready to contact · {rlist.length} need a number</span>
+        <span className="sl-small sl-muted">Highest priority first. Nothing is sent automatically: you press Send.</span>
       </div>
       <div className="sl-list">{list.slice(0, show).map((l) => <LeadCard key={l.id} l={l} kind="intro" sender={sender} onMark={markSent} onStage={onStage} onReplied={onReplied} />)}</div>
       {!list.length && <div className="sl-empty">Nothing to contact with these filters.</div>}
       {list.length > show && <button type="button" className="sl-btn" onClick={() => setShow(show + 24)}>Show more ({list.length - show} left)</button>}
-      {D.research.length > 0 && (
-        <details className="sl-panel"><summary><b>{D.research.length} businesses still need a contact</b> (find them on Google Maps, Instagram or LinkedIn)</summary>
-          <div className="sl-list">{D.research.map((l) => <div key={l.id} className="sl-card"><div className="sl-row sl-between"><h4>{l.name}</h4><span className={`sl-score t-${tierOf(l)}`}>{l.score}</span></div><div className="sl-small sl-muted">{l.category} · {l.area}</div><ContactLine l={l} />{l.source?.startsWith('https://') && <a className="sl-small" href={l.source} target="_blank" rel="noopener noreferrer">source</a>}</div>)}</div>
+      {rlist.length > 0 && (
+        <details className="sl-panel" open={!!area}><summary><b>{rlist.length} businesses still need a contact</b> (find them on Google Maps, Instagram or LinkedIn)</summary>
+          <div className="sl-list">{rlist.map((l) => <div key={l.id} className="sl-card"><div className="sl-row sl-between"><h4>{l.name}</h4><span className={`sl-score t-${tierOf(l)}`}>{l.score}</span></div><div className="sl-small sl-muted">{l.category} · {l.area}</div><ContactLine l={l} />{l.source?.startsWith('https://') && <a className="sl-small" href={l.source} target="_blank" rel="noopener noreferrer">source</a>}</div>)}</div>
         </details>
       )}
     </>
