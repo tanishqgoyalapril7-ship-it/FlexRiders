@@ -349,6 +349,19 @@ export const api = {
   getActivityLog: (id) => fetchWithAuth(`/campaigns/${id}/activity-log`),
   getCampaignSnapshot: (id) => fetchWithAuth(`/campaigns/${id}/snapshot`),
 
+  // AI sales command centre (admins). The AI never sees or quotes prices.
+  salesOverview: () => fetchWithAuth('/admin/sales/overview'),
+  salesUpdateLead: (id, changes) => fetchWithAuth(`/admin/sales/leads/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ changes }) }),
+  salesAddLead: (lead) => fetchWithAuth('/admin/sales/leads', { method: 'POST', body: JSON.stringify(lead) }),
+  salesImport: (leads) => fetchWithAuth('/admin/sales/import', { method: 'POST', body: JSON.stringify({ leads }) }),
+  salesStartConvo: (body) => fetchWithAuth('/admin/sales/convos', { method: 'POST', body: JSON.stringify(body) }),
+  salesBrandMessage: (id, text, sender) => fetchWithAuth(`/admin/sales/convos/${encodeURIComponent(id)}/brand-message`, { method: 'POST', body: JSON.stringify({ text, sender }) }),
+  salesLogSent: (id, text) => fetchWithAuth(`/admin/sales/convos/${encodeURIComponent(id)}/sent`, { method: 'POST', body: JSON.stringify({ text }) }),
+  salesRedraft: (id, sender) => fetchWithAuth(`/admin/sales/convos/${encodeURIComponent(id)}/draft`, { method: 'POST', body: JSON.stringify({ sender }) }),
+  salesUpdateConvo: (id, patch) => fetchWithAuth(`/admin/sales/convos/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  salesCreateBrief: (convoId) => fetchWithAuth('/admin/sales/briefs', { method: 'POST', body: JSON.stringify({ convoId }) }),
+  salesUpdateBrief: (id, patch) => fetchWithAuth(`/admin/sales/briefs/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  salesSaveKnowledge: (kb) => fetchWithAuth('/admin/sales/knowledge', { method: 'PUT', body: JSON.stringify(kb) }),
   // Website enquiries (leads)
   // Redeem Offer: guests' rider photos (private), approval creates the brand voucher.
   getOfferSubmissions: (params = {}) => {

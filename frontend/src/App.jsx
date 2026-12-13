@@ -13,6 +13,7 @@ import CustomerDetailView from './views/CustomerDetailView';
 import DeletionRequestsView from './views/DeletionRequestsView';
 import SupportView from './views/SupportView';
 import EnquiriesView from './views/EnquiriesView';
+import SalesView from './views/SalesView';
 import CampaignRequestsView from './views/CampaignRequestsView';
 import PhotoVerificationView from './views/PhotoVerificationView';
 import OfferRequestsView from './views/OfferRequestsView';
@@ -678,6 +679,8 @@ export default function App() {
         {activeView === 'support' && <SupportView />}
 
         {activeView === 'enquiries' && <EnquiriesView brands={brands} onChanged={refreshAllData} />}
+
+        {activeView === 'sales' && <SalesView />}
 
         {activeView === 'settings' && <SettingsView currentAdmin={currentAdmin} onDataReset={refreshAllData} />}
       </div>
