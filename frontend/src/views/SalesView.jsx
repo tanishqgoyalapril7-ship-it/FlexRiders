@@ -8,7 +8,7 @@ import './sales.css';
    here: WhatsApp and Gmail open with the text ready and an admin presses Send. */
 
 const PHONE = '70155 46885';
-const EMAIL = 'flexridersindia@gmail.com';
+const EMAIL = 'team@flexriders.in';
 const SITE = 'flexriders.in';
 const LIMIT = 15;
 const STAGES = ['New Lead', 'Research Completed', 'Qualified', 'Ready for Outreach', 'Awaiting Approval', 'Contacted', 'Email Delivered', 'WhatsApp Sent', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent', 'Negotiation', 'Won', 'Lost', 'Do Not Contact'];
@@ -69,7 +69,7 @@ function followMsg(l, n, hi) {
 }
 const waLink = (phone, text) => `https://wa.me/91${mob10(phone)}?text=${encodeURIComponent(text)}`;
 const gmailLink = (to, subject, body, sender) =>
-  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${body}\n\nRegards,\n${sender || 'FlexRiders'}\nFlexRiders · ${PHONE} · ${EMAIL}\n\nIf you'd rather not hear from us, reply STOP.`)}`;
+  `https://mail.google.com/mail/?authuser=team@flexriders.in&view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${body}\n\nRegards,\n${sender || 'FlexRiders'}\nFlexRiders · ${PHONE} · ${EMAIL}\n\nIf you'd rather not hear from us, reply STOP.`)}`;
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast.success('Copied'); return true; } catch { toast.error('Copy failed: select the text and copy it.'); return false; }
