@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { toast } from '../components/Feedback';
 import './sales.css';
+import { onlyPhone } from '../phone';
 
 /* AI sales command centre. The AI never shares pricing: outreach messages carry no prices, the Brand Support
    Agent (server side) hands pricing to a human, and briefs are internal and unpriced. Nothing is sent from
@@ -375,7 +376,7 @@ function NewConvo({ leads, preset, sender, busy, setBusy, done, cancel }) {
       <label className="sl-full">Business (from your leads)
         <select className="sl-input" value={leadId} onChange={(e) => setLeadId(e.target.value)}><option value="">A business not in the list</option>{sorted.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.area}</option>)}</select>
       </label>
-      {!leadId && <><label>Business name<input className="sl-input" value={name} onChange={(e) => setName(e.target.value)} /></label><label>Their WhatsApp (optional)<input className="sl-input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label></>}
+      {!leadId && <><label>Business name<input className="sl-input" value={name} onChange={(e) => setName(e.target.value)} /></label><label>Their WhatsApp (optional)<input className="sl-input" value={phone} onChange={(e) => setPhone(onlyPhone(e.target.value))} inputMode="numeric" maxLength={10} /></label></>}
       <label>Channel<select className="sl-input" value={channel} onChange={(e) => setChannel(e.target.value)}>{['WhatsApp', 'Email', 'Instagram', 'Website enquiry', 'Call'].map((o) => <option key={o}>{o}</option>)}</select></label>
       <label className="sl-full">Paste exactly what they wrote<textarea className="sl-ta" rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
       <div className="sl-full sl-row"><button type="submit" className="sl-btn pri" disabled={busy}>{busy ? 'Drafting…' : 'Add and draft a reply'}</button><button type="button" className="sl-btn" onClick={cancel}>Cancel</button></div>
@@ -519,7 +520,7 @@ function Crm({ leads, convos, patchLead, stagePatch, reload, open }) {
           <label>Business name<input className="sl-input" value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} /></label>
           <label>Type<select className="sl-input" value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label>Area<input className="sl-input" value={add.area} onChange={(e) => setAdd({ ...add, area: e.target.value })} /></label>
-          <label>Mobile<input className="sl-input" value={add.phone} onChange={(e) => setAdd({ ...add, phone: e.target.value })} inputMode="tel" /></label>
+          <label>Mobile<input className="sl-input" value={add.phone} onChange={(e) => setAdd({ ...add, phone: onlyPhone(e.target.value) })} inputMode="numeric" maxLength={10} /></label>
           <label>Email<input className="sl-input" type="email" value={add.email} onChange={(e) => setAdd({ ...add, email: e.target.value })} /></label>
           <div className="sl-row"><button type="submit" className="sl-btn pri">Add</button></div>
         </form>

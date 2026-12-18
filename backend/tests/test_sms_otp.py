@@ -301,3 +301,38 @@ def test_test_number_is_off_without_a_valid_code(monkeypatch):
     for code in ("", "12", "abcd", "123456"):
         monkeypatch.setattr(settings, "TEST_PHONE_CODE", code)
         assert not sms.is_test_number("1000000001")
+
+
+def test_brand_can_reset_by_sms_and_email_falls_back_to_sms(client, db_session, gateway, monkeypatch):
+    """Brands reset like riders; with no email service, an email gets the code by SMS to the account's number."""
+    monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 0)
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "")
+    client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000031"})
+    proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000031", "code": code_in(gateway[-1])}).json()["phone_proof"]
+    body = {"full_name": "Reset Owner", "company_name": "Reset Brand Co", "mobile_number": "9410000031",
+            "email": "owner9410000031@example.com", "password": "brandPass1", "accept_terms": True, "phone_proof": proof}
+    assert client.post(f"{API}/customer/auth/signup", json=body).status_code == 200
+
+    # By mobile number.
+    client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000031"})
+    res = client.post(f"{API}/auth/password/reset", json={"identifier": "9410000031", "code": code_in(gateway[-1]), "new_password": "brandNew1"})
+    assert res.status_code == 200 and res.json()["role"] == "CUSTOMER" and res.json()["brand_name"] == "Reset Brand Co"
+
+    # By email: the code goes by SMS to the account's number, and the email + code resets it.
+    n = len(gateway)
+    sent = client.post(f"{API}/auth/password/forgot", json={"identifier": "Owner9410000031@example.com"}).json()
+    assert sent["channel"] == "SMS" and len(gateway) == n + 1 and gateway[-1]["phone_number"] == "+919410000031"
+    unknown = client.post(f"{API}/auth/password/forgot", json={"identifier": "nobody@example.com"}).json()
+    assert unknown["message"] == sent["message"] and len(gateway) == n + 1  # Same answer, no SMS
+    res = client.post(f"{API}/auth/password/reset", json={"identifier": "owner9410000031@example.com", "code": code_in(gateway[-1]), "new_password": "brandNew2"})
+    assert res.status_code == 200
+    assert client.post(f"{API}/auth/login", json={"phone": "owner9410000031@example.com", "password": "brandNew2"}).status_code == 200
+
+
+def test_password_login_matches_a_saved_number_with_plus91(client, db_session):
+    from app.core.security import UserRole, get_password_hash
+    from app.models.all_models import User
+    db_session.add(User(phone="+91 94100 00041", hashed_password=get_password_hash("pass1234"), role=UserRole.CUSTOMER, is_active=True))
+    db_session.commit()
+    assert client.post(f"{API}/auth/login", json={"phone": "9410000041", "password": "pass1234"}).status_code == 200
+    assert client.post(f"{API}/auth/login", json={"phone": "9410000041", "password": "wrong"}).status_code == 401

@@ -1,3 +1,4 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -24,6 +25,15 @@ def login(request: LoginRequest, http: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                             detail=f"Too many failed login attempts. Please wait {settings.LOGIN_FAILURE_WINDOW_MIN} minutes and try again, or reset your password.")
     user = db.query(User).filter(or_(User.phone == ident, func.lower(User.email) == ident.lower())).first()
+    if not user and "@" not in ident:
+        # The apps send 10 digits; older accounts may be saved as "+91 98765 43210". Match on the last 10
+        # digits when exactly one account has that number.
+        digits = re.sub(r"\D", "", ident)
+        if len(digits) >= 10:
+            cleaned = func.replace(func.replace(User.phone, " ", ""), "-", "")
+            matches = db.query(User).filter(cleaned.like(f"%{digits[-10:]}")).limit(2).all()
+            matches = [u for u in matches if re.sub(r"\D", "", u.phone or "")[-10:] == digits[-10:]]
+            user = matches[0] if len(matches) == 1 else None
     # One message for an unknown number and a wrong password, so login can't be used to find accounts.
     bad_login = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect phone number or password")
     if request.password:

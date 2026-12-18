@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.security import UserRole, create_access_token, get_password_hash, verify_password
-from app.models.all_models import Rider, User
+from app.models.all_models import Brand, Rider, User
 from app.schemas.all_schemas import normalize_email
 from app.services import email_service as mail
 from app.services import sms_service as sms
@@ -59,8 +59,11 @@ def _client(request: Request) -> str:
     return mail.client_key(forwarded.split(",")[0].strip() or (request.client.host if request.client else "") or "unknown")
 
 
+RESET_ROLES = (UserRole.RIDER, UserRole.CUSTOMER)  # Riders and brands reset their own password; admins never
+
+
 def _find_rider_user(db: Session, identifier: str) -> Optional[User]:
-    """The rider login for a mobile number or email (admins are never matched)."""
+    """The rider or brand login for a mobile number or email (admins are never matched)."""
     value = (identifier or "").strip()
     if "@" in value:
         try:
@@ -72,8 +75,9 @@ def _find_rider_user(db: Session, identifier: str) -> Optional[User]:
         digits = re.sub(r"\D", "", value)
         if len(digits) < 10:
             return None
-        user = db.query(User).filter(User.phone.like(f"%{digits[-10:]}"), User.role == UserRole.RIDER).first()
-    return user if user and user.role == UserRole.RIDER and user.is_active else None
+        users = db.query(User).filter(User.phone.like(f"%{digits[-10:]}"), User.role.in_(RESET_ROLES)).all()
+        user = next((u for u in users if u.role == UserRole.RIDER), users[0] if users else None)
+    return user if user and user.role in RESET_ROLES and user.is_active else None
 
 
 def set_password(db: Session, user: User, new_password: str) -> None:
@@ -105,17 +109,33 @@ def send_verification_code(data: EmailIn, request: Request, db: Session = Depend
 
 
 def _by_sms(identifier: str) -> bool:
-    """A mobile number (not an email) while SMS sending is set up: the reset code goes by SMS."""
-    return "@" not in (identifier or "") and bool(sms.ten_digits(identifier)) and sms.configured()
+    """The reset code goes by SMS: for a mobile number while SMS is set up, and also for an email while
+    email sending isn't set up (the code then goes to the mobile number on that account)."""
+    if not sms.configured():
+        return False
+    if "@" in (identifier or ""):
+        return not mail.delivery_available()
+    return bool(sms.ten_digits(identifier))
+
+
+def _reset_phone(user: Optional[User], identifier: str) -> str:
+    """The number the reset code goes to: the one typed, or the account's own number for an email."""
+    if "@" not in (identifier or ""):
+        return sms.ten_digits(identifier)
+    return sms.ten_digits(user.phone) if user and user.phone else ""
+
+
+FORGOT_SMS_BY_EMAIL_REPLY = ("If this email has a FlexRiders account, a code is on its way by SMS to the mobile number on "
+                             "that account. It expires in 10 minutes.")
 
 
 @router.post("/password/forgot")
 def forgot_password(data: ForgotIn, request: Request, db: Session = Depends(get_db)):
     user = _find_rider_user(db, data.identifier)
     if _by_sms(data.identifier):
-        phone = sms.ten_digits(data.identifier)
+        phone = _reset_phone(user, data.identifier)
         test_code = None
-        if user:
+        if user and phone:
             key = _client(request)
             if sms.rate_limited(db, sms.RESET, phone, key):
                 raise HTTPException(status_code=429, detail="Too many codes requested. Please wait a while and try again.")
@@ -124,7 +144,8 @@ def forgot_password(data: ForgotIn, request: Request, db: Session = Depends(get_
             except sms.SmsError as e:
                 raise HTTPException(status_code=503, detail=str(e))
         # Same answer in every case (no account discovery).
-        reply = {"success": True, "channel": "SMS", "code_length": sms.code_length(), "message": FORGOT_SMS_REPLY}
+        message = FORGOT_SMS_BY_EMAIL_REPLY if "@" in data.identifier else FORGOT_SMS_REPLY
+        reply = {"success": True, "channel": "SMS", "code_length": sms.code_length(), "message": message}
         return {**reply, "test_code": test_code} if test_code else reply
     if user and user.email and mail.delivery_available():
         key = _client(request)
@@ -141,20 +162,23 @@ def reset_password(data: ResetIn, db: Session = Depends(get_db)):
     if _by_sms(data.identifier):
         invalid = HTTPException(status_code=400, detail="This code is incorrect or has expired. Request a new code.")
         try:
-            row = sms.consume(db, sms.RESET, sms.ten_digits(data.identifier), data.code)
+            row = sms.consume(db, sms.RESET, _reset_phone(user, data.identifier), data.code)
         except sms.CodeError:
             raise invalid
         if not user or row.user_id != user.id:
             raise invalid
         set_password(db, user, data.new_password)
         db.commit()
-        # The code proved the rider owns the number, so they're logged in straight away.
-        rider = db.query(Rider).filter(Rider.user_id == user.id).first()
+        # The code proved they own the number, so they're logged in straight away (riders and brands).
+        rider = db.query(Rider).filter(Rider.user_id == user.id).first() if user.role == UserRole.RIDER else None
+        brand = db.query(Brand).filter(Brand.id == user.brand_id).first() if user.brand_id else None
         token = create_access_token(subject=user.id, role=user.role, rider_id=rider.rider_id if rider else None,
                                     password_hash=user.hashed_password)
         return {"success": True, "message": "Your password has been changed. You're now logged in.",
                 "access_token": token, "token_type": "bearer", "role": user.role, "user_id": user.id,
-                "rider_id": rider.rider_id if rider else None, "name": rider.full_name if rider else user.phone}
+                "rider_id": rider.rider_id if rider else None, "brand_id": user.brand_id,
+                "brand_name": brand.name if brand else None,
+                "name": rider.full_name if rider else (brand.contact_person or brand.name if brand else user.phone)}
     if not user or not user.email:
         raise HTTPException(status_code=400, detail="This code is incorrect or has expired. Request a new code.")
     try:

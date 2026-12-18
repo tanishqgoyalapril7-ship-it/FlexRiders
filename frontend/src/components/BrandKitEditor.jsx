@@ -3,6 +3,7 @@ import { ExternalLink, MapPin, Pencil, Phone, Plus, RotateCcw, Shirt, Trash2, X 
 import { api } from '../services/api';
 import { DangerDialog, toast } from './Feedback';
 import { EmptyState, formatDate, formatINR } from './CampaignShared';
+import { onlyPhone } from '../phone';
 
 export const KIT_STATUS_LABELS = {
   NOT_REQUIRED: 'Not Required',
@@ -182,7 +183,7 @@ function LocationFormModal({ location, onClose, onSave }) {
               </div>
               <div className="form-group">
                 <label className="form-label">Contact Phone</label>
-                <input className="form-input" value={form.contact_phone} onChange={set('contact_phone')} placeholder="10-digit number" />
+                <input className="form-input" value={form.contact_phone} onChange={(e) => set('contact_phone')({ target: { value: onlyPhone(e.target.value) } })} inputMode="numeric" maxLength={10} placeholder="10-digit number" />
               </div>
             </div>
             <div className="form-group">
