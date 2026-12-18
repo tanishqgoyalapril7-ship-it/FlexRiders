@@ -88,6 +88,14 @@ def test_mode() -> bool:
     return bool(settings.SMS_TEST_MODE) and not settings.VERCEL and not real_provider()
 
 
+def is_test_number(phone10: str) -> bool:
+    """A fixed test number (TEST_PHONE_NUMBERS): no SMS is sent and TEST_PHONE_CODE is its code."""
+    code = (settings.TEST_PHONE_CODE or "").strip()
+    if not phone10 or not code.isdigit() or len(code) != code_length():
+        return False
+    return phone10 in {ten_digits(n) for n in (settings.TEST_PHONE_NUMBERS or "").split(",") if n.strip()}
+
+
 def configured() -> bool:
     return real_provider() or test_mode()
 
@@ -241,6 +249,8 @@ def _hash(code: str, purpose: str, phone10: str) -> str:
 
 
 def rate_limited(db: Session, purpose: str, phone10: str, request_key: str) -> bool:
+    if is_test_number(phone10):
+        return False  # Nothing is texted, so there is nothing to protect
     since = datetime.utcnow() - timedelta(hours=1)
     per_number = db.query(func.count(EmailCode.id)).filter(EmailCode.purpose == purpose, EmailCode.email == phone10, EmailCode.created_at >= since).scalar()
     per_client = db.query(func.count(EmailCode.id)).filter(EmailCode.purpose.in_(PHONE_PURPOSES), EmailCode.request_key == request_key, EmailCode.created_at >= since).scalar()
@@ -255,11 +265,18 @@ def send_code(db: Session, purpose: str, phone10: str, request_key: str, user_id
     db.query(EmailCode).filter(EmailCode.purpose == purpose, EmailCode.email == phone10, EmailCode.used_at.is_(None)).update(
         {EmailCode.used_at: now}, synchronize_session=False
     )
-    code = None if twilio() else f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
+    fixed = is_test_number(phone10)
+    if fixed:
+        code = settings.TEST_PHONE_CODE.strip()
+    else:
+        code = None if twilio() else f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
     row = EmailCode(purpose=purpose, email=phone10, user_id=user_id, code_hash=_hash(code, purpose, phone10) if code else TWILIO_CODE,
                     expires_at=now + CODE_TTL, request_key=request_key, created_at=now)
     db.add(row)
     db.commit()
+    if fixed:
+        log.info("Test number: no SMS sent")
+        return None
     try:
         if test_mode():
             log.warning("SMS test mode: code %s for %s (not texted)", code, phone10)

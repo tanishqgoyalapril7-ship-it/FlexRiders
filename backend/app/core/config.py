@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     # the phone screen (and in the server log) instead of being texted. Ignored on hosted servers (VERCEL) and
     # whenever a real SMS provider is set.
     SMS_TEST_MODE: bool = False
+    # Fixed test numbers for the owner's testing and Play Store review: comma-separated 10-digit numbers that
+    # get no SMS and accept TEST_PHONE_CODE instead (same number of digits as a real code). Set both only as
+    # private environment variables, never in the code (the repository is public). Use numbers that can't
+    # belong to a real person, e.g. starting with 1.
+    TEST_PHONE_NUMBERS: str = ""
+    TEST_PHONE_CODE: str = ""
     # SMS codes allowed per number and per device/network each hour (0 = no limit, e.g. for local testing).
     # Keep them on wherever real riders use the app: they stop SMS spam and protect the SMS balance.
     SMS_PER_NUMBER_PER_HOUR: int = 3

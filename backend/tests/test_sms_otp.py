@@ -274,3 +274,30 @@ def test_msg91_texts_our_code_with_the_approved_template(client, db_session, mon
     assert client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000017", "code": c["otp"]}).status_code == 200
     monkeypatch.setattr(sms.httpx, "post", lambda *a, **k: httpx.Response(200, json={"type": "error", "message": "Invalid template"}))
     assert client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000018"}).status_code == 503
+
+
+def test_fixed_test_number_needs_no_sms(client, db_session, gateway, monkeypatch):
+    """A configured test number gets no SMS, accepts only the fixed code, and isn't rate limited."""
+    monkeypatch.setattr(settings, "TEST_PHONE_NUMBERS", "1000000001, 1000000002")
+    monkeypatch.setattr(settings, "TEST_PHONE_CODE", "4826")
+    for _ in range(5):  # Beyond the hourly limit of 3
+        assert client.post(f"{API}/auth/phone/verification-code", json={"phone": "1000000001"}).status_code == 200
+    assert gateway == []  # Nothing texted
+    assert client.post(f"{API}/auth/phone/verify-code", json={"phone": "1000000001", "code": "1111"}).status_code == 400
+    proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "1000000001", "code": "4826"}).json()["phone_proof"]
+    res = client.post(f"{API}/auth/register", json={"selfie": SELFIE, "vehicle_category": "TWO_WHEELER", "accept_terms": True,
+                                                  "full_name": "Test Rider", "mobile_number": "1000000001", "password": "testPass1", "phone_proof": proof})
+    assert res.status_code == 200, res.text
+    client.post(f"{API}/auth/otp/send", json={"phone": "1000000001"})
+    assert client.post(f"{API}/auth/otp/verify", json={"phone": "1000000001", "otp": "4826"}).json()["role"] == "RIDER"
+    # Other numbers still get a real SMS with a random code.
+    monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 0)
+    assert client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000077"}).status_code == 200
+    assert len(gateway) == 1
+
+
+def test_test_number_is_off_without_a_valid_code(monkeypatch):
+    monkeypatch.setattr(settings, "TEST_PHONE_NUMBERS", "1000000001")
+    for code in ("", "12", "abcd", "123456"):
+        monkeypatch.setattr(settings, "TEST_PHONE_CODE", code)
+        assert not sms.is_test_number("1000000001")
