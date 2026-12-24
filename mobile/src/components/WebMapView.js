@@ -94,7 +94,7 @@ function buildHtml() {
     box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;}
   /* The rider: a blue dot with a soft pulsing halo. */
   .me{position:relative;width:18px;height:18px;transform:translate(-50%,-50%);}
-  .me .dot{position:absolute;inset:0;border-radius:50%;background:#1769FF;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);}
+  .me .dot{position:absolute;inset:0;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);}
   .me .halo{position:absolute;left:-14px;top:-14px;width:46px;height:46px;border-radius:50%;background:rgba(37,99,235,.28);
     animation:pulse 2s ease-out infinite;}
   @keyframes pulse{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.25);opacity:0}}

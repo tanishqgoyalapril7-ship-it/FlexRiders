@@ -41,6 +41,7 @@ class EmailIn(BaseModel):
 
 class ForgotIn(BaseModel):
     identifier: str = Field(..., max_length=120)  # Registered mobile number or email
+    channel: Optional[str] = Field(None, max_length=10)  # "call": the code is read out in a phone call
 
 
 class ResetIn(BaseModel):
@@ -140,7 +141,7 @@ def forgot_password(data: ForgotIn, request: Request, db: Session = Depends(get_
             if sms.rate_limited(db, sms.RESET, phone, key):
                 raise HTTPException(status_code=429, detail="Too many codes requested. Please wait a while and try again.")
             try:
-                test_code = sms.send_code(db, sms.RESET, phone, key, user.id)
+                test_code = sms.send_code(db, sms.RESET, phone, key, user.id, voice=data.channel == "call")
             except sms.SmsError as e:
                 raise HTTPException(status_code=503, detail=str(e))
         # Same answer in every case (no account discovery).

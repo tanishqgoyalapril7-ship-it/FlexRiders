@@ -1,7 +1,7 @@
 // FlexRiders rider-app design kit (from the Figma screens): back-circle headers, 56 px pill buttons,
 // rounded fields and cards, option cards, chips, badges and a segmented control. Theme-aware.
 import React from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
 
@@ -27,36 +27,12 @@ export function Header({ title, onBack, right, circle = true }) {
   return (
     <View style={s.header}>
       {onBack ? (
-        <TouchableOpacity onPress={onBack} style={s.backCircle} hitSlop={8} accessibilityLabel="Back">
+        <TouchableOpacity onPress={onBack} style={circle ? s.backCircle : s.back} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </TouchableOpacity>
       ) : null}
       <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
       {right || null}
-    </View>
-  );
-}
-
-/** Auth screens (2026 redesign): square back button on the left, FlexRiders logo in the middle. */
-export function BrandHeader({ onBack, right }) {
-  const s = useStyles(makeStyles);
-  const { colors } = useTheme();
-  return (
-    <View style={s.brandHeader}>
-      {onBack ? (
-        <TouchableOpacity onPress={onBack} style={s.backCircle} hitSlop={8} accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-      ) : (
-        <View style={{ width: 42 }} />
-      )}
-      <View style={s.brandMark} pointerEvents="none">
-        <Image source={require('../../assets/logo-tile.png')} style={s.brandLogo} />
-        <Text style={s.brandName}>
-          Flex<Text style={{ color: colors.primary }}>Riders</Text>
-        </Text>
-      </View>
-      {right || <View style={{ width: 42 }} />}
     </View>
   );
 }
@@ -78,7 +54,7 @@ export function Button({ label, onPress, loading, disabled, tone = 'primary', st
   const fg = tone === 'muted' ? colors.textMuted : tone === 'soft' ? colors.danger : tone === 'outline' ? colors.primary : '#FFFFFF';
   return (
     <TouchableOpacity
-      style={[s.button, { backgroundColor: bg }, tone !== 'primary' && { shadowOpacity: 0 }, tone === 'outline' && { borderWidth: 1.5, borderColor: colors.primary }, (disabled || loading) && tone !== 'muted' && { opacity: 0.55 }, style]}
+      style={[s.button, { backgroundColor: bg }, tone === 'outline' && { borderWidth: 1.5, borderColor: colors.primary }, (disabled || loading) && tone !== 'muted' && { opacity: 0.55 }, style]}
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.85}
@@ -248,45 +224,41 @@ const makeStyles = (c) =>
     footer: { paddingHorizontal: 24, paddingBottom: 16, paddingTop: 8, backgroundColor: c.background },
     header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 12, paddingBottom: 18 },
     back: { paddingVertical: 4 },
-    backCircle: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
-    headerTitle: { flex: 1, fontSize: 21, fontWeight: '700', color: c.text, letterSpacing: -0.4 },
-    brandHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, paddingBottom: 6 },
-    brandMark: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    brandLogo: { width: 28, height: 28, borderRadius: 8 },
-    brandName: { fontSize: 17, fontWeight: '700', color: c.text, letterSpacing: -0.5 },
-    title: { fontSize: 28, fontWeight: '700', color: c.text, lineHeight: 34, letterSpacing: -0.8 },
-    sub: { fontSize: 15, color: c.textMuted, marginTop: 8, lineHeight: 22 },
-    button: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, shadowColor: '#1769FF', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
-    buttonText: { fontSize: 16, fontWeight: '700' },
+    backCircle: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { flex: 1, fontSize: 22, fontWeight: '800', color: c.text },
+    title: { fontSize: 30, fontWeight: '800', color: c.text, lineHeight: 36 },
+    sub: { fontSize: 16, color: c.textMuted, marginTop: 8, lineHeight: 22 },
+    button: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+    buttonText: { fontSize: 17, fontWeight: '800' },
     link: { color: c.primary, fontWeight: '700' },
-    label: { fontSize: 13, fontWeight: '600', color: c.textMuted, marginBottom: 7, marginLeft: 2 },
+    label: { fontSize: 14, fontWeight: '700', color: c.text, marginBottom: 8 },
     labelRight: { fontSize: 12, fontWeight: '700', color: c.textMuted, letterSpacing: 0.5 },
-    field: { flexDirection: 'row', alignItems: 'center', minHeight: 54, borderRadius: 13, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, paddingHorizontal: 16 },
+    field: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, paddingHorizontal: 16 },
     prefix: { fontSize: 16, fontWeight: '700', color: c.text, paddingRight: 12, marginRight: 12, borderRightWidth: 1, borderRightColor: c.border },
     input: { flex: 1, fontSize: 16, color: c.text, paddingVertical: 14 },
     hint: { fontSize: 12, color: c.textMuted, marginTop: 6 },
-    card: { backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.border, padding: 18 },
-    option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1.5, borderColor: c.border, padding: 18, marginBottom: 14 },
-    optionSelected: { borderColor: c.primary, backgroundColor: c.primarySoft },
-    optionIcon: { width: 50, height: 50, borderRadius: 14, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-    optionTitle: { fontSize: 16, fontWeight: '700', color: c.text },
+    card: { backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.border, padding: 18 },
+    option: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1.5, borderColor: c.border, padding: 18, marginBottom: 14 },
+    optionSelected: { borderColor: c.primary },
+    optionIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+    optionTitle: { fontSize: 18, fontWeight: '800', color: c.text },
     optionText: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 19 },
     radio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
     radioOn: { backgroundColor: c.primary, borderColor: c.primary },
     badge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-    badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.2 },
+    badgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
     chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
     chipActive: { backgroundColor: c.primarySoft, borderColor: c.primarySoft },
     chipText: { fontSize: 14, fontWeight: '600', color: c.textMuted },
     chipTextActive: { color: c.primary, fontWeight: '700' },
     chipSolid: { backgroundColor: c.primary, borderColor: c.primary },
     chipTextSolid: { color: c.onPrimary, fontWeight: '700' },
-    segmented: { flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 4 },
-    segment: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 9 },
-    segmentOn: { backgroundColor: c.surface, shadowColor: '#172033', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-    segmentText: { fontSize: 14, fontWeight: '600', color: c.textMuted },
-    segmentTextOn: { color: c.text, fontWeight: '700' },
-    section: { fontSize: 12, fontWeight: '700', color: c.textMuted, letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 22, marginBottom: 10 },
+    segmented: { flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 4 },
+    segment: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 12 },
+    segmentOn: { backgroundColor: c.surface },
+    segmentText: { fontSize: 15, fontWeight: '700', color: c.textMuted },
+    segmentTextOn: { color: c.primary },
+    section: { fontSize: 13, fontWeight: '800', color: c.textMuted, letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 22, marginBottom: 10 },
     empty: { alignItems: 'center', paddingVertical: 36, gap: 8 },
     emptyTitle: { fontSize: 16, fontWeight: '800', color: c.text, textAlign: 'center' },
     emptyText: { fontSize: 13, color: c.textMuted, textAlign: 'center', lineHeight: 19, paddingHorizontal: 12 },

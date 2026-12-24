@@ -304,6 +304,12 @@ def request_payout(rider: Rider = Depends(get_current_rider), db: Session = Depe
         raise HTTPException(status_code=400, detail="You have no approved earnings waiting to be paid.")
     if not rider.upi_id:
         raise HTTPException(status_code=400, detail="Add your UPI ID first so the payout can be sent.")
+    from app.api.v1.endpoints.rider_documents import IDENTITY_TYPES
+    from app.models.all_models import RiderDocument
+    has_id = db.query(RiderDocument.id).filter(RiderDocument.rider_id == rider.id, RiderDocument.doc_type.in_(IDENTITY_TYPES),
+                                               RiderDocument.status != "REJECTED").first()
+    if not has_id:
+        raise HTTPException(status_code=400, detail="Upload your ID proof (Aadhaar, PAN, driving licence…) so the payout can be verified.")
     day = datetime.utcnow().strftime("%Y%m%d")
     sent = send_notification(
         db, title=f"Payout requested: {rider.full_name}",

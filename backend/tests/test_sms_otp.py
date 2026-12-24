@@ -336,3 +336,25 @@ def test_password_login_matches_a_saved_number_with_plus91(client, db_session):
     db_session.commit()
     assert client.post(f"{API}/auth/login", json={"phone": "9410000041", "password": "pass1234"}).status_code == 200
     assert client.post(f"{API}/auth/login", json={"phone": "9410000041", "password": "wrong"}).status_code == 401
+
+
+def test_guest_campaign_list_shows_public_fields_only(client, db_session):
+    res = client.get(f"{API}/public/campaigns")
+    assert res.status_code == 200
+    for c in res.json()["campaigns"]:
+        assert "daily_rate" not in c and "target_lat" not in c and "riders" in c
+
+
+def test_code_by_phone_call(client, db_session, gateway, monkeypatch):
+    """A call is offered only with a provider that can call; 2Factor reads our code out."""
+    monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 0)  # Earlier tests in this file used this client's codes
+    assert client.get(f"{API}/public/app-config").json()["voice_otp"] is False
+    _registered(client, gateway, "9410000051")
+    assert client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000051", "channel": "call"}).status_code == 503
+    monkeypatch.setattr(settings, "TWOFACTOR_API_KEY", "2f-key")
+    calls = []
+    monkeypatch.setattr(sms.httpx, "post", lambda url, **k: calls.append(url) or httpx.Response(200, json={"Status": "Success"}))
+    assert client.get(f"{API}/public/app-config").json()["voice_otp"] is True
+    res = client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000051", "channel": "call"})
+    assert res.status_code == 200 and calls, (res.text, calls)
+    assert "/VOICE/919410000051/" in calls[-1]

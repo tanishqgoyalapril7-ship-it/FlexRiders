@@ -107,7 +107,7 @@ def send_otp(request: OTPRequest, http: Request, db: Session = Depends(get_db)):
         if sms.rate_limited(db, sms.LOGIN, phone, key):
             raise HTTPException(status_code=429, detail="Too many codes requested. Please wait a while and try again.")
         try:
-            test_code = sms.send_code(db, sms.LOGIN, phone, key, user.id)
+            test_code = sms.send_code(db, sms.LOGIN, phone, key, user.id, voice=request.channel == "call")
         except sms.SmsError as e:
             raise HTTPException(status_code=503, detail=str(e))
         return {**reply, "otp_hint": test_code} if test_code else reply

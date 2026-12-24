@@ -21,8 +21,6 @@ try {
   MapView = null;
 }
 
-const GURUGRAM = { latitude: 28.4595, longitude: 77.0266, latitudeDelta: 0.14, longitudeDelta: 0.14 };
-
 const regionAround = (points) => {
   const lats = points.map((p) => p.lat);
   const lngs = points.map((p) => p.lng);
@@ -81,17 +79,8 @@ export default function CampaignMapView({ campaigns = [], myLocation, workingAre
   const targeted = useMemo(() => campaigns.filter((c) => c.target && c.target.lat != null), [campaigns]);
   const selected = targeted.find((c) => c.id === selectedId);
 
-  const areaPoints = workingAreas.filter((a) => a.lat != null && a.lng != null).map((a) => ({ lat: a.lat, lng: a.lng }));
   const points = [...(myLocation ? [myLocation] : []), ...targeted.map((c) => c.target)];
-  // The map always shows: around the rider and campaigns, else the rider's working areas, else Gurugram
-  // (where FlexRiders runs). Without location access a small banner explains why "you" aren't on it.
-  const initialRegion = points.length ? regionAround(points) : areaPoints.length ? regionAround(areaPoints) : GURUGRAM;
-  const locationHint = !myLocation ? (
-    <View style={[styles.hint, { top: topInset + 12 }]} pointerEvents="none">
-      <Ionicons name="location-outline" size={14} color={colors.warning} />
-      <Text style={styles.hintText}>Allow location access to see campaigns near you</Text>
-    </View>
-  ) : null;
+  const initialRegion = points.length ? regionAround(points) : null;
 
   useEffect(() => {
     if (!ready || !mapRef.current || !selected) return;
@@ -106,6 +95,14 @@ export default function CampaignMapView({ campaigns = [], myLocation, workingAre
       <View style={[styles.placeholder, fullBleed ? styles.bleed : { height }]}>
         <Ionicons name="map-outline" size={28} color={colors.textSubtle} />
         <Text style={styles.placeholderText}>The map isn't available in this build of the app.</Text>
+      </View>
+    );
+  }
+  if (!initialRegion) {
+    return (
+      <View style={[styles.placeholder, fullBleed ? styles.bleed : { height }]}>
+        <Ionicons name="location-outline" size={28} color={colors.textSubtle} />
+        <Text style={styles.placeholderText}>Allow location access to see campaigns on the map.</Text>
       </View>
     );
   }
@@ -136,7 +133,6 @@ export default function CampaignMapView({ campaigns = [], myLocation, workingAre
           }}
         />
         {modeButton}
-        {locationHint}
         {myLocation ? (
           <TouchableOpacity style={[styles.recenter, { bottom: bottomInset + 12 }]} onPress={() => mapRef.current && mapRef.current.recenter()} accessibilityLabel="Center on my location">
             <Ionicons name="locate" size={20} color={colors.primary} />
@@ -227,7 +223,6 @@ export default function CampaignMapView({ campaigns = [], myLocation, workingAre
         })}
       </MapView>
       {modeButton}
-      {locationHint}
       {myLocation ? (
         <TouchableOpacity style={[styles.recenter, { bottom: bottomInset + 12 }]} onPress={recenter} accessibilityLabel="Center on my location">
           <Ionicons name="locate" size={20} color={colors.primary} />
@@ -265,8 +260,6 @@ const makeStyles = (c) =>
       padding: 20,
     },
     placeholderText: { color: c.textMuted, fontSize: 13, textAlign: 'center' },
-    hint: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, elevation: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-    hintText: { fontSize: 12, fontWeight: '700', color: '#172033' },
     pinWrap: { alignItems: 'center' },
     pin: {
       backgroundColor: '#FFFFFF',

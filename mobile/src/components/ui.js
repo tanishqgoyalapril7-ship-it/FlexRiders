@@ -63,8 +63,8 @@ export function ScreenHeader({ title, onBack, right }) {
   return (
     <View style={styles.header}>
       {onBack ? (
-        <TouchableOpacity onPress={onBack} hitSlop={12} style={styles.backSquare} accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={21} color={colors.text} />
+        <TouchableOpacity onPress={onBack} hitSlop={12}>
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
       ) : null}
       <Text style={[styles.headerTitle, !onBack && { marginLeft: 0 }]}>{title}</Text>
@@ -238,12 +238,11 @@ const makeStyles = (c) =>
     badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },
     card: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 16 },
     header: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, minHeight: 52 },
-    headerTitle: { fontSize: 19, fontWeight: '700', color: c.text, marginLeft: 14, letterSpacing: -0.4 },
-    backSquare: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { fontSize: 19, fontWeight: '700', color: c.text, marginLeft: 14 },
     iconButton: {
       width: 40,
       height: 40,
-      borderRadius: 12,
+      borderRadius: 20,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.border,

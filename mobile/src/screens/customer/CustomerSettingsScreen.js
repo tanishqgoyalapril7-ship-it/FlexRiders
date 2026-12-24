@@ -5,7 +5,6 @@ import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { Badge, Button, Field, Header, Section } from '../../components/ds';
 import { getInitials } from '../../utils';
-import { SUPPORT_PHONE, callSupport, openWhatsApp } from '../../contact';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -114,9 +113,7 @@ export default function CustomerSettingsScreen({ profile, onBack, unreadCount = 
           onPress={onOpenNotifications}
           right={unreadCount ? <Badge label={String(unreadCount)} tone="danger" style={{ marginRight: 8 }} /> : null}
         />
-        <Row icon="logo-whatsapp" label={`WhatsApp ${SUPPORT_PHONE.display}`} onPress={() => openWhatsApp('Hi FlexRiders, I have a question about my brand campaign.')} />
-        <Row icon="call-outline" label={`Call ${SUPPORT_PHONE.display}`} onPress={callSupport} />
-        <Row icon="mail-outline" label="Email support" onPress={() => Linking.openURL('mailto:flexridersindia@gmail.com?subject=Brand%20support')} last />
+        <Row icon="mail-outline" label="Help & Support" onPress={() => Linking.openURL('mailto:flexridersindia@gmail.com?subject=Brand%20support')} last />
       </View>
 
       <Section>Appearance</Section>

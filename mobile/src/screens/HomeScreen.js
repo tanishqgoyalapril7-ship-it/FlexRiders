@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import { Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
-import { useT } from '../i18n';
 import CampaignMapView from '../components/CampaignMapView';
 import { CampaignSheet, distanceLabel } from '../components/CampaignBits';
 import { LOCATION_TEXT, isLive } from '../services/locationService';
@@ -12,7 +11,7 @@ import { brandColor, formatINR, tint } from '../utils';
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const CARD_W = Math.min(SCREEN_W * 0.68, 270);
 const MAP_H = Math.round(Math.min(Math.max(SCREEN_H * 0.5, 380), 480));
-const HEADER_H = 124; // Navy header card over the top of the map, so the map centres below it
+const HEADER_H = 96; // Header card over the top of the map, so the map centres below it
 const CHIPS_H = 56; // Filter chips over the bottom of the map
 
 const greeting = () => {
@@ -43,7 +42,6 @@ const clock = (hhmm) => {
 export default function HomeScreen({ rider, campaigns, unreadCount, onNavigate, onOpenCampaign, deviceLocation, locationState, onRequestLocation }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
-  const { t } = useT();
   const [sheet, setSheet] = useState(null);
   const [filter, setFilter] = useState('near');
   const [panelH, setPanelH] = useState(150); // Height of the floating recommendations panel (measured)
@@ -99,11 +97,8 @@ export default function HomeScreen({ rider, campaigns, unreadCount, onNavigate, 
     <View style={s.header} pointerEvents="box-none">
       <View style={s.headRow} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="box-none">
-          <Text style={s.helloSmall} numberOfLines={1}>
-            {t(greeting())}, {firstName}
-          </Text>
           <Text style={s.hello} numberOfLines={1}>
-            {t("Ready for today's ride?")}
+            {greeting()}, {firstName} 👋
           </Text>
           <TouchableOpacity
             style={s.locRow}
@@ -113,16 +108,16 @@ export default function HomeScreen({ rider, campaigns, unreadCount, onNavigate, 
             hitSlop={8}
             accessibilityLabel={live ? 'Your location. Change working areas' : loc.action || loc.text}
           >
-            <Ionicons name={live ? 'location' : 'location-outline'} size={15} color={live ? '#82ACFF' : '#FBBF24'} />
-            <Text style={[s.place, !live && { color: '#FBBF24', fontWeight: '700' }]} numberOfLines={1}>
+            <Ionicons name={live ? 'location' : 'location-outline'} size={16} color={live ? colors.primary : colors.warning} />
+            <Text style={[s.place, !live && { color: colors.warning, fontWeight: '700' }]} numberOfLines={1}>
               {live ? [place, placeSub].filter(Boolean).join(', ') : `${place}${placeSub ? ` · ${placeSub}` : ''}`}
             </Text>
-            <Ionicons name="chevron-down" size={14} color="#C9D5E7" />
+            <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
             {live ? <View style={[s.dot, s.liveDot]} /> : null}
           </TouchableOpacity>
         </View>
         <TouchableOpacity style={s.bell} onPress={() => onNavigate('notifications')} hitSlop={10} accessibilityLabel={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}>
-          <Ionicons name="notifications-outline" size={21} color="#FFFFFF" />
+          <Ionicons name="notifications-outline" size={21} color={colors.text} />
           {unreadCount ? <View style={s.bellDot} /> : null}
         </TouchableOpacity>
       </View>
@@ -422,19 +417,18 @@ const makeStyles = (c) =>
     screen: { flex: 1, backgroundColor: c.background },
     // Header card over the top of the map: rounded bottom corners and a soft shadow.
     header: {
-      position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: c.hero, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18,
+      position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: c.surface, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16,
       borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
       shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8,
     },
     headRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    helloSmall: { fontSize: 13, fontWeight: '600', color: '#C9D5E7' },
-    hello: { fontSize: 22, fontWeight: '700', color: '#FFFFFF', letterSpacing: -0.5, marginTop: 2 },
+    hello: { fontSize: 22, fontWeight: '800', color: c.text },
     locRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start', maxWidth: '100%' },
-    place: { fontSize: 13, fontWeight: '600', color: '#C9D5E7', flexShrink: 1 },
+    place: { fontSize: 14, fontWeight: '600', color: c.textMuted, flexShrink: 1 },
     dot: { width: 7, height: 7, borderRadius: 4 },
     liveDot: { backgroundColor: c.success, marginLeft: 4 },
-    bell: { width: 42, height: 42, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-    bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: c.danger, borderWidth: 1.5, borderColor: c.hero },
+    bell: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+    bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: c.danger, borderWidth: 1.5, borderColor: c.surfaceAlt },
     chips: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
     chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
     chipOn: { backgroundColor: c.primary },
@@ -447,7 +441,7 @@ const makeStyles = (c) =>
     },
     body: { marginTop: -18, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: c.background, paddingHorizontal: 20, paddingTop: 8 },
     sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 28, marginBottom: 12 },
-    sectionTitle: { fontSize: 18, fontWeight: '700', color: c.text, letterSpacing: -0.4 },
+    sectionTitle: { fontSize: 18, fontWeight: '800', color: c.text },
     sectionSub: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     link: { color: c.primary, fontWeight: '800', fontSize: 13 },
     card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.border, paddingVertical: 9, paddingHorizontal: 10 },
