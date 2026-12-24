@@ -186,9 +186,9 @@ export default function Navbar() {
               {navLinks.map((l, i) => (
                 <motion.li
                   key={l.href}
-                  initial={{ opacity: 0, y: -8, filter: "blur(6px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  transition={{ delay: 0.06 + i * 0.045, duration: 0.5, ease }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.03 * i, duration: 0.25 }}
                 >
                   <a
                     href={l.href}

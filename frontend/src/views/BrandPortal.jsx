@@ -2,7 +2,7 @@ import logoDark from '../assets/fr-mark-dark.png';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowLeft, CalendarDays, Camera, Hash, IndianRupee, LogOut, MapPin, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Camera, Hash, IndianRupee, LogOut, MapPin, Ticket, Users } from 'lucide-react';
 import { subscribeSignals } from '../services/realtime';
 
 /** Brand web portal (/brand, /brand/campaign/<id>): the brand app's campaign view in the browser, so a brand
@@ -47,6 +47,18 @@ async function brandGet(path, token) {
   return data;
 }
 
+async function brandPost(path, token, body) {
+  const res = await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401 || res.status === 403) throw new SignedOut('Please log in again.');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong. Please try again.');
+  return data;
+}
+
 const fmtDate = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
 const inr = (n) => (n == null ? '–' : `₹${Number(n).toLocaleString('en-IN')}`);
@@ -68,6 +80,7 @@ export default function BrandPortal() {
     setToken('');
   }, []);
   const campaignId = Number((path.match(/^\/brand\/campaign\/(\d+)/) || [])[1]) || null;
+  const vouchers = /^\/brand\/vouchers\/?$/.test(path);
 
   return (
     <div className="pub-page">
@@ -87,6 +100,8 @@ export default function BrandPortal() {
             setToken(t);
           }}
         />
+      ) : vouchers ? (
+        <VouchersView token={token} onSignedOut={logout} />
       ) : campaignId ? (
         <CampaignView id={campaignId} token={token} onSignedOut={logout} />
       ) : (
@@ -180,7 +195,12 @@ function CampaignList({ token, onSignedOut }) {
   if (!rows) return <div className="pub-card pub-empty">Loading your campaigns…</div>;
   return (
     <main className="pub-card">
-      <h1 className="pub-title">Your campaigns</h1>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <h1 className="pub-title" style={{ flex: 1 }}>Your campaigns</h1>
+        <button className="bp-link" onClick={() => go('/brand/vouchers')}>
+          <Ticket size={15} /> Vouchers
+        </button>
+      </div>
       {!rows.length ? <p className="pub-muted">No campaigns yet. Create one in the FlexRiders brand app.</p> : null}
       <div className="bp-list">
         {rows.map((c) => (
@@ -520,4 +540,224 @@ function RoutesMap({ geo, routes }) {
     return () => map.remove();
   }, [geo, routes]);
   return <div ref={el} className="pub-map bp-map" />;
+}
+
+
+const VOUCHER_TONE = { ACTIVE: 'pub-pill-live', REDEEMED: 'pub-pill-open', EXPIRED: '', CANCELLED: '' };
+const VOUCHER_LABEL = { ACTIVE: 'Active', REDEEMED: 'Redeemed', EXPIRED: 'Expired', CANCELLED: 'Cancelled' };
+const fmtStamp = (iso) => (iso ? `${fmtDate(iso)}, ${fmtTime(iso)}` : '–');
+
+/** Redeem Offer vouchers for this brand: customers who photographed its riders and were approved by
+ *  FlexRiders. Outlet staff check a code here and mark it redeemed (once; the server enforces it). */
+function VouchersView({ token, onSignedOut }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
+  const load = useCallback(() => {
+    brandGet(`/customer/vouchers?status=${filter}`, token)
+      .then(setData)
+      .catch((err) => (err instanceof SignedOut ? onSignedOut() : setError(err.message)));
+  }, [token, filter, onSignedOut]);
+  useEffect(load, [load]);
+  useEffect(() => {
+    document.title = 'Vouchers · FlexRiders';
+  }, []);
+
+  return (
+    <main className="pub-card">
+      <button className="bp-link" onClick={() => go('/brand')}>
+        <ArrowLeft size={15} /> All campaigns
+      </button>
+      <h1 className="pub-title">Vouchers</h1>
+      <p className="pub-muted" style={{ margin: 0 }}>
+        Customers who photographed your FlexRiders riders and were verified by our team. Each voucher can be redeemed once, at your outlet.
+      </p>
+
+      <RedeemBox token={token} onSignedOut={onSignedOut} onRedeemed={load} />
+
+      {error ? <p className="bp-error">{error}</p> : null}
+      {!data ? (
+        <p className="pub-muted">Loading vouchers…</p>
+      ) : (
+        <>
+          <div className="pub-facts" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+            {[
+              ['Activated', data.counts.activated],
+              ['Active', data.counts.active],
+              ['Redeemed', data.counts.redeemed],
+              ['Expired', data.counts.expired],
+            ].map(([label, n]) => (
+              <div key={label} className="pub-fact">
+                <Ticket size={18} />
+                <div>
+                  <span>{label}</span>
+                  <strong>{n}</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {data.offers.length ? (
+            <section className="pub-section">
+              <h2>Your offers</h2>
+              {data.offers.map((o) => (
+                <p key={o.campaign_id} className="pub-muted" style={{ margin: '0 0 4px' }}>
+                  <strong style={{ color: '#0F172A' }}>{o.campaign_name}</strong>: {o.title} ({o.discount}) · valid {o.validity_days} days
+                  {o.enabled ? '' : ' · paused'}
+                </p>
+              ))}
+            </section>
+          ) : (
+            <p className="pub-muted">No Redeem Offer is set up for your campaigns yet. Ask FlexRiders to add one.</p>
+          )}
+
+          <div className="bp-chips">
+            {[
+              ['all', 'All'],
+              ['active', 'Active'],
+              ['redeemed', 'Redeemed'],
+              ['expired', 'Expired'],
+            ].map(([key, label]) => (
+              <button key={key} className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {!data.vouchers.length ? (
+            <p className="pub-muted">No vouchers here yet.</p>
+          ) : (
+            <div className="bp-table-wrap">
+              <table className="bp-table">
+                <thead>
+                  <tr>
+                    <th>Voucher</th>
+                    <th>Customer</th>
+                    <th>Photo taken</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.vouchers.map((v) => (
+                    <tr key={v.id}>
+                      <td>
+                        <strong>{v.code}</strong>
+                        {v.discount} · {v.campaign_name}
+                      </td>
+                      <td>
+                        <strong>{v.customer}</strong>
+                        {v.mobile}
+                      </td>
+                      <td>{fmtStamp(v.captured_at)}</td>
+                      <td>
+                        <span className={`pub-pill ${VOUCHER_TONE[v.status] || ''}`}>{VOUCHER_LABEL[v.status] || v.status}</span>
+                        <div className="pub-muted" style={{ margin: '4px 0 0', fontSize: '0.76rem' }}>
+                          {v.status === 'REDEEMED'
+                            ? `${fmtStamp(v.redeemed_at)}${v.redeemed_outlet ? ` · ${v.redeemed_outlet}` : ''}`
+                            : `Valid till ${fmtDate(v.expires_at)}`}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function RedeemBox({ token, onSignedOut, onRedeemed }) {
+  const [code, setCode] = useState('');
+  const [found, setFound] = useState(null);
+  const [outlet, setOutlet] = useState('');
+  const [bill, setBill] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (err) {
+      if (err instanceof SignedOut) onSignedOut();
+      else setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const check = (e) => {
+    e.preventDefault();
+    setDone('');
+    setFound(null);
+    if (code.trim().length < 4) return setError('Enter the voucher code the customer shows you.');
+    run(async () => setFound(await brandPost('/customer/vouchers/verify', token, { code })));
+  };
+  const redeem = () =>
+    run(async () => {
+      const v = await brandPost('/customer/vouchers/redeem', token, { code: found.code, outlet: outlet.trim() || null, bill_amount: bill ? Number(bill) : null });
+      setDone(`${v.code} redeemed. Give the customer ${v.discount}.`);
+      setFound(null);
+      setCode('');
+      setBill('');
+      onRedeemed();
+    });
+
+  return (
+    <section className="pub-section" style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: 16 }}>
+      <h2>Redeem a voucher</h2>
+      <form onSubmit={check} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <input
+          className="bp-input"
+          style={{ flex: '1 1 220px', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setFound(null);
+          }}
+          placeholder="FR-XXXX-XXXXXX"
+          aria-label="Voucher code"
+          autoComplete="off"
+        />
+        <button className="pub-cta bp-submit" type="submit" disabled={busy}>
+          Check code
+        </button>
+      </form>
+      {error ? <p className="bp-error" style={{ marginTop: 10 }}>{error}</p> : null}
+      {done ? <p style={{ marginTop: 10, color: '#15803D', fontWeight: 700 }}>{done}</p> : null}
+      {found ? (
+        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div>
+            <span className={`pub-pill ${VOUCHER_TONE[found.status] || ''}`}>{VOUCHER_LABEL[found.status] || found.status}</span>{' '}
+            <strong style={{ color: '#0F172A' }}>{found.discount}</strong> · {found.title}
+          </div>
+          <p className="pub-muted" style={{ margin: 0 }}>
+            {found.customer} · {found.mobile} · {found.campaign_name}
+            <br />
+            {found.status === 'REDEEMED'
+              ? `Already redeemed ${fmtStamp(found.redeemed_at)}${found.redeemed_outlet ? ` at ${found.redeemed_outlet}` : ''}.`
+              : found.status === 'ACTIVE'
+                ? `Valid till ${fmtDate(found.expires_at)}.`
+                : 'This voucher can no longer be used.'}
+          </p>
+          {found.status === 'ACTIVE' ? (
+            <>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input className="bp-input" style={{ flex: '1 1 180px' }} value={outlet} onChange={(e) => setOutlet(e.target.value)} placeholder="Outlet (optional)" maxLength={160} />
+                <input className="bp-input" style={{ flex: '1 1 140px' }} type="number" min="0" value={bill} onChange={(e) => setBill(e.target.value)} placeholder="Bill ₹ (optional)" />
+              </div>
+              <button className="pub-cta bp-submit" type="button" disabled={busy} onClick={redeem} style={{ background: '#15803D' }}>
+                Mark as redeemed
+              </button>
+              <p className="pub-muted" style={{ margin: 0, fontSize: '0.78rem' }}>This can't be undone. The voucher stops working everywhere.</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
 }

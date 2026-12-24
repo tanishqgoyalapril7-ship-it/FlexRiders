@@ -99,7 +99,7 @@ export default function RiderApp() {
           />
 
           <div className={s.tabs} role="tablist" aria-label="Rider app">
-            {views.map(({ key, label, Icon }) => (
+            {views.map(({ key, label }) => (
               <button
                 key={key}
                 type="button"
@@ -110,7 +110,6 @@ export default function RiderApp() {
                 className={active === key ? s.tabOn : undefined}
                 onClick={() => setActive(key)}
               >
-                <Icon size={16} />
                 {label}
               </button>
             ))}

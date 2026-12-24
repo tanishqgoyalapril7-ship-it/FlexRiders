@@ -270,3 +270,108 @@ def test_campaign_with_vouchers_cannot_be_deleted(client, db_session):
     db_session.expire_all()
     impact = campaign_impact(db_session, db_session.get(Campaign, cid))
     assert impact["counts"]["vouchers"] == 1 and "vouchers" in impact["blocked_by"]
+
+
+# --------------------------------------------------------------------------- phase 3-4: brand vouchers + redemption
+
+def _brand_login(client, db_session, brand_id):
+    from app.core.security import get_password_hash
+    from app.models.all_models import User
+
+    phone = "+91" + _phone()
+    db_session.add(User(phone=phone, hashed_password=get_password_hash("brandPass1"), role="CUSTOMER", brand_id=brand_id))
+    db_session.commit()
+    token = client.post(f"{API}/auth/login", json={"phone": phone, "password": "brandPass1"}).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _approved_voucher(client, db_session, admin, cid, **form):
+    sent = submit(client, **form).json()
+    sid = _db_id(db_session, sent["submission_id"])
+    res = client.post(f"{ADM}/submissions/{sid}/approve", json={"campaign_id": cid}, headers=admin)
+    assert res.status_code == 200, res.text
+    return res.json()["voucher"]["code"], sent["claim_token"]
+
+
+def test_brand_sees_only_its_vouchers_and_redeems_once(client, db_session):
+    from app.models.campaign_models import Campaign
+    from app.models.offer_models import Voucher
+
+    admin, cid, _ = _setup(client, db_session)
+    other_admin, other_cid, _ = _setup(client, db_session)
+    for c in (cid, other_cid):
+        client.put(f"{ADM}/campaigns/{c}", json=offer_body(), headers=admin)
+    db_session.expire_all()
+    brand_a = _brand_login(client, db_session, db_session.get(Campaign, cid).brand_id)
+    brand_b = _brand_login(client, db_session, db_session.get(Campaign, other_cid).brand_id)
+
+    pending = submit(client).json()  # Submitted, not approved: never visible to a brand
+    code, token = _approved_voucher(client, db_session, admin, cid, name="Priya Nair", phone="9876512345")
+    code_b, _ = _approved_voucher(client, db_session, admin, other_cid)
+
+    # Brand A: its one voucher, masked number, nothing from brand B and nothing unapproved.
+    data = client.get(f"{API}/customer/vouchers", headers=brand_a).json()
+    assert [v["code"] for v in data["vouchers"]] == [code]
+    v = data["vouchers"][0]
+    assert v["customer"] == "Priya Nair" and v["mobile"] == "98XXXXXX45" and v["status"] == "ACTIVE" and v["discount"] == "10% off"
+    assert data["counts"]["activated"] == 1 and data["counts"]["active"] == 1 and data["offers"][0]["campaign_id"] == cid
+    assert pending["submission_id"] not in str(data)
+    # Riders, guests and admins without a brand can't use these endpoints.
+    assert client.get(f"{API}/customer/vouchers").status_code == 401
+
+    # Another brand's code behaves exactly like a wrong code: not found, can't be redeemed.
+    assert client.post(f"{API}/customer/vouchers/verify", json={"code": code_b}, headers=brand_a).status_code == 404
+    assert client.post(f"{API}/customer/vouchers/redeem", json={"code": code_b}, headers=brand_a).status_code == 409
+    assert client.post(f"{API}/customer/vouchers/verify", json={"code": "FR-NOPE-222222"}, headers=brand_a).status_code == 404
+
+    # Verify (codes are case and space tolerant), then redeem once.
+    assert client.post(f"{API}/customer/vouchers/verify", json={"code": f"  {code.lower()} "}, headers=brand_a).json()["status"] == "ACTIVE"
+    done = client.post(f"{API}/customer/vouchers/redeem", json={"code": code, "outlet": "Sector 56", "bill_amount": 640}, headers=brand_a)
+    assert done.status_code == 200 and done.json()["status"] == "REDEEMED" and done.json()["redeemed_outlet"] == "Sector 56"
+    again = client.post(f"{API}/customer/vouchers/redeem", json={"code": code}, headers=brand_a)
+    assert again.status_code == 409 and "already redeemed" in again.json()["detail"]
+    # The guest sees it as redeemed; brand B's voucher is untouched.
+    assert client.get(f"{PUB}/my", headers={"x-offer-token": token}).json()["requests"][0]["status"] == "REDEEMED"
+    assert client.post(f"{API}/customer/vouchers/verify", json={"code": code_b}, headers=brand_b).json()["status"] == "ACTIVE"
+
+    # Expired vouchers can't be redeemed.
+    exp_code, _ = _approved_voucher(client, db_session, admin, cid)
+    db_session.expire_all()
+    voucher = db_session.query(Voucher).filter(Voucher.code == exp_code).one()
+    voucher.expires_at = datetime.utcnow() - timedelta(minutes=1)
+    db_session.commit()
+    res = client.post(f"{API}/customer/vouchers/redeem", json={"code": exp_code}, headers=brand_a)
+    assert res.status_code == 409 and "expired" in res.json()["detail"]
+    assert client.get(f"{API}/customer/vouchers?status=expired", headers=brand_a).json()["vouchers"][0]["code"] == exp_code
+
+    # Only FlexRiders can cancel an unused voucher; a redeemed one can't be cancelled or reused.
+    cancel_code, _ = _approved_voucher(client, db_session, admin, cid)
+    assert client.post(f"{ADM}/vouchers/{cancel_code}/cancel", json={"reason": "Fraud"}, headers=brand_a).status_code == 403
+    assert client.post(f"{ADM}/vouchers/{cancel_code}/cancel", json={"reason": "Same person, new number"}, headers=admin).status_code == 200
+    assert client.post(f"{API}/customer/vouchers/redeem", json={"code": cancel_code}, headers=brand_a).status_code == 409
+    assert client.post(f"{ADM}/vouchers/{code}/cancel", json={"reason": "late"}, headers=admin).status_code == 400
+
+
+def test_simultaneous_redemption_succeeds_once(client, db_session):
+    """Two outlets enter the same code at the same moment: the conditional update lets exactly one through."""
+    from app.models.all_models import User
+    from app.models.campaign_models import Campaign
+    from app.services import offer_service as svc
+    from tests.conftest import TestingSessionLocal
+
+    admin, cid, _ = _setup(client, db_session)
+    client.put(f"{ADM}/campaigns/{cid}", json=offer_body(), headers=admin)
+    code, _ = _approved_voucher(client, db_session, admin, cid)
+    db_session.expire_all()
+    brand_id = db_session.get(Campaign, cid).brand_id
+    staff = db_session.query(User).filter(User.role == "SUPER_ADMIN").first()
+
+    first, second = TestingSessionLocal(), TestingSessionLocal()
+    try:
+        svc.redeem(first, brand_id, code, staff, "Outlet 1", None)  # Not committed yet
+        first.commit()
+        with pytest.raises(svc.OfferError):
+            svc.redeem(second, brand_id, code, staff, "Outlet 2", None)
+    finally:
+        first.close()
+        second.close()

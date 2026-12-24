@@ -36,10 +36,10 @@
 }
 
 .title {
-  font-size: clamp(40px, 5.4vw, 76px);
-  font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  font-size: clamp(38px, 4.8vw, 64px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
@@ -58,18 +58,17 @@
 .trust {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 6px 0;
   margin-top: 24px;
   font-size: 14px;
   color: var(--fg-2);
 }
-.trust li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.trust {
+  color: var(--muted-strong);
 }
-.trust svg {
-  color: var(--ok);
+.trust li + li::before {
+  content: "·";
+  margin: 0 10px;
 }
 
 /* Visual */

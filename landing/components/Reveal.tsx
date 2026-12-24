@@ -15,7 +15,7 @@ type RevealProps = HTMLMotionProps<"div"> & {
 /** Fades and lifts content into place once it enters the viewport. */
 export function Reveal({
   delay = 0,
-  y = 28,
+  y = 10,
   blur = false,
   amount = 0.35,
   children,
@@ -26,7 +26,7 @@ export function Reveal({
       initial={{ opacity: 0, y, filter: blur ? "blur(8px)" : "blur(0px)" }}
       whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       viewport={{ once: true, amount }}
-      transition={{ duration: 1, ease, delay }}
+      transition={{ duration: 0.5, ease, delay }}
       {...rest}
     >
       {children}
@@ -53,19 +53,18 @@ export function RevealHeading({ as = "h2", className, lines, delay = 0, id }: He
       initial="hidden"
       whileInView="show"
       viewport={{ once: true, amount: 0.6 }}
-      transition={{ staggerChildren: 0.1, delayChildren: delay }}
+      transition={{ staggerChildren: 0.05, delayChildren: delay }}
     >
       {lines.map((line, i) => (
         <motion.span
           key={i}
           style={{ display: "block" }}
           variants={{
-            hidden: { opacity: 0, y: "0.35em", filter: "blur(10px)" },
+            hidden: { opacity: 0, y: "0.15em" },
             show: {
               opacity: 1,
               y: 0,
-              filter: "blur(0px)",
-              transition: { duration: 1.1, ease },
+              transition: { duration: 0.5, ease },
             },
           }}
         >

@@ -113,7 +113,7 @@ function buildHtml(data) {
   html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#E5E7EB;}
   body{font-family:-apple-system,Roboto,sans-serif;}
   .leaflet-control-attribution{font-size:9px;}
-  .lbl{transform:translate(-50%,-50%);background:#2563EB;color:#fff;font-weight:800;font-size:11px;padding:3px 8px;
+  .lbl{transform:translate(-50%,-50%);background:#1769FF;color:#fff;font-weight:800;font-size:11px;padding:3px 8px;
     border-radius:999px;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.3);}
   .pin{width:14px;height:14px;border-radius:7px;border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.4);}
 </style></head><body><div id="map"></div><script>
@@ -143,6 +143,6 @@ function buildHtml(data) {
 }
 
 const styles = StyleSheet.create({
-  label: { backgroundColor: '#2563EB', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 2, borderColor: '#FFFFFF' },
+  label: { backgroundColor: '#1769FF', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 2, borderColor: '#FFFFFF' },
   labelText: { color: '#FFFFFF', fontWeight: '800', fontSize: 11 },
 });

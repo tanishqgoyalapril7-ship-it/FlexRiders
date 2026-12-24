@@ -22,6 +22,7 @@ import {
   Route,
   X,
   Ticket,
+  Box,
 } from 'lucide-react';
 
 export default function Sidebar({ open = false, onClose, activeView, setActiveView, riderFilter, setRiderFilter, paymentFilter, setPaymentFilter, pendingCount = 0, campaignRequestCount = 0, brandRequestCount = 0 }) {
@@ -168,6 +169,14 @@ export default function Sidebar({ open = false, onClose, activeView, setActiveVi
           <div className="nav-item-left">
             <Ticket size={18} />
             <span>Offer Requests</span>
+          </div>
+        </div>
+
+        {/* 3D brand preview: T-shirt and auto flex */}
+        <div className={`nav-item ${activeView === 'brand-3d' ? 'active' : ''}`} onClick={() => setActiveView('brand-3d')}>
+          <div className="nav-item-left">
+            <Box size={18} />
+            <span>Brand Studio</span>
           </div>
         </div>
 

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin
+from app.api.deps import get_current_admin, get_current_customer
 from app.core.database import get_db
 from app.models.all_models import User
 from app.models.campaign_models import Campaign, CampaignStatus
@@ -474,3 +474,120 @@ def flag_submission(id: int, data: FlagIn, db: Session = Depends(get_db), admin:
     log_admin_action(db, admin, "OFFER_FLAGGED" if data.suspicious else "OFFER_UNFLAGGED", "OFFER_REQUEST", sub.public_id,
                      (data.note or "").strip() or None)
     return _admin_row(db, sub, datetime.utcnow())
+
+
+# =========================================================================== brand: vouchers
+
+brand_router = APIRouter()
+
+
+class CodeIn(BaseModel):
+    code: str = Field(..., min_length=4, max_length=40)
+
+
+class RedeemIn(CodeIn):
+    outlet: Optional[str] = Field(None, max_length=160)
+    bill_amount: Optional[float] = Field(None, ge=0, le=10_000_000)
+
+
+def _brand_voucher(voucher: Voucher, now: datetime) -> dict:
+    """What a brand may see: its own voucher, the customer's name and a masked mobile number."""
+    return {
+        "id": voucher.id,
+        "code": voucher.code,
+        "customer": voucher.submission.guest_name if voucher.submission else voucher.guest.name,
+        "mobile": svc.mask_phone(voucher.guest.phone),
+        "campaign_id": voucher.campaign_id,
+        "campaign_name": voucher.campaign.name if voucher.campaign else None,
+        "title": voucher.title,
+        "discount": svc.discount_label(voucher.discount_type, voucher.discount_value),
+        "status": svc.voucher_status(voucher, now),
+        "captured_at": voucher.submission.received_at.isoformat() + "Z" if voucher.submission else None,
+        "issued_at": voucher.issued_at.isoformat() + "Z",
+        "expires_at": voucher.expires_at.isoformat() + "Z",
+        "redeemed_at": voucher.redeemed_at.isoformat() + "Z" if voucher.redeemed_at else None,
+        "redeemed_outlet": voucher.redeemed_outlet,
+        "bill_amount": voucher.bill_amount,
+    }
+
+
+@brand_router.get("")
+def brand_vouchers(
+    status: str = "all",
+    campaign_id: Optional[int] = None,
+    q: Optional[str] = None,
+    db: Session = Depends(get_db),
+    customer: User = Depends(get_current_customer),
+):
+    now = datetime.utcnow()
+    base = db.query(Voucher).filter(Voucher.brand_id == customer.brand_id)
+    if campaign_id:
+        base = base.filter(Voucher.campaign_id == campaign_id)
+    all_rows = base.order_by(Voucher.issued_at.desc()).all()
+    counts = {"ACTIVE": 0, "REDEEMED": 0, "EXPIRED": 0, "CANCELLED": 0}
+    for v in all_rows:
+        counts[svc.voucher_status(v, now)] += 1
+    rows = all_rows
+    if status.upper() in counts:
+        rows = [v for v in rows if svc.voucher_status(v, now) == status.upper()]
+    if q and q.strip():
+        term = svc.normalize_code(q)
+        rows = [v for v in rows if term in v.code]
+    offers = (
+        db.query(CampaignOffer, Campaign)
+        .join(Campaign, Campaign.id == CampaignOffer.campaign_id)
+        .filter(Campaign.brand_id == customer.brand_id)
+        .all()
+    )
+    return {
+        "counts": {"activated": len(all_rows) - counts["CANCELLED"], **{k.lower(): n for k, n in counts.items()}},
+        "offers": [
+            {"campaign_id": c.id, "campaign_name": c.name, "title": o.title, "enabled": o.enabled,
+             "discount": svc.discount_label(o.discount_type, o.discount_value), "max_vouchers": o.max_vouchers,
+             "validity_days": o.validity_days, "outlets": o.outlets, "description": o.description}
+            for o, c in offers
+        ],
+        "vouchers": [_brand_voucher(v, now) for v in rows[:500]],
+    }
+
+
+@brand_router.post("/verify")
+def brand_verify(data: CodeIn, db: Session = Depends(get_db), customer: User = Depends(get_current_customer)):
+    """Look a code up before redeeming. Another brand's code looks exactly like a wrong code."""
+    voucher = db.query(Voucher).filter(Voucher.code == svc.normalize_code(data.code), Voucher.brand_id == customer.brand_id).first()
+    if not voucher:
+        raise HTTPException(status_code=404, detail="No voucher with this code for your brand. Check the code and try again.")
+    return _brand_voucher(voucher, datetime.utcnow())
+
+
+@brand_router.post("/redeem")
+def brand_redeem(data: RedeemIn, db: Session = Depends(get_db), customer: User = Depends(get_current_customer)):
+    try:
+        voucher = svc.redeem(db, customer.brand_id, data.code, customer, data.outlet, data.bill_amount)
+        db.commit()
+    except svc.OfferError as e:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(e))
+    log_admin_action(db, customer, "VOUCHER_REDEEMED", "VOUCHER", voucher.code,
+                     f"Redeemed by brand #{customer.brand_id}{' at ' + voucher.redeemed_outlet if voucher.redeemed_outlet else ''}")
+    return _brand_voucher(voucher, datetime.utcnow())
+
+
+# =========================================================================== admin: cancel a voucher
+
+class CancelIn(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=300)
+
+
+@admin_router.post("/vouchers/{code}/cancel")
+def cancel_voucher(code: str, data: CancelIn, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """FlexRiders only (brands can never cancel or reactivate): withdraw an unused voucher, e.g. found to be fraud."""
+    voucher = db.query(Voucher).filter(Voucher.code == svc.normalize_code(code)).first()
+    if not voucher:
+        raise HTTPException(status_code=404, detail="Voucher not found.")
+    if voucher.status != "ACTIVE":
+        raise HTTPException(status_code=400, detail="Only an unused voucher can be cancelled.")
+    voucher.status, voucher.cancelled_reason, voucher.updated_at = "CANCELLED", data.reason.strip(), datetime.utcnow()
+    db.commit()
+    log_admin_action(db, admin, "VOUCHER_CANCELLED", "VOUCHER", voucher.code, voucher.cancelled_reason)
+    return {"code": voucher.code, "status": voucher.status}

@@ -3,7 +3,7 @@ import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpaci
 import { mobileApi } from '../services/api';
 import { useStyles } from '../theme';
 import { useT } from '../i18n';
-import { Button, Field, Header, LinkText, Screen, Title } from '../components/ds';
+import { BrandHeader, Button, Field, LinkText, Screen, Title } from '../components/ds';
 
 /** "Welcome Back": email or mobile + password (one login for riders and brands; the account's role decides
  * which app opens). Riders can also log in with a one-time code by SMS when the server has an SMS gateway. */
@@ -61,8 +61,8 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Screen>
-        <Header onBack={onBack} circle={false} />
-        <View style={{ height: 40 }} />
+        <BrandHeader onBack={onBack} />
+        <View style={{ height: 28 }} />
         <Title sub={brand ? 'Sign in to manage your brand campaigns.' : t('Sign in to manage your active campaigns & payouts.')}>{t('Welcome Back')}</Title>
         <Field
           label={otpMode ? t('Mobile Number') : t('Email or Mobile Number')}
@@ -128,9 +128,9 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
 
 const makeStyles = (c) =>
   StyleSheet.create({
-    show: { color: c.primary, fontWeight: '700', fontSize: 15 },
+    show: { color: c.primary, fontWeight: '700', fontSize: 14 },
     orRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 24 },
     line: { flex: 1, height: 1, backgroundColor: c.border },
     or: { color: c.textMuted, fontSize: 15 },
-    prompt: { textAlign: 'center', fontSize: 16, color: c.textMuted },
+    prompt: { textAlign: 'center', fontSize: 15, color: c.textMuted },
   });

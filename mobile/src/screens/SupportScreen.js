@@ -7,6 +7,7 @@ import { useStyles, useTheme } from '../theme';
 import { Card, EmptyState, PrimaryButton, ScreenHeader, SectionHeader } from '../components/ui';
 import { formatDateTime } from '../utils';
 import SupportChat, { StatusChip, STATUS_TONE, RIDER_LABELS } from './SupportChat';
+import { SUPPORT_PHONE, callSupport, openWhatsApp } from '../contact';
 
 // Quick starts: tapping one prefills the subject of a new conversation.
 const TOPICS = [
@@ -108,6 +109,21 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <ScreenHeader title="Help & Support" onBack={onBack} />
+
+      <View style={styles.contact}>
+        <Text style={styles.contactTitle}>Talk to us directly</Text>
+        <Text style={styles.contactNumber}>{SUPPORT_PHONE.display}</Text>
+        <View style={styles.contactRow}>
+          <TouchableOpacity style={[styles.contactBtn, styles.waBtn]} onPress={() => openWhatsApp('Hi FlexRiders, I need help with the rider app.')} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name="logo-whatsapp" size={19} color="#FFFFFF" />
+            <Text style={styles.contactBtnText}>WhatsApp</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.contactBtn, styles.callBtn]} onPress={callSupport} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name="call-outline" size={18} color={colors.primary} />
+            <Text style={[styles.contactBtnText, { color: colors.primary }]}>Call</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
       <TouchableOpacity style={styles.newButton} onPress={() => setComposing({ subject: '' })} activeOpacity={0.85}>
         <Ionicons name="chatbubble-ellipses-outline" size={20} color="#FFFFFF" />
@@ -238,6 +254,14 @@ const makeStyles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { paddingHorizontal: 20, paddingBottom: 32 },
+    contact: { backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.border, padding: 16, marginBottom: 14 },
+    contactTitle: { fontSize: 13, fontWeight: '600', color: c.textMuted },
+    contactNumber: { fontSize: 20, fontWeight: '700', color: c.text, marginTop: 2, letterSpacing: -0.3 },
+    contactRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+    contactBtn: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 13, paddingVertical: 12 },
+    waBtn: { backgroundColor: '#25D366' },
+    callBtn: { backgroundColor: c.primarySoft },
+    contactBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
     newButton: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary, borderRadius: 14, paddingVertical: 15 },
     newButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
     hint: { fontSize: 12.5, color: c.textMuted, marginTop: 8, lineHeight: 18 },

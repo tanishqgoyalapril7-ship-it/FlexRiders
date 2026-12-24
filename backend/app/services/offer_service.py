@@ -407,3 +407,41 @@ def reject(db: Session, sub: OfferSubmission, reason: str, admin) -> None:
         raise OfferError("This request has already been decided.")
     sub.status, sub.reject_reason = SubmissionStatus.REJECTED, reason[:300]
     sub.reviewed_by_id, sub.reviewed_at = admin.id, datetime.utcnow()
+
+
+# --------------------------------------------------------------------------- brand redemption
+
+def redeem(db: Session, brand_id: int, code: str, user, outlet: Optional[str], bill_amount: Optional[float]) -> Voucher:
+    """One-time redemption at the brand's outlet. A single conditional UPDATE does the check and the change,
+    so two outlets entering the same code at the same moment can't both succeed."""
+    code = normalize_code(code)
+    now = datetime.utcnow()
+    changed = (
+        db.query(Voucher)
+        .filter(
+            Voucher.code == code, Voucher.brand_id == brand_id, Voucher.status == VoucherStatus.ACTIVE,
+            Voucher.expires_at > now,
+        )
+        .update(
+            {
+                Voucher.status: VoucherStatus.REDEEMED, Voucher.redeemed_at: now, Voucher.redeemed_by_id: user.id,
+                Voucher.redeemed_outlet: (outlet or "").strip()[:160] or None, Voucher.bill_amount: bill_amount,
+                Voucher.updated_at: now,
+            },
+            synchronize_session=False,
+        )
+    )
+    voucher = db.query(Voucher).filter(Voucher.code == code, Voucher.brand_id == brand_id).first()
+    if changed == 1:
+        db.flush()
+        db.refresh(voucher)
+        return voucher
+    if not voucher:
+        raise OfferError("No voucher with this code for your brand. Check the code and try again.")
+    status = voucher_status(voucher, now)
+    if status == VoucherStatus.REDEEMED:
+        when = ist_label(voucher.redeemed_at) if voucher.redeemed_at else ""
+        raise OfferError(f"This voucher was already redeemed{' on ' + when if when else ''}. It can't be used again.")
+    if status == VoucherStatus.EXPIRED:
+        raise OfferError("This voucher has expired and can't be redeemed.")
+    raise OfferError("This voucher was cancelled by FlexRiders and can't be redeemed.")

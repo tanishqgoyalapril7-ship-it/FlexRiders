@@ -108,6 +108,17 @@ const HI = {
   'Total Earned': 'कुल कमाई',
   'Share Invite Link': 'आमंत्रण लिंक साझा करें',
   'Clear All': 'सब हटाएँ',
+  "Ready for today's ride?": 'आज की राइड के लिए तैयार?',
+  'Good Morning': 'सुप्रभात',
+  'Good Afternoon': 'नमस्कार',
+  'Good Evening': 'शुभ संध्या',
+  'Good Night': 'शुभ रात्रि',
+  'Campaigns near you': 'आपके पास कैंपेन',
+  'Live slots': 'लाइव स्लॉट',
+  '3 photos a day': 'दिन में 3 फ़ोटो',
+  'Your usual routes': 'आपके रोज़ के रास्ते',
+  'Daily streaks': 'रोज़ की स्ट्रीक',
+  'Paid to UPI': 'UPI में भुगतान',
 };
 
 const LanguageContext = createContext({ lang: 'en', setLang: () => {}, t: (s) => s });

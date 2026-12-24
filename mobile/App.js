@@ -702,18 +702,20 @@ function RiderApp() {
 
   const isSplash = screen === 'splash';
   const isBoot = screen === 'loading';
+  // Screens with the navy top (2026 redesign): the status bar area matches them, with light icons.
+  const navyTop = (screen === 'intro' && introStep === 'walk') || isSplash || (screen === 'main' && tab === 'home');
 
   return (
     // In the main app the tab bar pads for the bottom inset itself, so it reaches the screen edge.
     <SafeAreaView
-      style={[styles.safeArea, isBoot && { backgroundColor: '#F3F3F3' }]}
+      style={[styles.safeArea, isBoot && { backgroundColor: '#F3F3F3' }, navyTop && { backgroundColor: colors.hero }]}
       edges={screen === 'main' || screen === 'customer-main' ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
     >
-      <StatusBar barStyle={isBoot ? 'dark-content' : colors.statusBar} />
+      <StatusBar barStyle={isBoot ? 'dark-content' : navyTop ? 'light-content' : colors.statusBar} />
 
       {screen === 'loading' && <BootSplash />}
 
-      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={() => (languageChosen ? finishIntro() : setIntroStep('lang'))} /> : <LanguageScreen onDone={finishIntro} onBack={() => setIntroStep('walk')} />)}
+      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={finishIntro} /> : <LanguageScreen onDone={finishIntro} onBack={() => setIntroStep('walk')} />)}
 
       {isSplash && (
         <RoleScreen
@@ -826,8 +828,9 @@ function RiderApp() {
         <VerificationStatus
           riderStatus={rider.status}
           vehicleCategory={rider.vehicle_category}
+          title="Upload Documents"
           onContinue={() => setScreen('post-areas')}
-          continueLabel="Continue"
+          continueLabel="Continue (you can upload later)"
         />
       )}
 

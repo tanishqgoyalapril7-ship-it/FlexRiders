@@ -14,10 +14,10 @@ import s from "./Footer.module.css";
 export default function Footer({ linkBase = "" }: { linkBase?: string }) {
   const openContact = useContact();
   return (
-    <footer className={`theme-dark ${s.footer}`}>
+    <footer className={`theme-light ${s.footer}`}>
       <div className={`container ${s.top}`}>
         <div className={s.brand}>
-          <Logo height={22} />
+          <Logo height={22} tone="dark" />
           <p>Bike and auto rickshaw advertising for local brands, run by verified riders and tracked every day.</p>
           <div className={s.reach}>
             <a href={site.phone.whatsapp} target="_blank" rel="noopener noreferrer" className={s.wa}>
@@ -75,7 +75,7 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
             <h2>Company</h2>
             <ul>
               <li>
-                <a href={`${linkBase}#product`}>About</a>
+                <a href={`${linkBase}#top`}>About</a>
               </li>
               <li>
                 <button onClick={() => openContact("talk")}>Contact</button>

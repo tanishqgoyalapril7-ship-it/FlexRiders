@@ -20,6 +20,7 @@ from app.api.v1.endpoints import (
     geo,
     rider_documents,
     offers,
+    studio,
     sales,
 )
 
@@ -28,6 +29,8 @@ api_router = APIRouter()
 api_router.include_router(customer.router, prefix="/customer", tags=["Customer App"])
 api_router.include_router(offers.public_router, prefix="/public/offers", tags=["Redeem Offer (guest)"])
 api_router.include_router(offers.admin_router, prefix="/admin/offers", tags=["Redeem Offer (admin)"])
+api_router.include_router(offers.brand_router, prefix="/customer/vouchers", tags=["Redeem Offer (brand)"])
+api_router.include_router(studio.router, prefix="/admin/studio", tags=["3D Brand Studio (admin)"])
 
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(riders.router, prefix="/riders", tags=["Rider App"])

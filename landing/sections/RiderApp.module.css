@@ -7,20 +7,19 @@
 
 .tabs {
   display: inline-flex;
-  gap: 4px;
+  gap: 26px;
   margin-top: 24px;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--paper);
+  border-bottom: 1px solid var(--hair-light);
 }
 .tabs button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
+  padding: 10px 0;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: 15px;
+  font-weight: 500;
   color: var(--muted-strong);
   transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
@@ -28,9 +27,8 @@
   color: var(--ink);
 }
 .tabs .tabOn {
-  background: #fff;
-  color: var(--accent);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
 .panel {
@@ -57,7 +55,7 @@
 .panel li svg {
   flex: none;
   margin-top: 4px;
-  color: var(--accent);
+  color: var(--muted-strong);
 }
 .panel li b {
   color: var(--fg);
@@ -79,11 +77,13 @@
 }
 .vehicles em {
   font-style: normal;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--paper);
   color: var(--ink);
   font-weight: 500;
+}
+.vehicles em + em::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--muted);
 }
 
 .cta {

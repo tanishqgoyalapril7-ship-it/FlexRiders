@@ -17,12 +17,12 @@
 .checklist {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px 20px;
-  margin-top: 24px;
+  column-gap: 28px;
+  margin-top: 28px;
 }
 .checklist li {
-  display: flex;
-  gap: 9px;
+  padding: 11px 0;
+  border-top: 1px solid var(--hair-light);
   font-size: 15px;
   line-height: 1.4;
 }

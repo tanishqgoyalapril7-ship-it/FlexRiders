@@ -2,7 +2,6 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
-import { IconBike, IconBrand } from "@/components/Icons";
 import { useContact } from "@/components/Contact";
 import MagneticButton from "@/components/MagneticButton";
 import { Reveal, RevealHeading } from "@/components/Reveal";
@@ -61,9 +60,8 @@ export default function HowItWorks() {
               className={`${s.toggleBtn} ${tab === "business" ? s.toggleBtnActive : ""}`}
               onClick={() => setTab("business")}
             >
-              <IconBrand size={16} />
               <span>For Brands</span>
-              {tab === "business" && <motion.div layoutId="howItWorksToggle" className={s.toggleIndicator} transition={{ duration: 0.3, ease }} />}
+              {tab === "business" && <span className={s.toggleIndicator} />}
             </button>
             <button
               type="button"
@@ -72,9 +70,8 @@ export default function HowItWorks() {
               className={`${s.toggleBtn} ${tab === "riders" ? s.toggleBtnActive : ""}`}
               onClick={() => setTab("riders")}
             >
-              <IconBike size={16} />
               <span>For Riders</span>
-              {tab === "riders" && <motion.div layoutId="howItWorksToggle" className={s.toggleIndicator} transition={{ duration: 0.3, ease }} />}
+              {tab === "riders" && <span className={s.toggleIndicator} />}
             </button>
           </div>
         </div>

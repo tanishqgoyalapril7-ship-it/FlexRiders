@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Geist } from "next/font/google";
 import type { ReactNode } from "react";
 import Providers from "@/components/Providers";
 import WhatsAppButton from "@/components/WhatsAppButton";
@@ -7,7 +7,7 @@ import { LEGAL } from "@/lib/legal";
 import { founders, site, team } from "@/lib/site";
 import "./globals.css";
 
-const inter = Inter({
+const inter = Geist({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",

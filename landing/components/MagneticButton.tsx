@@ -28,14 +28,14 @@ const spring = { stiffness: 260, damping: 18, mass: 0.6 };
  * and a small spring response on press.
  */
 export default function MagneticButton(props: Props) {
-  const { children, variant = "primary", size = "md", arrow, className, strength = 6 } = props;
+  const { children, variant = "primary", size = "md", arrow, className, strength = 0 } = props;
   const reduce = useReduced();
   const ref = useRef<HTMLElement | null>(null);
   const x = useSpring(useMotionValue(0), spring);
   const y = useSpring(useMotionValue(0), spring);
 
   const onMove = (e: React.PointerEvent) => {
-    if (reduce || e.pointerType !== "mouse" || !ref.current) return;
+    if (reduce || !strength || e.pointerType !== "mouse" || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
     const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
     const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
@@ -63,7 +63,6 @@ export default function MagneticButton(props: Props) {
     style: { x, y },
     onPointerMove: onMove,
     onPointerLeave: onLeave,
-    whileTap: reduce ? undefined : { scale: 0.965 },
     transition: { type: "spring" as const, stiffness: 500, damping: 22 },
     "aria-label": props["aria-label"],
   };

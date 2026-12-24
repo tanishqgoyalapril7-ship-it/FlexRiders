@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#1E3A8A',
     borderWidth: 3,
-    borderColor: '#2563EB',
+    borderColor: '#1769FF',
     shadowColor: '#3B82F6',
     shadowOpacity: 0.6,
     shadowRadius: 24,
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   chipRight: { right: 0, bottom: 22 },
   chipText: { color: '#F8FAFC', fontSize: 12.5, fontWeight: '700' },
   headline: { color: '#FFFFFF', fontSize: 22, fontWeight: '700', textAlign: 'center', lineHeight: 30 },
-  primary: { backgroundColor: '#2563EB', borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
+  primary: { backgroundColor: '#1769FF', borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
   primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   outline: {
     borderWidth: 1,

@@ -33,7 +33,7 @@ export function BootSplash() {
         <Animated.Image source={require('../../../assets/logo-tile.png')} style={[boot.logo, logo]} accessibilityLabel="FlexRiders logo" />
         <Animated.View style={[boot.words, words]}>
           <Text style={boot.name}>
-            Flex<Text style={{ color: '#2563EB' }}>Riders</Text>
+            Flex<Text style={{ color: '#1769FF' }}>Riders</Text>
           </Text>
           <Text style={boot.tag}>{t('Ride. Advertise. Earn.')}</Text>
         </Animated.View>
@@ -59,14 +59,14 @@ const boot = StyleSheet.create({
   name: { color: '#0F172A', fontSize: 38, fontWeight: '800', letterSpacing: -0.5 },
   tag: { color: '#64748B', fontSize: 16, fontWeight: '600', marginTop: 6, letterSpacing: 0.3 },
   dots: { flexDirection: 'row', gap: 10, justifyContent: 'center', paddingBottom: 56 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#2563EB' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#1769FF' },
 });
 
 // Illustrations are built from the app's own icons (no stock art); chips describe real app features.
 const SLIDES = [
   {
     image: require('../../../assets/onboarding-scooter.png'),
-    accent: '#2563EB',
+    accent: '#1769FF',
     chips: [['location', 'Campaigns near you'], ['radio', 'Live slots']],
     title: 'Discover Campaigns Near You',
     text: 'Browse high-paying local brand advertisements. Choose routes that match your daily commute and start earning instantly.',
@@ -88,37 +88,70 @@ const SLIDES = [
 ];
 
 function SlideArt({ slide }) {
-  const s = useStyles(makeStyles);
+  const { t } = useT();
   const [a, b] = slide.chips;
   return (
-    <View style={[s.art, { backgroundColor: `${slide.accent}14` }]}>
-      <View style={[s.ring, { borderColor: `${slide.accent}22` }]} />
-      <View style={[s.ring, s.ringInner, { borderColor: `${slide.accent}33` }]} />
+    <View style={w.art}>
+      <View style={[w.ring, { borderColor: 'rgba(130,172,255,0.18)' }]} />
+      <View style={[w.ring, w.ringInner, { borderColor: 'rgba(130,172,255,0.28)' }]} />
       {slide.image ? (
-        <View style={[s.heroCard, { shadowColor: slide.accent }]}>
-          <Image source={slide.image} style={s.hero} resizeMode="contain" />
+        <View style={w.heroCard}>
+          <Image source={slide.image} style={w.hero} resizeMode="contain" />
         </View>
       ) : (
-        <View style={[s.medal, { shadowColor: slide.accent }]}>
-          <Ionicons name={slide.icon} size={76} color={slide.accent} />
+        <View style={w.medal}>
+          <Ionicons name={slide.icon} size={70} color={slide.accent} />
         </View>
       )}
-      <View style={[s.chip, { top: 22, left: 18 }]}>
-        <Ionicons name={a[0]} size={15} color={slide.accent} />
-        <Text style={s.chipText}>{a[1]}</Text>
+      <View style={[w.float, { top: 16, left: 14 }]}>
+        <View style={[w.floatIcon, { backgroundColor: `${slide.accent}1F` }]}>
+          <Ionicons name={a[0]} size={14} color={slide.accent} />
+        </View>
+        <Text style={w.floatText}>{t(a[1])}</Text>
       </View>
-      <View style={[s.chip, { bottom: 22, right: 18 }]}>
-        <Ionicons name={b[0]} size={15} color={slide.accent} />
-        <Text style={s.chipText}>{b[1]}</Text>
+      <View style={[w.float, { bottom: 16, right: 14 }]}>
+        <View style={[w.floatIcon, { backgroundColor: `${slide.accent}1F` }]}>
+          <Ionicons name={b[0]} size={14} color={slide.accent} />
+        </View>
+        <Text style={w.floatText}>{t(b[1])}</Text>
       </View>
     </View>
   );
 }
 
-export function Walkthrough({ onDone }) {
-  const s = useStyles(makeStyles);
-  const { colors } = useTheme();
-  const { t } = useT();
+/** English / Hindi switch on the first screen. Picking one applies and saves it at once, so the separate
+ * language step after the walkthrough is skipped. */
+function LanguageToggle() {
+  const { lang, setLang } = useT();
+  return (
+    <View style={w.lang} accessibilityRole="radiogroup" accessibilityLabel="Language">
+      {[['en', 'English'], ['hi', 'हिंदी']].map(([key, label]) => {
+        const on = lang === key;
+        return (
+          <TouchableOpacity
+            key={key}
+            style={[w.langOpt, on && w.langOn]}
+            onPress={() => setLang(key)}
+            activeOpacity={0.85}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+          >
+            <Text style={[w.langText, on && w.langTextOn]}>{label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+/** First launch: navy welcome walkthrough (2026 redesign) with the language switch at the top. */
+export function Walkthrough({ onDone: done }) {
+  const { t, lang, setLang } = useT();
+  // The language switch is on this screen, so leaving it saves the language shown (English unless changed).
+  const onDone = () => {
+    setLang(lang);
+    done();
+  };
   const width = Dimensions.get('window').width;
   const [index, setIndex] = useState(0);
   const pager = useRef(null);
@@ -128,20 +161,21 @@ export function Walkthrough({ onDone }) {
   };
   const last = index === SLIDES.length - 1;
   return (
-    <View style={s.screen}>
-      <View style={s.topRow}>
+    <View style={w.screen}>
+      <View style={w.topRow}>
         {index > 0 ? (
-          <TouchableOpacity onPress={() => go(index - 1)} hitSlop={10} accessibilityLabel="Back" style={s.backBtn}>
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
+          <TouchableOpacity onPress={() => go(index - 1)} hitSlop={10} accessibilityLabel="Back" style={w.backBtn}>
+            <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
           </TouchableOpacity>
         ) : (
-          <View />
+          <View style={w.brand}>
+            <Image source={require('../../../assets/logo-tile.png')} style={w.brandLogo} />
+            <Text style={w.brandName}>
+              Flex<Text style={{ color: '#82ACFF' }}>Riders</Text>
+            </Text>
+          </View>
         )}
-        {!last ? (
-          <TouchableOpacity onPress={onDone} hitSlop={10}>
-            <Text style={s.skip}>{t('Skip')}</Text>
-          </TouchableOpacity>
-        ) : null}
+        <LanguageToggle />
       </View>
       <ScrollView
         ref={pager}
@@ -153,32 +187,79 @@ export function Walkthrough({ onDone }) {
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
       >
         {SLIDES.map((slide) => (
-          <View key={slide.title} style={[s.slide, { width }]}>
+          <View key={slide.title} style={[w.slide, { width }]}>
             <SlideArt slide={slide} />
-            <Text style={s.slideTitle}>{t(slide.title)}</Text>
-            <Text style={s.slideText}>{t(slide.text)}</Text>
+            <View style={w.copy}>
+              <Text style={w.eyebrow}>{t('Ride. Advertise. Earn.')}</Text>
+              <Text style={w.title}>{t(slide.title)}</Text>
+              <Text style={w.text}>{t(slide.text)}</Text>
+            </View>
           </View>
         ))}
       </ScrollView>
-      <View style={s.footer}>
-        <View style={s.dotsRow}>
+      <View style={w.footer}>
+        <View style={w.dotsRow}>
           {SLIDES.map((slide, i) => (
-            <View key={slide.title} style={[s.pageDot, i === index && { width: 26, backgroundColor: SLIDES[index].accent }]} />
+            <View key={slide.title} style={[w.dot, i === index && w.dotOn]} />
           ))}
         </View>
         <TouchableOpacity
-          style={[s.nextBtn, { backgroundColor: SLIDES[index].accent }]}
+          style={w.nextBtn}
           onPress={() => (last ? onDone() : go(index + 1))}
-          activeOpacity={0.85}
+          activeOpacity={0.88}
           accessibilityLabel={last ? t('Get Started') : t('Next')}
         >
-          <Text style={s.nextText}>{last ? t('Get Started') : t('Next')}</Text>
-          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+          <Text style={w.nextText}>{last ? t('Get Started') : t('Next')}</Text>
+          <Ionicons name="arrow-forward" size={19} color={NAVY} />
         </TouchableOpacity>
+        {!last ? (
+          <TouchableOpacity onPress={onDone} hitSlop={10} style={{ paddingVertical: 4 }}>
+            <Text style={w.skip}>{t('Skip')}</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={{ height: 26 }} />
+        )}
       </View>
     </View>
   );
 }
+
+const NAVY = '#102A56';
+const ART_H = Math.round(Math.min(300, Dimensions.get('window').height * 0.36));
+const w = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: NAVY },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, minHeight: 62 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  brandLogo: { width: 32, height: 32, borderRadius: 10 },
+  brandName: { color: '#FFFFFF', fontSize: 19, fontWeight: '700', letterSpacing: -0.5 },
+  backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  lang: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 3, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  langOpt: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9 },
+  langOn: { backgroundColor: '#FFFFFF' },
+  langText: { color: '#C9D5E7', fontSize: 13, fontWeight: '600' },
+  langTextOn: { color: NAVY, fontWeight: '700' },
+  slide: { paddingHorizontal: 18, paddingTop: 6, flex: 1, justifyContent: 'center' },
+  art: { width: '100%', height: ART_H, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#1C3C70' },
+  ring: { position: 'absolute', width: 300, height: 300, borderRadius: 150, borderWidth: 2 },
+  ringInner: { width: 210, height: 210, borderRadius: 105 },
+  heroCard: { width: '78%', height: '64%', backgroundColor: '#FFFFFF', borderRadius: 22, alignItems: 'center', justifyContent: 'center', elevation: 8 },
+  hero: { width: '92%', height: '92%' },
+  medal: { width: 140, height: 140, borderRadius: 70, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', elevation: 8 },
+  float: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 12, paddingLeft: 7, paddingRight: 12, paddingVertical: 7, elevation: 6 },
+  floatIcon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  floatText: { fontSize: 12.5, fontWeight: '700', color: '#172033' },
+  copy: { paddingHorizontal: 6, paddingTop: 26 },
+  eyebrow: { color: '#82ACFF', fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' },
+  title: { color: '#FFFFFF', fontSize: 30, fontWeight: '700', lineHeight: 35, letterSpacing: -1, marginTop: 10 },
+  text: { color: '#C9D5E7', fontSize: 15, lineHeight: 23, marginTop: 10 },
+  footer: { gap: 14, paddingHorizontal: 24, paddingBottom: 22, paddingTop: 10, alignItems: 'center' },
+  dotsRow: { flexDirection: 'row', gap: 6, alignSelf: 'flex-start', paddingLeft: 2 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.28)' },
+  dotOn: { width: 24, backgroundColor: '#FFFFFF' },
+  nextBtn: { height: 54, alignSelf: 'stretch', borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: '#FFFFFF' },
+  nextText: { color: NAVY, fontSize: 16, fontWeight: '700' },
+  skip: { color: '#C9D5E7', fontSize: 14, fontWeight: '600' },
+});
 
 export function LanguageScreen({ onDone, onBack }) {
   const s = useStyles(makeStyles);
@@ -196,42 +277,51 @@ export function LanguageScreen({ onDone, onBack }) {
   );
 }
 
-/** Start screen: rider login is the main action, sign-up is next to it, and brands get a smaller link. */
+/** Start screen: rider login is the main action, sign-up is next to it, and brands get a smaller link.
+ * 2026 redesign: navy top with the brand, white sheet with the actions. */
 export function RoleScreen({ onRiderLogin, onRiderSignup, onBrand, onBack }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = useT();
   return (
-    <Screen
-      scroll={false}
-      footer={
-        <View style={{ gap: 12 }}>
-          <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
-          <Button label={t('New rider? Sign Up')} tone="outline" onPress={onRiderSignup} />
-          <TouchableOpacity onPress={onBrand} style={s.brandLink} hitSlop={8} accessibilityRole="button">
-            <Ionicons name="megaphone-outline" size={14} color={colors.textMuted} />
-            <Text style={s.brandText}>
-              {t('Are you a brand?')} <Text style={s.brandStrong}>{t('Login as Brand')}</Text>
-            </Text>
-          </TouchableOpacity>
+    <View style={s.roleScreen}>
+      <View style={s.roleTop}>
+        <View style={s.roleBar}>
+          {onBack ? (
+            <TouchableOpacity onPress={onBack} style={w.backBtn} hitSlop={10} accessibilityLabel="Back">
+              <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          ) : (
+            <View style={w.brand}>
+              <Image source={require('../../../assets/logo-tile.png')} style={w.brandLogo} />
+              <Text style={w.brandName}>
+                Flex<Text style={{ color: '#82ACFF' }}>Riders</Text>
+              </Text>
+            </View>
+          )}
+          <LanguageToggle />
         </View>
-      }
-    >
-      {onBack ? (
-        <TouchableOpacity onPress={onBack} style={{ paddingTop: 16 }} hitSlop={10} accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={26} color={colors.text} />
-        </TouchableOpacity>
-      ) : null}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={s.pinHalo}>
-          <View style={s.pin}>
-            <Ionicons name="bicycle" size={48} color="#FFFFFF" />
+        <View style={s.roleHero}>
+          <View style={s.roleHalo}>
+            <View style={s.roleIcon}>
+              <Ionicons name="bicycle" size={44} color="#FFFFFF" />
+            </View>
           </View>
+          <Text style={s.roleTitle}>{t('Ride with FlexRiders')}</Text>
+          <Text style={s.roleSub}>{t('Ride daily, carry brand campaigns and earn for every approved day.')}</Text>
         </View>
-        <Text style={[s.bigTitle, { textAlign: 'center', marginTop: 32 }]}>{t('Ride with FlexRiders')}</Text>
-        <Text style={[s.bigSub, { textAlign: 'center' }]}>{t('Ride daily, carry brand campaigns and earn for every approved day.')}</Text>
       </View>
-    </Screen>
+      <View style={s.roleSheet}>
+        <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
+        <Button label={t('New rider? Sign Up')} tone="outline" onPress={onRiderSignup} />
+        <TouchableOpacity onPress={onBrand} style={s.brandLink} hitSlop={8} accessibilityRole="button">
+          <Ionicons name="megaphone-outline" size={14} color={colors.textMuted} />
+          <Text style={s.brandText}>
+            {t('Are you a brand?')} <Text style={s.brandStrong}>{t('Login as Brand')}</Text>
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -299,6 +389,15 @@ const makeStyles = (c) =>
     bigTitle: { fontSize: 28, fontWeight: '800', color: c.text, lineHeight: 34 },
     bigSub: { fontSize: 16, color: c.textMuted, marginTop: 10, marginBottom: 28, lineHeight: 22 },
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
+    roleScreen: { flex: 1, backgroundColor: NAVY },
+    roleTop: { flex: 1, paddingHorizontal: 20, paddingTop: 14 },
+    roleBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48 },
+    roleHero: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 24 },
+    roleHalo: { width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(130,172,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+    roleIcon: { width: 96, height: 96, borderRadius: 30, backgroundColor: '#1769FF', alignItems: 'center', justifyContent: 'center' },
+    roleTitle: { color: '#FFFFFF', fontSize: 30, fontWeight: '700', letterSpacing: -1, marginTop: 28, textAlign: 'center' },
+    roleSub: { color: '#C9D5E7', fontSize: 15, lineHeight: 22, marginTop: 10, textAlign: 'center', maxWidth: 320 },
+    roleSheet: { backgroundColor: c.background, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 22, paddingTop: 24, paddingBottom: 22, gap: 12 },
     brandLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
     brandText: { fontSize: 14, color: c.textMuted },
     brandStrong: { color: c.primary, fontWeight: '700' },

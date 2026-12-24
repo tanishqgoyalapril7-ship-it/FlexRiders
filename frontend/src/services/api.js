@@ -328,6 +328,59 @@ export const api = {
     if (!response.ok) throw new Error(data.detail || 'Video upload failed');
     return data;
   },
+  // 3D Brand Studio (admin only): GLB models in private storage.
+  getStudio: () => fetchWithAuth('/admin/studio'),
+  getStudioModelBlob: async (kind) => {
+    const response = await fetch(`${API_BASE}/admin/studio/${kind}/file`, { headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}, cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load the 3D model');
+    return response.blob();
+  },
+  uploadStudioModel: async (kind, file, onProgress) => {
+    const ticket = await fetchWithAuth(`/admin/studio/${kind}/upload-url`, { method: 'POST', body: JSON.stringify({ filename: file.name, size: file.size }) });
+    if (ticket.mode === 'DIRECT') {
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', ticket.upload_url);
+        xhr.setRequestHeader('Content-Type', 'model/gltf-binary');
+        xhr.setRequestHeader('x-upsert', 'false');
+        xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(Math.round((e.loaded / e.total) * 100));
+        xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(`Model upload failed (${xhr.status}). Please try again.`)));
+        xhr.onerror = () => reject(new Error('Model upload failed. Check your connection and try again.'));
+        xhr.send(file);
+      });
+      return fetchWithAuth(`/admin/studio/${kind}/confirm`, { method: 'POST', body: JSON.stringify({ path: ticket.path, filename: file.name, size: file.size }) });
+    }
+    const form = new FormData();
+    form.append('model', file);
+    const response = await fetch(`${API_BASE}/admin/studio/${kind}/file`, { method: 'POST', headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}, body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'Model upload failed');
+    return data;
+  },
+  /** Upload one (already resized) JPEG to the private studio folder; returns its stored path. */
+  uploadStudioPhoto: async (blob) => {
+    const ticket = await fetchWithAuth('/admin/studio/photos/upload-url', { method: 'POST', body: JSON.stringify({ size: blob.size }) });
+    if (ticket.mode === 'DIRECT') {
+      const res = await fetch(ticket.upload_url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: blob });
+      if (!res.ok) throw new Error(`Photo upload failed (${res.status}). Please try again.`);
+      return ticket.path;
+    }
+    const form = new FormData();
+    form.append('photo', blob, 'photo.jpg');
+    const response = await fetch(`${API_BASE}/admin/studio/photos/file`, { method: 'POST', headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}, body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'Photo upload failed');
+    return data.path;
+  },
+  /** A studio photo as a local object URL (local development, where photos need the admin token). */
+  getStudioPhotoObjectUrl: async (url) => {
+    const response = await fetch(url, { headers: authToken ? { Authorization: `Bearer ${authToken}` } : {} });
+    if (!response.ok) throw new Error('Could not load the photo');
+    return URL.createObjectURL(await response.blob());
+  },
+  saveStudioSpin: (kind, frames) => fetchWithAuth(`/admin/studio/spins/${kind}`, { method: 'PUT', body: JSON.stringify({ frames }) }),
+  saveStudioPlacement: (kind, placement) => fetchWithAuth(`/admin/studio/${kind}/placement`, { method: 'PUT', body: JSON.stringify(placement) }),
+  removeStudioModel: (kind) => fetchWithAuth(`/admin/studio/${kind}`, { method: 'DELETE' }),
   getAdjustments: (id) => fetchWithAuth(`/campaigns/${id}/adjustments`),
   resolveAdjustment: (id, adjustmentId, status, note) =>
     fetchWithAuth(`/campaigns/${id}/adjustments/${adjustmentId}/resolve`, { method: 'POST', body: JSON.stringify({ status, note }) }),

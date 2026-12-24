@@ -1,18 +1,12 @@
 .toggleWrap {
   display: flex;
-  justify-content: center;
   margin-top: clamp(24px, 3.5vw, 40px);
 }
 
 .toggle {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  gap: 28px;
+  border-bottom: 1px solid var(--hair-light);
 }
 
 .toggleBtn {
@@ -20,31 +14,26 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 18px;
-  border-radius: 12px;
-  font-size: 13.5px;
-  font-weight: 600;
+  padding: 10px 0;
+  font-size: 15px;
+  font-weight: 500;
   color: var(--muted-strong);
   white-space: nowrap;
   transition: color 0.2s ease;
-  z-index: 1;
 }
 
-.toggleBtn:hover {
-  color: var(--fg);
-}
-
+.toggleBtn:hover,
 .toggleBtnActive {
-  color: #ffffff !important;
+  color: var(--fg);
 }
 
 .toggleIndicator {
   position: absolute;
-  inset: 0;
-  background: var(--accent);
-  border-radius: 12px;
-  z-index: -1;
-  box-shadow: 0 2px 8px rgba(0, 104, 216, 0.35);
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--fg);
 }
 
 .stepperWrap {
@@ -54,67 +43,44 @@
 .stepsGrid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  gap: 32px;
 }
 
 .stepCard {
-  position: relative;
-  overflow: hidden;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  border-radius: 16px;
-  padding: 18px 16px;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.stepCard:hover {
-  transform: translateY(-2px);
-  border-color: rgba(0, 104, 216, 0.25);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+  padding-top: 18px;
+  border-top: 1px solid var(--fg);
 }
 
 .stepCardHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .stepNum {
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--accent);
-  letter-spacing: -0.02em;
-  background: var(--accent-soft);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 .stepArrow {
-  font-size: 16px;
-  color: #cbd5e1;
-  font-weight: 700;
+  display: none;
 }
 
 .stepTitle {
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--fg);
   line-height: 1.25;
 }
 
 .stepText {
-  font-size: 12.5px;
+  font-size: 15px;
   color: var(--muted-strong);
-  line-height: 1.4;
-  margin-top: 6px;
+  line-height: 1.5;
+  margin-top: 8px;
 }
 
 .bottomRow {
@@ -212,8 +178,8 @@
 
 @media (max-width: 767px) {
   .stepsGrid {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
   .businessCtaBox {
     flex-direction: column;
@@ -229,42 +195,12 @@
   }
 }
 
-/* Progress: each step's top bar fills in turn once the steps are in view. Animations (not transitions)
-   so the freshly mounted cards of the other tab fill again on a tab change. */
-.stepCard::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-.stepperWrap[data-inview] .stepCard::before {
-  animation: stepFill 0.5s var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 0.28s + 0.15s);
-}
-.stepperWrap[data-inview] .stepNum {
-  animation: stepOn 0.3s ease both;
-  animation-delay: calc(var(--i, 0) * 0.28s + 0.3s);
-}
-@keyframes stepFill {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@keyframes stepOn {
-  from { background: var(--accent-soft); color: var(--accent); }
-  to { background: var(--accent); color: #fff; }
-}
-
 .next {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
   gap: 12px 20px;
-  margin-top: 24px;
-  text-align: center;
+  margin-top: 48px;
 }
 .next p {
   font-size: 14.5px;

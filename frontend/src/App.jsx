@@ -17,6 +17,7 @@ import SalesView from './views/SalesView';
 import CampaignRequestsView from './views/CampaignRequestsView';
 import PhotoVerificationView from './views/PhotoVerificationView';
 import OfferRequestsView from './views/OfferRequestsView';
+const BrandStudioView = React.lazy(() => import('./views/BrandStudioView'));
 import TrackingView from './views/TrackingView';
 import { JoinRequestsView } from './components/JoinRequests';
 import { AdminsView, LoginView, NotificationsView, SettingsView } from './views/AdminPages';
@@ -666,6 +667,11 @@ export default function App() {
         )}
         {activeView === 'photos' && <PhotoVerificationView onChanged={refreshAllData} />}
         {activeView === 'offers' && <OfferRequestsView onChanged={refreshAllData} />}
+        {activeView === 'brand-3d' && (
+          <React.Suspense fallback={<div className="card" style={{ color: '#94A3B8' }}>Loading the studio…</div>}>
+            <BrandStudioView />
+          </React.Suspense>
+        )}
         {activeView === 'tracking' && <TrackingView />}
 
         {activeView === 'reports' && <ReportsView dashboardData={dashboardData} />}

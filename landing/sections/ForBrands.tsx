@@ -3,11 +3,10 @@
 import Image from "next/image";
 import ridersCover from "@/public/images/riders-cover-900.webp";
 import autoAd from "@/public/images/auto-advertising.webp";
-import { IconArrowRight, IconCheck } from "@/components/Icons";
+import { IconArrowRight } from "@/components/Icons";
 import MagneticButton from "@/components/MagneticButton";
 import { Reveal, RevealHeading } from "@/components/Reveal";
 import { site } from "@/lib/site";
-import ReachEstimator from "./ReachEstimator";
 import s from "./ForBrands.module.css";
 
 const checklist = [
@@ -18,9 +17,6 @@ const checklist = [
   "Track daily photo activity rider by rider",
   "Review progress in the app or brand web portal",
 ];
-
-// Campaign states as brands see them in the app.
-const lifecycle = ["Submitted", "Admin review", "Open for joining", "Live", "Completed"];
 
 const channels = [
   {
@@ -39,7 +35,7 @@ const channels = [
 
 export default function ForBrands() {
   return (
-    <section id="brands" className={`section theme-dark ${s.brands}`} aria-labelledby="brands-title">
+    <section id="brands" className={`section theme-light ${s.brands}`} aria-labelledby="brands-title">
       <div className={`container ${s.grid}`}>
         <div>
           <Reveal>
@@ -60,18 +56,9 @@ export default function ForBrands() {
 
           <ul className={s.checklist}>
             {checklist.map((c) => (
-              <li key={c}>
-                <IconCheck size={14} />
-                {c}
-              </li>
+              <li key={c}>{c}</li>
             ))}
           </ul>
-
-          <ol className={s.lifecycle} aria-label="Campaign lifecycle">
-            {lifecycle.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ol>
 
           <div className={s.ctas}>
             <MagneticButton href="#enquiry" arrow>
@@ -96,9 +83,6 @@ export default function ForBrands() {
             </Reveal>
           ))}
         </div>
-      </div>
-      <div className="container">
-        <ReachEstimator />
       </div>
     </section>
   );

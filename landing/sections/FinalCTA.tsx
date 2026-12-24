@@ -12,7 +12,7 @@ export default function FinalCTA() {
   const openContact = useContact();
 
   return (
-    <section id="enquiry" className={`theme-dark ${s.cta}`} aria-labelledby="cta-title">
+    <section id="enquiry" className={`theme-light ${s.cta}`} aria-labelledby="cta-title">
       <div className={s.glow} aria-hidden="true" />
 
       <div className={`container ${s.inner}`}>

@@ -73,7 +73,7 @@ def save(content: bytes, extension: str, folder: str, content_type: str = "appli
 
 # Folders never served through the public /uploads route: private personal images (selfies) and campaign
 # videos (riders and admins get short-lived signed links from authenticated endpoints).
-PRIVATE_FOLDERS = ("selfies", "campaign-videos", "rider-documents", "offer-photos")
+PRIVATE_FOLDERS = ("selfies", "campaign-videos", "rider-documents", "offer-photos", "studio-models", "studio-photos")
 
 # Campaign videos go straight from the admin's browser to storage (too large for the API), with a one-time
 # upload link the API signs. Hosted storage caps a file at 50 MB.
@@ -81,7 +81,11 @@ VIDEO_FOLDER = "campaign-videos"
 VIDEO_TYPES = {"video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov"}
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 BUCKET_FILE_LIMIT = MAX_VIDEO_BYTES
-BUCKET_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", *VIDEO_TYPES]
+# Admin-only 3D Brand Studio models (GLB), uploaded straight from the admin's browser like videos.
+STUDIO_FOLDER = "studio-models"
+GLB_TYPE = "model/gltf-binary"
+MAX_GLB_BYTES = MAX_VIDEO_BYTES
+BUCKET_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", *VIDEO_TYPES, GLB_TYPE, "application/json"]
 
 
 def is_private(path: str) -> bool:
@@ -207,3 +211,41 @@ def exists(url: str) -> bool:
     if remote():
         return signed_url(path, 60) is not None
     return os.path.isfile(os.path.join(settings.UPLOAD_DIR, path))
+
+
+def put(path: str, content: bytes, content_type: str) -> str:
+    """Stores (or overwrites) a file at a fixed path, e.g. a small settings file. Returns its reference."""
+    path = path.lstrip("/")
+    if ".." in path.split("/"):
+        raise StorageError("Invalid path.")
+    if remote():
+        res = httpx.post(
+            f"{_base()}/object/{settings.STORAGE_BUCKET}/{path}",
+            content=content,
+            headers=_headers({"Content-Type": content_type, "x-upsert": "true"}),
+            timeout=30,
+        )
+        if res.status_code >= 300:
+            raise StorageError(f"Saving failed ({res.status_code}). Please try again.")
+    else:
+        local = os.path.join(settings.UPLOAD_DIR, path)
+        os.makedirs(os.path.dirname(local), exist_ok=True)
+        with open(local, "wb") as f:
+            f.write(content)
+    return PREFIX + path
+
+
+def signed_urls(paths: list, expires_in: int = 3600) -> dict:
+    """Temporary addresses for many stored files in one request (hosted storage only): {path: url}."""
+    if not paths:
+        return {}
+    res = httpx.post(
+        f"{_base()}/object/sign/{settings.STORAGE_BUCKET}",
+        json={"expiresIn": expires_in, "paths": [p.lstrip("/") for p in paths]},
+        headers=_headers(),
+        timeout=30,
+    )
+    if res.status_code >= 300:
+        return {}
+    base = settings.SUPABASE_URL.rstrip("/") + "/storage/v1"
+    return {row["path"]: base + row["signedURL"] for row in res.json() if row.get("signedURL") and row.get("path")}
