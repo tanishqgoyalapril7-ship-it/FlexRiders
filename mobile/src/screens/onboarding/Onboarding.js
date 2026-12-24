@@ -197,7 +197,7 @@ export function LanguageScreen({ onDone, onBack }) {
 }
 
 /** Start screen: rider login is the main action, sign-up is next to it, and brands get a smaller link. */
-export function RoleScreen({ onRiderLogin, onRiderSignup, onBrand, onBack }) {
+export function RoleScreen({ onRiderLogin, onRiderSignup, onGuest, onBrand, onBack }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = useT();
@@ -208,6 +208,12 @@ export function RoleScreen({ onRiderLogin, onRiderSignup, onBrand, onBack }) {
         <View style={{ gap: 12 }}>
           <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
           <Button label={t('New rider? Sign Up')} tone="outline" onPress={onRiderSignup} />
+          {onGuest ? (
+            <TouchableOpacity onPress={onGuest} style={s.guestLink} hitSlop={8} accessibilityRole="button">
+              <Ionicons name="eye-outline" size={16} color={colors.primary} />
+              <Text style={s.guestText}>{t('Continue as Guest')}</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity onPress={onBrand} style={s.brandLink} hitSlop={8} accessibilityRole="button">
             <Ionicons name="megaphone-outline" size={14} color={colors.textMuted} />
             <Text style={s.brandText}>
@@ -299,6 +305,8 @@ const makeStyles = (c) =>
     bigTitle: { fontSize: 28, fontWeight: '800', color: c.text, lineHeight: 34 },
     bigSub: { fontSize: 16, color: c.textMuted, marginTop: 10, marginBottom: 28, lineHeight: 22 },
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
+    guestLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+    guestText: { fontSize: 15, fontWeight: '700', color: c.primary },
     brandLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
     brandText: { fontSize: 14, color: c.textMuted },
     brandStrong: { color: c.primary, fontWeight: '700' },

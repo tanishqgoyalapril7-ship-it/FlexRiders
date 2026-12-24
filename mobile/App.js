@@ -35,6 +35,8 @@ import { acquireLocation, getLocationStatus, openLocationSettings, watchLocation
 import { subscribeSignals } from './src/services/realtime';
 import CustomerApp from './src/screens/customer/CustomerApp';
 import CustomerSignupScreen from './src/screens/customer/CustomerSignupScreen';
+import GuestScreen from './src/screens/GuestScreen';
+import PayoutSetupScreen from './src/screens/rider/PayoutSetupScreen';
 
 const REFRESH_INTERVAL_MS = 4000;
 
@@ -477,7 +479,7 @@ function RiderApp() {
     markKnownDevice();
     await refreshData();
     setTab('home');
-    setScreen('post-verify');
+    setScreen('post-areas'); // Documents are asked for at the first payout, not at sign-up
   };
 
   const deleteNotification = async (id) => {
@@ -563,7 +565,10 @@ function RiderApp() {
         return true;
       }
       if (screen === 'post-areas') {
-        setScreen('post-verify');
+        return true; // The account exists now; the next step is choosing areas
+      }
+      if (screen === 'guest') {
+        setScreen('splash');
         return true;
       }
       if (screen === 'customer-main') {
@@ -586,7 +591,19 @@ function RiderApp() {
   const renderTab = () => {
     switch (tab) {
       case 'earnings':
-        return <EarningsScreen rider={rider} earnings={earnings} onBack={goHome} onViewAll={() => setTab('payments')} onEditUpi={() => setTab('profile')} onChanged={refreshData} />;
+        return <EarningsScreen rider={rider} earnings={earnings} onBack={goHome} onViewAll={() => setTab('payments')} onEditUpi={() => setTab('payout-setup')} onChanged={refreshData} />;
+      case 'payout-setup':
+        return (
+          <PayoutSetupScreen
+            rider={rider}
+            onBack={() => setTab('earnings')}
+            onSaved={async () => {
+              await refreshData();
+              setTab('earnings');
+              Alert.alert('Payout details saved', 'You can withdraw your earnings now.');
+            }}
+          />
+        );
       case 'payments':
         return <PaymentsScreen rider={rider} payments={payments} onBack={goHome} />;
       case 'brand':
@@ -726,6 +743,7 @@ function RiderApp() {
             setScreen('login');
           }}
           onRiderSignup={() => openSignup('splash')}
+          onGuest={() => setScreen('guest')}
           onBrand={() => setScreen('customer-login')}
         />
       )}
@@ -831,7 +849,11 @@ function RiderApp() {
         />
       )}
 
-      {screen === 'post-areas' && <WorkingAreasScreen onBack={() => setScreen('post-verify')} onSaved={() => setScreen('post-location')} />}
+      {screen === 'post-areas' && <WorkingAreasScreen onSaved={() => setScreen('post-location')} />}
+
+      {screen === 'guest' && (
+        <GuestScreen onBack={() => setScreen('splash')} onSignup={() => openSignup('guest')} onLogin={() => { setLoginWithOtp(false); setScreen('login'); }} />
+      )}
 
       {screen === 'post-location' && (
         <LocationPrompt

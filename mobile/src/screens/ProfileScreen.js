@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import { VEHICLE_MODELS } from '../data/suggestions';
 import { mobileApi } from '../services/api';
 import { getInitials } from '../utils';
+import { onlyPhone } from '../phone';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -93,7 +94,7 @@ function EditProfileModal({ rider, visible, onClose, onSaved }) {
           />
           <AutocompleteField label="Vehicle Model" icon="bicycle-outline" value={form.vehicle_type} onChangeText={set('vehicle_type')} options={VEHICLE_MODELS} placeholder="e.g. Honda Activa" />
           <ClearableField label="UPI ID" value={form.upi_id} onChangeText={set('upi_id')} autoCapitalize="none" autoCorrect={false} placeholder="yourname@upi" />
-          <ClearableField label="Google Pay / PhonePe Number" value={form.gpay_number} onChangeText={set('gpay_number')} keyboardType="phone-pad" placeholder="10-digit number" />
+          <ClearableField label="Google Pay / PhonePe Number" value={form.gpay_number} onChangeText={(v) => set('gpay_number')(onlyPhone(v))} keyboardType="number-pad" maxLength={10} placeholder="10-digit number" />
 
           <View style={styles.lockedNote}>
             <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} />

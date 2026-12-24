@@ -6,6 +6,7 @@ import { Button, Field, Header, LinkText, Screen, Title } from '../../components
 import { CodeBoxes } from '../onboarding/RiderSignup';
 import { TermsCheckbox } from '../TermsConsentScreen';
 import { Ionicons } from '@expo/vector-icons';
+import { onlyPhone } from '../../phone';
 
 function strength(pw) {
   let n = 0;
@@ -142,7 +143,7 @@ export default function CustomerSignupScreen({ onBack, onSignedUp, onOpenLogin }
         <Title sub="Launch hyper-local campaigns with verified riders. Every campaign is reviewed by FlexRiders before it goes live.">Create Brand Account</Title>
         <Field label="Company / Brand Name" icon="business-outline" value={f.company} onChangeText={set('company')} placeholder="As registered" />
         <Field label="Contact Person" icon="person-outline" value={f.name} onChangeText={set('name')} placeholder="Full name" autoComplete="name" />
-        <Field label="Mobile Number" prefix="+91" value={f.mobile} onChangeText={set('mobile')} keyboardType="phone-pad" maxLength={11} placeholder="98765 43210" />
+        <Field label="Mobile Number" prefix="+91" value={f.mobile} onChangeText={(v) => set('mobile')(onlyPhone(v))} keyboardType="number-pad" maxLength={10} placeholder="98765 43210" />
         <Field label="Work Email" icon="mail-outline" value={f.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" placeholder="name@company.com" />
         <Field
           label="Create Password"

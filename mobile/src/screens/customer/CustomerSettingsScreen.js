@@ -5,6 +5,7 @@ import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { Badge, Button, Field, Header, Section } from '../../components/ds';
 import { getInitials } from '../../utils';
+import { onlyPhone } from '../../phone';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -42,7 +43,7 @@ function EditCompany({ profile, onClose, onSaved }) {
           <Header title="Company Details" onBack={onClose} />
           <Field label="Contact person" value={form.full_name} onChangeText={set('full_name')} />
           <Field label="Email" value={form.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" />
-          <Field label="Contact number" value={form.contact_number} onChangeText={set('contact_number')} keyboardType="phone-pad" />
+          <Field label="Contact number" value={form.contact_number} onChangeText={(v) => set('contact_number')(onlyPhone(v))} keyboardType="number-pad" maxLength={10} />
           <Field label="GST number" right="OPTIONAL" value={form.gst_number} onChangeText={set('gst_number')} autoCapitalize="characters" />
           <Field label="Company address" right="OPTIONAL" value={form.company_address} onChangeText={set('company_address')} multiline />
           <Button label="Save" onPress={save} loading={saving} style={{ marginTop: 8 }} />

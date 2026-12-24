@@ -1,5 +1,6 @@
-// Rider sign-up, as designed: Create Account → (email code) → Complete Profile → Verify Identity →
-// Add Vehicle → [account created, documents uploaded] → Verification Status → Working Areas → Location.
+// Rider sign-up, kept short for first-time riders: Step 1 name, mobile and password → (SMS code) →
+// Step 3 selfie and vehicle → [account created] → Working Areas → Location. ID proof (Aadhaar etc.) and UPI
+// are asked for at the first payout, not at sign-up.
 // Everything is sent to the real backend; nothing is prefilled or invented.
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -8,9 +9,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
-import { Badge, Button, Card, Field, Header, LinkText, Screen, Title } from '../../components/ds';
+import { Button, Field, Header, LinkText, Screen, Title } from '../../components/ds';
 import SelfieCapture from '../../components/SelfieCapture';
-import { DateOfBirthField, ageOn, usesOwnershipProof, vehicleProofDocType } from '../../components/formFields';
+import { usesOwnershipProof } from '../../components/formFields';
+import { onlyPhone } from '../../phone';
 import { TermsCheckbox, TERMS_URL, PRIVACY_URL } from '../TermsConsentScreen';
 import { VEHICLE_MODELS_BY_CATEGORY, isValidVehicleNumber, normalizeVehicleNumber } from '../../data/suggestions';
 
@@ -32,27 +34,12 @@ export const ID_TYPES = [
   ['PASSPORT', 'Passport'],
 ];
 export const VEHICLES = [
+  ['TWO_WHEELER', 'Bike / Scooter', 'speedometer-outline'],
   ['CYCLE', 'Cycle', 'bicycle-outline'],
-  ['E_BIKE', 'E-Bike', 'flash-outline'],
-  ['TWO_WHEELER', 'Bike', 'speedometer-outline'],
+  ['E_BIKE', 'E-Bike / Yulu', 'flash-outline'],
   ['AUTO', 'Auto', 'car-outline'],
   ['THREE_WHEELER', '3 Wheeler', 'cube-outline'],
 ];
-const GENDERS = [
-  ['MALE', 'Male'],
-  ['FEMALE', 'Female'],
-  ['OTHER', 'Other'],
-];
-
-function strength(pw) {
-  let n = 0;
-  if (pw.length >= 8) n++;
-  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) n++;
-  if (/\d/.test(pw)) n++;
-  if (/[^A-Za-z0-9]/.test(pw)) n++;
-  return Math.min(n, 4);
-}
-
 /** Pick a document photo (camera or gallery). Returns the asset or null. */
 export async function pickDocument() {
   return new Promise((resolve) => {
@@ -102,7 +89,7 @@ function UploadBox({ file, onPick, hint }) {
 
 /** Vehicle type grid, model suggestions, number and proof upload: used at sign-up and when a rider changes
  * vehicle in settings. value: { vehicle_category, vehicle_type, vehicle_number }; onChange(patch). */
-export function VehicleFields({ value, onChange, file, onPickFile, proofRequired = true }) {
+export function VehicleFields({ value, onChange, file, onPickFile, proofRequired = true, showModel = true }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = useT();
@@ -123,15 +110,19 @@ export function VehicleFields({ value, onChange, file, onPickFile, proofRequired
           );
         })}
       </View>
-      <Field label={t('Vehicle Model')} value={value.vehicle_type} onChangeText={(v) => onChange({ vehicle_type: v })} placeholder={value.vehicle_category ? 'Type or pick a model' : 'Select a vehicle type first'} style={{ marginBottom: 8 }} />
-      {value.vehicle_category ? (
-        <View style={s.modelChips}>
-          {matchModels(value.vehicle_category, value.vehicle_type).map((m) => (
-            <TouchableOpacity key={m} style={[s.modelChip, m === value.vehicle_type && s.modelChipOn]} onPress={() => onChange({ vehicle_type: m })}>
-              <Text style={[s.modelChipText, m === value.vehicle_type && { color: '#FFFFFF' }]}>{m}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+      {showModel ? (
+        <>
+          <Field label={t('Vehicle Model')} value={value.vehicle_type} onChangeText={(v) => onChange({ vehicle_type: v })} placeholder={value.vehicle_category ? 'Type or pick a model' : 'Select a vehicle type first'} style={{ marginBottom: 8 }} />
+          {value.vehicle_category ? (
+            <View style={s.modelChips}>
+              {matchModels(value.vehicle_category, value.vehicle_type).map((m) => (
+                <TouchableOpacity key={m} style={[s.modelChip, m === value.vehicle_type && s.modelChipOn]} onPress={() => onChange({ vehicle_type: m })}>
+                  <Text style={[s.modelChipText, m === value.vehicle_type && { color: '#FFFFFF' }]}>{m}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </>
       ) : null}
       <Field
         label={t('Vehicle Number Plate')}
@@ -158,19 +149,17 @@ export function VehicleFields({ value, onChange, file, onPickFile, proofRequired
   );
 }
 
-function Picker({ label, value, options, onChange, placeholder = 'Select' }) {
+/** "STEP 2 OF 3" with a segmented progress bar, so riders always know how much is left. */
+function StepBar({ step, total }) {
   const s = useStyles(makeStyles);
-  const { colors } = useTheme();
-  const current = options.find(([v]) => v === value);
-  const open = () =>
-    Alert.alert(label, null, [...options.map(([v, l]) => ({ text: l, onPress: () => onChange(v) })), { text: 'Cancel', style: 'cancel' }]);
   return (
-    <View style={{ marginBottom: 16, flex: 1 }}>
-      <Text style={s.label}>{label}</Text>
-      <TouchableOpacity style={s.select} onPress={open} activeOpacity={0.85}>
-        <Text style={[s.selectText, !current && { color: colors.textSubtle }]}>{current ? current[1] : placeholder}</Text>
-        <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
-      </TouchableOpacity>
+    <View style={{ marginBottom: 18 }}>
+      <Text style={s.stepText}>{`STEP ${step} OF ${total}`}</Text>
+      <View style={s.stepRow}>
+        {Array.from({ length: total }).map((_, i) => (
+          <View key={i} style={[s.stepSeg, i < step && s.stepSegOn]} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -207,9 +196,11 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   const [step, setStep] = useState('account');
   const [busy, setBusy] = useState(false);
   const [config, setConfig] = useState({ selfie_required: true, email_required: false, terms_url: TERMS_URL, privacy_url: PRIVACY_URL });
-  const [f, setF] = useState({ mobile: '', email: '', password: '', full_name: '', dob: '', gender: '', vehicle_category: '', vehicle_type: '', vehicle_number: '', referral_code: initialReferralCode });
+  const [f, setF] = useState({ mobile: '', email: '', password: '', full_name: '', vehicle_category: '', vehicle_type: '', vehicle_number: '', referral_code: initialReferralCode });
   const [accepted, setAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showEmail, setShowEmail] = useState(false);
+  const [showReferral, setShowReferral] = useState(Boolean(initialReferralCode));
   const [code, setCode] = useState('');
   const [phoneCode, setPhoneCode] = useState('');
   const smsLen = config.sms_code_length || 4; // Digits in the SMS code (6 with Twilio Verify)
@@ -217,9 +208,6 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   const [codeSentAt, setCodeSentAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [selfie, setSelfie] = useState(null);
-  const [idType, setIdType] = useState('AADHAAR');
-  const [idFile, setIdFile] = useState(null);
-  const [vehicleFile, setVehicleFile] = useState(null);
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
@@ -232,14 +220,11 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   }, [step]);
 
   const digits = f.mobile.replace(/\D/g, '');
-  const score = strength(f.password);
   const needsEmailCode = Boolean(config.email_required && f.email.trim());
   const back = {
     phone: 'account',
     email: config.phone_verification ? 'phone' : 'account',
     profile: needsEmailCode ? 'email' : config.phone_verification ? 'phone' : 'account',
-    identity: 'profile',
-    vehicle: 'identity',
   }[step];
 
   const sendCode = async () => {
@@ -290,6 +275,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   };
 
   const accountNext = () => {
+    if (f.full_name.trim().length < 2) return Alert.alert('Full name', 'Enter your full name.');
     if (digits.length !== 10) return Alert.alert('Mobile number', 'Enter your 10-digit mobile number.');
     if (config.email_required && !f.email.trim()) return Alert.alert('Email', 'Enter your email address.');
     if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return Alert.alert('Email', 'Enter a valid email address.');
@@ -299,14 +285,8 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     afterPhone();
   };
 
-  const profileNext = () => {
-    if (config.selfie_required !== false && !selfie) return Alert.alert('Profile photo', 'Take a clear selfie. Only the FlexRiders team can see it.');
-    if (f.full_name.trim().length < 2) return Alert.alert('Full name', 'Enter your full name.');
-    if (f.dob && ageOn(f.dob) < 18) return Alert.alert('Date of birth', 'Riders must be at least 18 years old.');
-    setStep('identity');
-  };
-
   const submit = async () => {
+    if (config.selfie_required !== false && !selfie) return Alert.alert('Profile photo', 'Take a clear selfie. Only the FlexRiders team can see it.');
     if (!f.vehicle_category) return Alert.alert('Vehicle', 'Select your vehicle type.');
     if (f.vehicle_number.trim() && !isValidVehicleNumber(f.vehicle_number))
       return Alert.alert('Number plate', 'Check the number plate, e.g. HR26DK8337, or leave it empty.');
@@ -319,8 +299,6 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
         email_code: config.email_required ? code : undefined,
         phone_proof: phoneProof.number === digits ? phoneProof.proof : undefined,
         password: f.password,
-        dob: f.dob || undefined,
-        gender: f.gender || undefined,
         vehicle_category: f.vehicle_category,
         vehicle_type: f.vehicle_type.trim() || undefined,
         vehicle_number: f.vehicle_number.trim() ? normalizeVehicleNumber(f.vehicle_number) : undefined,
@@ -328,12 +306,6 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
         selfie: selfie ? selfie.base64 : undefined,
         accept_terms: true,
       });
-      // Account exists now: upload documents (a failed upload can be retried on the next screen).
-      const failed = [];
-      if (idFile) await mobileApi.uploadDocument(idType, idFile).catch(() => failed.push('ID'));
-      if (vehicleFile)
-        await mobileApi.uploadDocument(vehicleProofDocType(f.vehicle_category), vehicleFile).catch(() => failed.push('vehicle proof'));
-      if (failed.length) Alert.alert('Upload again', `Your account was created, but the ${failed.join(' and ')} didn't upload. Re-upload it on the next screen.`);
       onRegistered(result);
     } catch (err) {
       Alert.alert('Could not create account', err.message);
@@ -342,6 +314,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     }
   };
 
+  const totalSteps = config.phone_verification ? 3 : 2;
   const wrap = (children, footer) => (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Screen footer={footer}>{children}</Screen>
@@ -349,22 +322,22 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   );
 
   if (step === 'account') {
-    const bars = [colors.danger, colors.warning, colors.success, colors.success];
     return wrap(
       <>
         <Header onBack={onBack} circle={false} />
-        <View style={{ height: 24 }} />
-        <Title sub={t('Register as a rider to unlock active campaigns.')}>{t('Create Account')}</Title>
-        <Field label={t('Mobile Number')} prefix="+91" value={f.mobile} onChangeText={set('mobile')} keyboardType="phone-pad" maxLength={11} placeholder="98765 43210" autoComplete="tel" />
+        <StepBar step={1} total={totalSteps} />
+        <Title sub={t('Earn extra on the rides you already take. Sign-up takes about 2 minutes.')}>{t('Create your rider account')}</Title>
+        <Field label={t('Full Name')} icon="person-outline" value={f.full_name} onChangeText={set('full_name')} placeholder="As on your ID" autoComplete="name" />
         <Field
-          label={t('Email Address')}
-          right={config.email_required ? null : t('OPTIONAL')}
-          value={f.email}
-          onChangeText={set('email')}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          placeholder="Enter email address"
-          hint="Used to reset your password if you forget it."
+          label={t('Mobile Number')}
+          prefix="+91"
+          value={f.mobile}
+          onChangeText={(v) => set('mobile')(onlyPhone(v))}
+          keyboardType="number-pad"
+          maxLength={10}
+          placeholder="98765 43210"
+          autoComplete="tel"
+          hint={t('This is your login ID.')}
         />
         <Field
           label={t('Create Password')}
@@ -386,19 +359,27 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
             </TouchableOpacity>
           }
         />
-        {f.password ? (
-          <>
-            <View style={s.meter}>
-              {[0, 1, 2, 3].map((i) => (
-                <View key={i} style={[s.meterBar, i < score && { backgroundColor: bars[score - 1] }]} />
-              ))}
-            </View>
-            <Text style={[s.meterText, { color: bars[Math.max(score, 1) - 1] }]}>
-              Password Strength: {['Weak', 'Weak', 'Fair', 'Strong', 'Very strong'][score]}
-            </Text>
-          </>
+        {config.email_required || showEmail ? (
+          <Field
+            label={t('Email Address')}
+            right={config.email_required ? null : t('OPTIONAL')}
+            value={f.email}
+            onChangeText={set('email')}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="Enter email address"
+            style={{ marginTop: 8 }}
+          />
         ) : null}
-        <Field label="Referral code" right={t('OPTIONAL')} value={f.referral_code} onChangeText={(v) => set('referral_code')(v.toUpperCase())} autoCapitalize="characters" placeholder="Friend's code" style={{ marginTop: 16 }} />
+        {showReferral ? (
+          <Field label="Referral code" right={t('OPTIONAL')} value={f.referral_code} onChangeText={(v) => set('referral_code')(v.toUpperCase())} autoCapitalize="characters" placeholder="Friend's code" style={{ marginTop: 8 }} />
+        ) : null}
+        {!showReferral || (!config.email_required && !showEmail) ? (
+          <View style={s.extraLinks}>
+            {!config.email_required && !showEmail ? <LinkText onPress={() => setShowEmail(true)} style={{ fontSize: 14 }}>+ Add email</LinkText> : null}
+            {!showReferral ? <LinkText onPress={() => setShowReferral(true)} style={{ fontSize: 14 }}>Have a referral code?</LinkText> : null}
+          </View>
+        ) : null}
         <TermsCheckbox checked={accepted} onChange={setAccepted} termsUrl={config.terms_url} privacyUrl={config.privacy_url} />
         <Text style={[s.prompt, { marginTop: 18 }]}>
           {t('Already have an account?')}  <LinkText onPress={onLogin}>{t('Login')}</LinkText>
@@ -418,8 +399,8 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     return wrap(
       <>
         <Header onBack={() => setStep('account')} circle={false} />
-        <View style={{ height: 40 }} />
-        <Title sub={`We have sent a ${smsLen}-digit code by SMS to +91 ${digits.slice(0, 5)} ${digits.slice(5)}`}>{t('Verify Your Number')}</Title>
+        <StepBar step={2} total={totalSteps} />
+        <Title sub={`Enter the ${smsLen}-digit code we sent by SMS to +91 ${digits.slice(0, 5)} ${digits.slice(5)}`}>{t('Verify your number')}</Title>
         <CodeBoxes value={phoneCode} onChange={setPhoneCode} length={smsLen} />
         <Text style={[s.prompt, { marginTop: 22 }]}>
           Didn't receive code?{' '}
@@ -450,72 +431,33 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     );
   }
 
-  if (step === 'profile') {
-    return wrap(
-      <>
-        <Header onBack={() => setStep(back)} title={t('Complete Your Profile')} circle={false} />
-        <View style={{ alignItems: 'center', marginBottom: 12 }}>
-          <SelfieCapture value={selfie} onChange={setSelfie} />
-        </View>
-        <Field label={t('Full Name')} value={f.full_name} onChangeText={set('full_name')} placeholder="As on your ID" autoComplete="name" />
-        <Field
-          label={t('Phone Number')}
-          value={`+91 ${digits.slice(0, 5)} ${digits.slice(5)}`}
-          editable={false}
-          trailing={config.email_required && code.length === 6 ? <Badge label="EMAIL VERIFIED" tone="success" icon="checkmark-circle" /> : null}
-        />
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <DateOfBirthField label={t('Date of Birth')} value={f.dob} onChange={set('dob')} />
-          </View>
-          <Picker label={t('Gender')} value={f.gender} options={GENDERS} onChange={set('gender')} />
-        </View>
-      </>,
-      <Button label={t('Save & Continue')} onPress={profileNext} />
-    );
-  }
-
-  if (step === 'identity') {
-    return wrap(
-      <>
-        <Header onBack={() => setStep('profile')} title={t('Verify Your Identity')} circle={false} />
-        <Card style={[s.infoCard, { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }]}>
-          <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
-          <Text style={[s.infoText, { color: colors.primary }]}>Your document is reviewed by the FlexRiders team after you finish sign-up.</Text>
-        </Card>
-        <Picker label={t('Document Type')} value={idType} options={ID_TYPES} onChange={setIdType} />
-        <Text style={s.label}>{t('Upload Document Scan')}</Text>
-        <UploadBox file={idFile} onPick={async () => { const a = await pickDocument(); if (a) setIdFile(a); }} hint="Clear photo of the front side (Max 8 MB)" />
-        <View style={s.secure}>
-          <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
-          <Text style={s.secureText}>Your documents are stored privately and only the FlexRiders verification team can see them.</Text>
-        </View>
-      </>,
-      <Button label="Continue" onPress={() => (idFile ? setStep('vehicle') : Alert.alert('Document', 'Upload a photo of your ID to continue.'))} />
-    );
-  }
-
-  // Vehicle
+  // Step 3: selfie and vehicle; the account is created here.
   return wrap(
     <>
-      <Header onBack={() => setStep('identity')} title={t('Add Your Vehicle')} />
-      <VehicleFields
-        value={f}
-        onChange={(patch) => setF((p) => ({ ...p, ...patch }))}
-        file={vehicleFile}
-        onPickFile={async () => {
-          const a = await pickDocument();
-          if (a) setVehicleFile(a);
-        }}
-      />
+      <Header onBack={() => setStep(back)} circle={false} />
+      <StepBar step={totalSteps} total={totalSteps} />
+      <Title sub={t('Add a clear selfie and choose the vehicle you ride.')}>{t('Your photo & vehicle')}</Title>
+      <View style={{ alignItems: 'center', marginBottom: 16 }}>
+        <SelfieCapture value={selfie} onChange={setSelfie} />
+      </View>
+      <VehicleFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} proofRequired={false} showModel={false} />
+      <View style={[s.secure, { marginTop: 4 }]}>
+        <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
+        <Text style={s.secureText}>{t('Your photo is private. ID proof and UPI are asked only when you take your first payout.')}</Text>
+      </View>
     </>,
-    <Button label="Create account" onPress={submit} loading={busy} />
+    <Button label={t('Create account')} onPress={submit} loading={busy} />
   );
 }
 
 const makeStyles = (c) =>
   StyleSheet.create({
     label: { fontSize: 14, fontWeight: '700', color: c.text, marginBottom: 8 },
+    stepText: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: c.primary, marginBottom: 8 },
+    stepRow: { flexDirection: 'row', gap: 6 },
+    stepSeg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.border },
+    stepSegOn: { backgroundColor: c.primary },
+    extraLinks: { flexDirection: 'row', gap: 18, marginTop: 4, marginBottom: 8 },
     prompt: { textAlign: 'center', fontSize: 15, color: c.textMuted },
     small: { textAlign: 'center', fontSize: 14, color: c.textMuted },
     meter: { flexDirection: 'row', gap: 6 },

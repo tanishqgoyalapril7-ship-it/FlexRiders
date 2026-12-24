@@ -27,7 +27,15 @@ export default function EarningsScreen({ rider, earnings, onBack, onViewAll, onE
       Alert.alert(res.requested ? 'Payout requested' : 'Already requested', res.message);
       onChanged && onChanged();
     } catch (err) {
-      Alert.alert('Could not request payout', err.message);
+      // UPI and ID proof are asked for at the first payout: take the rider straight to that screen.
+      if (/UPI|ID proof/.test(err.message || '') && onEditUpi) {
+        Alert.alert(t('Add payout details'), t('Add your UPI ID and ID proof once, then withdraw.'), [
+          { text: t('Not now'), style: 'cancel' },
+          { text: t('Add details'), onPress: onEditUpi },
+        ]);
+      } else {
+        Alert.alert('Could not request payout', err.message);
+      }
     } finally {
       setRequesting(false);
     }
@@ -99,7 +107,7 @@ export default function EarningsScreen({ rider, earnings, onBack, onViewAll, onE
             <Ionicons name="card-outline" size={22} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.rowTitle}>UPI ID</Text>
+            <Text style={s.rowTitle}>{t('UPI ID & ID proof')}</Text>
             <Text style={s.rowSub}>{rider.upi_id || 'Not added yet'}</Text>
           </View>
           <Ionicons name="create-outline" size={20} color={colors.primary} />
