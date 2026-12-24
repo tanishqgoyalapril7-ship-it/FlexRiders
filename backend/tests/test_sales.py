@@ -180,6 +180,16 @@ def test_scout_adds_new_leads_and_skips_duplicates(client, admin, monkeypatch):
     assert new["stage"] == "Ready for Outreach" and new["addedBy"] == "scout"
 
 
+def test_scout_price_check_ignores_numbers_in_links(client, admin, monkeypatch):
+    monkeypatch.setattr(settings, "SALES_AGENT_TOKEN", "job-secret")
+    h = {"X-Sales-Agent-Token": "job-secret"}
+    r = client.post(f"{JOB}/leads", headers=h, json={"leads": [
+        {"name": "Facebook Dealer", "phone": "9876500021", "source": "https://www.facebook.com/people/Some-Page/100069971858213/"},
+        {"name": "Salon Branch", "email": "info@salon.example", "website": "https://salons.example/sector-56-gurugram-34386/our-brands"},
+        {"name": "Priced Link Note", "phone": "9876500022", "source": "https://example.com/1/", "verify": "rate 1500 per day"},
+    ]}).json()
+    assert len(r["created"]) == 2 and r["skipped"] == ["Priced Link Note"]
+
 def test_report_is_saved_and_shown(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "SALES_AGENT_TOKEN", "job-secret")
     r = client.put(f"{JOB}/reports/2026-12-13", headers={"X-Sales-Agent-Token": "job-secret"},

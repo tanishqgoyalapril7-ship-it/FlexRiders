@@ -50,6 +50,7 @@ LEAD_FIELDS = {
     "addedOn": "added_on", "sentOn": "sent_on", "lastContact": "last_contact", "nextFollowUp": "next_follow_up",
     "followUps": "follow_ups", "note": "note", "dealValue": "deal_value", "addedBy": "added_by",
 }
+LINK_FIELDS = {"source", "website"}  # skipped by the Scout price check
 ADMIN_EDITABLE = {"stage", "sentOn", "lastContact", "nextFollowUp", "followUps", "note", "dealValue", "channel", "name", "phone", "email", "area", "category"}
 BRIEF_STATUSES = ["Draft", "Awaiting founder review", "Approved", "Human discussion done", "Commercial proposal pending"]
 REQ_LABELS = [("contactPerson", "Contact person"), ("format", "Format (bike / auto / both)"), ("vehicles", "Approx. vehicles"),
@@ -492,7 +493,8 @@ def agent_add_leads(data: NewLeadsIn, db: Session = Depends(get_db)):
         lead = SalesLead(id=lead_id, name=str(raw["name"])[:200])
         payload = {k: v for k, v in raw.items() if k != "id"}
         payload.update({"phone": phone, "email": email})
-        if any(agent.contains_price(str(v)) for v in payload.values() if isinstance(v, str)):
+        # Links (source, website) are not message text: their numeric path parts ("/34386/") are not prices.
+        if any(agent.contains_price(v) for k, v in payload.items() if isinstance(v, str) and k not in LINK_FIELDS):
             skipped.append(raw["name"])
             continue
         _set_lead_fields(lead, payload, allowed)
