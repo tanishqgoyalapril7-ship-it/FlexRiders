@@ -16,6 +16,7 @@ type Kind = "auto" | "bike";
 const MODELS: Record<Kind, { url: string; length: number; flip: boolean; label: string }> = {
   auto: { url: "/models/auto.glb", length: 2.75, flip: false, label: "Auto rickshaw" },
   bike: { url: "/models/bike.glb", length: 2.6, flip: true, label: "Bike" },
+
 };
 
 type Api = { show: (kind: Kind) => void; brand: (b: Brand) => void };
@@ -97,6 +98,46 @@ function drawPanel(c: HTMLCanvasElement, mark: HTMLImageElement | null, brand: B
   g.lineWidth = 14;
   g.strokeRect(30, 30, 1540, 840);
   return c;
+}
+
+/** Prepared once per rider: the hoodie's own shading (folds), and the print layer on its chest and back. */
+type Shirt = {
+  canvas: HTMLCanvasElement;
+  shade: Float32Array; // 0..1 per pixel, from the original texture
+  w: number;
+  h: number;
+  print: HTMLCanvasElement;
+};
+
+/** Repaints the rider's hoodie in the brand colour and prints the brand name on the chest and back layer. */
+function paintShirt(sh: Shirt, brand: Brand) {
+  const g = sh.canvas.getContext("2d")!;
+  const col = PANEL_COLORS[brand.color] ?? PANEL_COLORS[0];
+  const [r1, g1, b1] = [1, 3, 5].map((i) => parseInt(col.to.slice(i, i + 2), 16));
+  const [r0, g0, b0] = [1, 3, 5].map((i) => parseInt(col.from.slice(i, i + 2), 16));
+  const img = g.createImageData(sh.w, sh.h);
+  const d = img.data;
+  for (let i = 0, p = 0; i < sh.shade.length; i++, p += 4) {
+    const k = sh.shade[i];
+    // Mix of the two brand tones by the fabric's shading keeps the folds
+    d[p] = r0 + (r1 - r0) * k;
+    d[p + 1] = g0 + (g1 - g0) * k;
+    d[p + 2] = b0 + (b1 - b0) * k;
+    d[p + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+
+  const pc = sh.print;
+  const q = pc.getContext("2d")!;
+  q.clearRect(0, 0, pc.width, pc.height);
+  const name = brand.name.trim().toUpperCase() || "YOUR BRAND";
+  const { lines, size } = fitName(q, name, pc.width * 0.92, pc.height * 0.9);
+  q.font = `800 ${size}px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
+  q.fillStyle = "rgba(255,255,255,0.96)";
+  q.textAlign = "center";
+  q.textBaseline = "middle";
+  const lh = size * 1.02;
+  lines.forEach((l, i) => q.fillText(l, pc.width / 2, pc.height / 2 + (i - (lines.length - 1) / 2) * lh));
 }
 
 export default function Showroom3D() {
@@ -199,6 +240,9 @@ export default function Showroom3D() {
       loader.setMeshoptDecoder(MeshoptDecoder);
       const panelCanvas = document.createElement("canvas");
       let panelTex: T3.CanvasTexture | null = null;
+      let shirt: Shirt | null = null;
+      let shirtTex: T3.CanvasTexture | null = null;
+      let printTex: T3.CanvasTexture | null = null;
       let brandNow: Brand = brandRef.current;
       const mark = await new Promise<HTMLImageElement | null>((resolve) => {
         const img = new Image();
@@ -267,20 +311,164 @@ export default function Showroom3D() {
         return anchor;
       };
 
-      const load = async (k: Kind) => {
-        if (loaded[k]) return loaded[k]!;
-        const gltf = await loader.loadAsync(MODELS[k].url);
-        const group = normalise(gltf.scene, k);
-        const anchor = k === "auto" ? addPanel(group) : null;
-        loaded[k] = { group, anchor };
-        return loaded[k]!;
+      /**
+       * A rider in a campaign T-shirt standing beside the bike. The model stands in an A-pose; the arms are
+       * lowered, and the shirt texture is repainted so the brand reads on the chest and the back.
+       */
+      const addRider = async (bikeHolder: T3.Group) => {
+        const gltf = await loader.loadAsync("/models/rider.glb");
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const bone = (n: string) => {
+          let found: T3.Object3D | null = null;
+          root.traverse((o) => {
+            if (!found && o.name.replace(/_\d+$/, "") === n) found = o;
+          });
+          return found as T3.Object3D | null;
+        };
+        const raw = new THREE.Box3().setFromObject(root);
+        const tall = raw.max.y - raw.min.y || 1;
+
+        // Shirt: find the mesh, measure chest/back in rest pose and map them into texture space
+        let top: T3.SkinnedMesh | null = null;
+        root.traverse((o) => {
+          const m = o as T3.SkinnedMesh;
+          if (m.isMesh && (m.material as T3.MeshStandardMaterial)?.name?.includes("Outfit_Top")) top = m;
+        });
+        if (top) {
+          const mesh = top as T3.SkinnedMesh;
+          const mat = mesh.material as T3.MeshStandardMaterial;
+          const src = mat.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+          if (src) {
+            const w = Math.min(1024, src.width);
+            const h = Math.min(1024, src.height);
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            const g = c.getContext("2d")!;
+            g.drawImage(src, 0, 0, w, h);
+            const px = g.getImageData(0, 0, w, h).data;
+            const shade = new Float32Array(w * h);
+            let lo = 1;
+            let hi = 0;
+            for (let i = 0; i < shade.length; i++) {
+              const l = (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255;
+              shade[i] = l;
+              lo = Math.min(lo, l);
+              hi = Math.max(hi, l);
+            }
+            for (let i = 0; i < shade.length; i++) shade[i] = 0.25 + 0.75 * ((shade[i] - lo) / (hi - lo || 1));
+            // Measure the chest in the rest pose (skinned positions): its height, front and back
+            const pos = mesh.geometry.getAttribute("position");
+            const P = new THREE.Vector3();
+            let front = -Infinity;
+            let back = Infinity;
+            let half = 0;
+            const yc = raw.min.y + tall * 0.69;
+            for (let i = 0; i < pos.count; i++) {
+              mesh.getVertexPosition(i, P).applyMatrix4(mesh.matrixWorld);
+              if (Math.abs(P.y - yc) > tall * 0.03) continue;
+              if (Math.abs(P.x) < 0.05) {
+                front = Math.max(front, P.z);
+                back = Math.min(back, P.z);
+              }
+              if (Math.abs(P.z - (front + back) / 2) < 0.06) half = Math.max(half, Math.abs(P.x));
+            }
+            const print = document.createElement("canvas");
+            print.width = 1024;
+            print.height = 760;
+            shirt = { canvas: c, shade, w, h, print };
+            paintShirt(shirt, brandNow);
+            if (Number.isFinite(front) && Number.isFinite(back)) {
+              // A thin curved layer just over the fabric, front and back
+              const ptex = new THREE.CanvasTexture(print);
+              ptex.colorSpace = THREE.SRGBColorSpace;
+              ptex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+              printTex = ptex;
+              const r = Math.max(0.12, half || 0.16);
+              const arc = Math.min(1.5, 0.3 / r); // about 30 cm of fabric
+              const pmat = new THREE.MeshStandardMaterial({
+                map: ptex,
+                transparent: true,
+                roughness: 0.85,
+                polygonOffset: true,
+                polygonOffsetFactor: -4,
+              });
+              const make = (z: number, flip: boolean) => {
+                const geo = new THREE.CylinderGeometry(r, r, (0.3 * 760) / 1024, 24, 1, true, -arc / 2, arc);
+                const m = new THREE.Mesh(geo, pmat);
+                m.rotation.y = flip ? Math.PI : 0;
+                m.position.set(0, yc, flip ? z + r - 0.012 : z - r + 0.012);
+                root.add(m);
+              };
+              make(front, false);
+              make(back, true);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.flipY = false;
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            mat.map = tex;
+            mat.color.set("#ffffff");
+            mat.needsUpdate = true;
+            shirtTex = tex;
+          }
+        }
+
+        // Relaxed arms: rotate each upper arm down about the body's forward axis
+        const lower = (n: string, angle: number) => {
+          const b = bone(n);
+          if (!b || !b.parent) return;
+          const pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+          const delta = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), angle);
+          b.quaternion.premultiply(pq.clone().invert().multiply(delta).multiply(pq));
+          b.updateMatrixWorld(true);
+        };
+        lower("LeftArm", -0.5);
+        lower("RightArm", 0.5);
+
+        // Scale to the bike (a 125cc bike is about 1.95 m long), stand beside it, turned towards the viewer
+        const scale = (MODELS.bike.length / 1.95) * (1.72 / tall);
+        root.scale.setScalar(scale);
+        const person = new THREE.Group();
+        person.add(root);
+        root.position.y = -raw.min.y * scale;
+        person.position.set(0.78, 0, 0.15);
+        person.rotation.y = 0.85;
+        root.traverse((o) => {
+          const m = o as T3.Mesh;
+          if (m.isMesh) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+            m.frustumCulled = false; // skinned bounds don't follow the lowered arms
+          }
+        });
+        bikeHolder.add(person);
+        bikeHolder.updateMatrixWorld(true);
+        // No label here: the print on the rider is the message, and a tag would cover it
+        return null;
       };
+
+      // One load per model, even when the prefetch and a click ask at the same time
+      const loading: Partial<Record<Kind, Promise<{ group: T3.Group; anchor: T3.Object3D | null }>>> = {};
+      const load = (k: Kind) =>
+        (loading[k] ??= (async () => {
+          const gltf = await loader.loadAsync(MODELS[k].url);
+          const group = normalise(gltf.scene, k);
+          const anchor = k === "auto" ? addPanel(group) : await addRider(group).catch(() => null);
+          loaded[k] = { group, anchor };
+          return loaded[k]!;
+        })().catch((e) => {
+          delete loading[k];
+          throw e;
+        }));
 
       // Motion state
       let current: { group: T3.Group; anchor: T3.Object3D | null } | null = null;
       let shownAt = 0;
       let yaw = 3.05; // Rear three-quarter view first: the ad panel faces the visitor
       const PANEL_YAW = 3.05;
+      const RIDER_YAW = -0.25; // rider's chest towards the camera
       let focusUntil = 0; // while a visitor edits the panel, turn it towards them
       let spin = reduced ? 0 : 0.18; // rad/s
       let velocity = 0;
@@ -300,6 +488,7 @@ export default function Showroom3D() {
         current = next;
         turntable.add(next.group);
         shownAt = performance.now();
+        resize();
         if (hotspot.current) hotspot.current.dataset.kind = k;
       };
 
@@ -310,7 +499,8 @@ export default function Showroom3D() {
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         // Wide enough to keep the whole vehicle and turntable in view on narrow screens.
-        const dist = camera.aspect < 1 ? 8.3 / camera.aspect ** 0.35 : 8.3;
+        const base = want === "bike" ? 9.4 : 8.3; // the bike scene has a standing rider: a little more room
+        const dist = camera.aspect < 1 ? base / camera.aspect ** 0.35 : base;
         camera.position.set(dist * 0.55, 2.35, dist * 0.84);
         camera.lookAt(target);
         camera.updateProjectionMatrix();
@@ -329,7 +519,7 @@ export default function Showroom3D() {
         last = now;
         if (!dragging && now < focusUntil) {
           // Ease to the nearest turn where the panel faces the camera, and hold there
-          const goal = PANEL_YAW - scrollYaw;
+          const goal = (want === "bike" ? RIDER_YAW : PANEL_YAW) - scrollYaw;
           const diff = Math.atan2(Math.sin(goal - yaw), Math.cos(goal - yaw));
           yaw += diff * Math.min(1, dt * 5);
           velocity = 0;
@@ -415,6 +605,11 @@ export default function Showroom3D() {
             drawPanel(panelCanvas, mark, b);
             panelTex.needsUpdate = true;
           }
+          if (shirt && shirtTex) {
+            paintShirt(shirt, b);
+            shirtTex.needsUpdate = true;
+            if (printTex) printTex.needsUpdate = true;
+          }
           focusUntil = performance.now() + 4000;
           kick();
         },
@@ -473,7 +668,6 @@ export default function Showroom3D() {
   const editBrand = (next: Brand) => {
     setBrand(next);
     brandRef.current = next;
-    if (kind !== "auto") choose("auto");
     api.current?.brand(next);
   };
 
@@ -508,7 +702,7 @@ export default function Showroom3D() {
         </div>
       ) : null}
       {!failed ? (
-        <form className={s.studio} onSubmit={(e) => e.preventDefault()} aria-label="Try your brand on the auto panel">
+        <form className={s.studio} onSubmit={(e) => e.preventDefault()} aria-label="Try your brand on the auto panel and the rider's T-shirt">
           <label className={s.field}>
             <span className={s.fieldLabel}>Try your brand</span>
             <input
