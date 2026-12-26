@@ -62,66 +62,69 @@ const boot = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#087BEA' },
 });
 
-// Illustrations are built from the app's own icons (no stock art); chips describe real app features.
+// Walkthrough: three slides with a two-tone heading, an illustration and paging dots. Moving between slides
+// is driven by the scroll position, so the illustration slides and fades with the finger and the active dot
+// stretches smoothly. The illustrations show FlexRiders' own gear and app; no third-party brand logos.
 const SLIDES = [
   {
-    image: require('../../../assets/onboarding-scooter.png'),
-    accent: '#087BEA',
-    chips: [['location', 'Campaigns near you'], ['radio', 'Live slots']],
-    title: 'Discover Campaigns Near You',
-    text: 'Browse high-paying local brand advertisements. Choose routes that match your daily commute and start earning instantly.',
+    image: require('../../../assets/onboarding/slide1.jpg'),
+    ratio: 829 / 783,
+    title: ['Be a Brand', 'Ambassador', ''],
+    text: 'Promote brands on your daily rides and earn for every approved day.',
   },
   {
-    icon: 'shirt',
-    accent: '#16A34A',
-    chips: [['camera', '3 photos a day'], ['navigate', 'Your usual routes']],
-    title: 'Ride With Brand Gear',
-    text: 'Wear the campaign T-shirt, ride your usual routes and upload three quick photos a day.',
+    image: require('../../../assets/onboarding/slide2.jpg'),
+    ratio: 829 / 742,
+    title: ['Discover', 'Campaigns', ' Nearby'],
+    text: 'Find campaigns in your area and join the ones that fit your daily routes.',
   },
   {
-    icon: 'wallet',
-    accent: '#D97706',
-    chips: [['flame', 'Daily streaks'], ['flash', 'Paid to UPI']],
-    title: 'Get Paid For Every Approved Day',
-    text: 'Track your streaks and earnings in one place. Payouts go straight to your UPI.',
+    wallet: require('../../../assets/onboarding/slide3.jpg'),
+    title: ['Track Your', 'Earnings', ''],
+    text: 'See every approved day, your payouts and referral rewards in one place.',
   },
 ];
 
-function SlideArt({ slide }) {
-  const s = useStyles(makeStyles);
-  const [a, b] = slide.chips;
+function Wordmark() {
+  const s = useStyles(makeWalkStyles);
   return (
-    <View style={[s.art, { backgroundColor: `${slide.accent}14` }]}>
-      <View style={[s.ring, { borderColor: `${slide.accent}22` }]} />
-      <View style={[s.ring, s.ringInner, { borderColor: `${slide.accent}33` }]} />
-      {slide.image ? (
-        <View style={[s.heroCard, { shadowColor: slide.accent }]}>
-          <Image source={slide.image} style={s.hero} resizeMode="contain" />
-        </View>
-      ) : (
-        <View style={[s.medal, { shadowColor: slide.accent }]}>
-          <Ionicons name={slide.icon} size={76} color={slide.accent} />
-        </View>
-      )}
-      <View style={[s.chip, { top: 22, left: 18 }]}>
-        <Ionicons name={a[0]} size={15} color={slide.accent} />
-        <Text style={s.chipText}>{a[1]}</Text>
-      </View>
-      <View style={[s.chip, { bottom: 22, right: 18 }]}>
-        <Ionicons name={b[0]} size={15} color={slide.accent} />
-        <Text style={s.chipText}>{b[1]}</Text>
+    <View style={s.brandRow}>
+      <Image source={require('../../../assets/logo-tile.png')} style={s.brandLogo} accessibilityLabel="FlexRiders logo" />
+      <Text style={s.brandName}>
+        Flex<Text style={s.brandAccent}>Riders</Text>
+      </Text>
+    </View>
+  );
+}
+
+function EarningsArt() {
+  const s = useStyles(makeWalkStyles);
+  const { t } = useT();
+  return (
+    // The panel's own card is covered by this one, which lists real features (no sample amounts).
+    <View style={s.walletWrap}>
+      <Image source={SLIDES[2].wallet} style={s.wallet} resizeMode="cover" />
+      <View style={s.earnCard}>
+        <Text style={s.earnLabel}>{t('Your earnings')}</Text>
+        <View style={s.earnRule} />
+        {[t('Paid to UPI'), t('Daily earnings'), t('Referral rewards')].map((line) => (
+          <View key={line} style={s.earnRow}>
+            <Ionicons name="checkmark-circle" size={22} color="#12B76A" />
+            <Text style={s.earnText}>{line}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
 export function Walkthrough({ onDone }) {
-  const s = useStyles(makeStyles);
-  const { colors } = useTheme();
+  const s = useStyles(makeWalkStyles);
   const { t } = useT();
   const width = Dimensions.get('window').width;
   const [index, setIndex] = useState(0);
   const pager = useRef(null);
+  const x = useRef(new Animated.Value(0)).current;
   const go = (i) => {
     pager.current.scrollTo({ x: i * width, animated: true });
     setIndex(i);
@@ -129,56 +132,119 @@ export function Walkthrough({ onDone }) {
   const last = index === SLIDES.length - 1;
   return (
     <View style={s.screen}>
-      <View style={s.topRow}>
-        {index > 0 ? (
-          <TouchableOpacity onPress={() => go(index - 1)} hitSlop={10} accessibilityLabel="Back" style={s.backBtn}>
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </TouchableOpacity>
-        ) : (
-          <View />
-        )}
-        {!last ? (
-          <TouchableOpacity onPress={onDone} hitSlop={10}>
-            <Text style={s.skip}>{t('Skip')}</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-      <ScrollView
+      <View style={s.blobTop} pointerEvents="none" />
+      <View style={s.blobBottom} pointerEvents="none" />
+      <Wordmark />
+      <Animated.ScrollView
         ref={pager}
         horizontal
-        style={{ flex: 1 }}
-        contentContainerStyle={{ alignItems: 'stretch' }}
         pagingEnabled
+        style={{ flex: 1 }}
         showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], { useNativeDriver: true })}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
       >
-        {SLIDES.map((slide) => (
-          <View key={slide.title} style={[s.slide, { width }]}>
-            <SlideArt slide={slide} />
-            <Text style={s.slideTitle}>{t(slide.title)}</Text>
-            <Text style={s.slideText}>{t(slide.text)}</Text>
-          </View>
-        ))}
-      </ScrollView>
+        {SLIDES.map((slide, i) => {
+          const range = [(i - 1) * width, i * width, (i + 1) * width];
+          const fade = x.interpolate({ inputRange: range, outputRange: [0, 1, 0], extrapolate: 'clamp' });
+          const shift = x.interpolate({ inputRange: range, outputRange: [width * 0.35, 0, -width * 0.35], extrapolate: 'clamp' });
+          const rise = x.interpolate({ inputRange: range, outputRange: [24, 0, 24], extrapolate: 'clamp' });
+          return (
+            <View key={slide.title.join('')} style={[s.slide, { width }]}>
+              <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
+                <Text style={s.title}>
+                  {t(slide.title[0])}
+                  {'\n'}
+                  <Text style={s.titleAccent}>{t(slide.title[1])}</Text>
+                  {slide.title[2] ? t(slide.title[2]) : ''}
+                </Text>
+                <Text style={s.text}>{t(slide.text)}</Text>
+              </Animated.View>
+              <Animated.View style={[s.art, { opacity: fade, transform: [{ translateX: shift }] }]}>
+                {slide.image ? (
+                  <Image source={slide.image} style={[s.artImage, { aspectRatio: slide.ratio }]} resizeMode="cover" />
+                ) : (
+                  <EarningsArt />
+                )}
+              </Animated.View>
+            </View>
+          );
+        })}
+      </Animated.ScrollView>
       <View style={s.footer}>
-        <View style={s.dotsRow}>
-          {SLIDES.map((slide, i) => (
-            <View key={slide.title} style={[s.pageDot, i === index && { width: 26, backgroundColor: SLIDES[index].accent }]} />
-          ))}
+        <View style={s.dots}>
+          {SLIDES.map((slide, i) => {
+            const range = [(i - 1) * width, i * width, (i + 1) * width];
+            const grow = x.interpolate({ inputRange: range, outputRange: [1, 3, 1], extrapolate: 'clamp' });
+            const glow = x.interpolate({ inputRange: range, outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' });
+            return <Animated.View key={slide.title.join('')} style={[s.dot, { opacity: glow, transform: [{ scaleX: grow }] }]} />;
+          })}
         </View>
-        <TouchableOpacity
-          style={[s.nextBtn, { backgroundColor: SLIDES[index].accent }]}
-          onPress={() => (last ? onDone() : go(index + 1))}
-          activeOpacity={0.85}
-          accessibilityLabel={last ? t('Get Started') : t('Next')}
-        >
-          <Text style={s.nextText}>{last ? t('Get Started') : t('Next')}</Text>
-          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
+        {last ? (
+          <>
+            <TouchableOpacity style={[s.next, s.nextWide]} onPress={onDone} activeOpacity={0.85} accessibilityRole="button">
+              <Text style={s.nextText}>{t('Get Started')}</Text>
+              <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={s.community}>{t('Join the FlexRiders community')}</Text>
+          </>
+        ) : (
+          <View style={s.navRow}>
+            <TouchableOpacity onPress={index === 0 ? onDone : () => go(index - 1)} hitSlop={12} accessibilityRole="button">
+              <Text style={s.skip}>{index === 0 ? t('Skip') : t('Back')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.next} onPress={() => go(index + 1)} activeOpacity={0.85} accessibilityRole="button">
+              <Text style={s.nextText}>{t('Next')}</Text>
+              <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     </View>
   );
 }
+
+const makeWalkStyles = (c) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
+    blobTop: { position: 'absolute', top: -140, right: -120, width: 320, height: 320, borderRadius: 160, backgroundColor: c.primarySoft, opacity: 0.6 },
+    blobBottom: { position: 'absolute', bottom: 120, left: -160, width: 360, height: 360, borderRadius: 180, backgroundColor: c.primarySoft, opacity: 0.45 },
+    brandRow: { alignItems: 'center', paddingTop: 18 },
+    brandLogo: { width: 58, height: 58, borderRadius: 16 },
+    brandName: { marginTop: 8, fontSize: 26, fontWeight: '800', color: c.text, letterSpacing: -0.6 },
+    brandAccent: { color: c.primary },
+    slide: { paddingHorizontal: 24, paddingTop: 22, alignItems: 'center' },
+    title: { fontSize: 34, lineHeight: 40, fontWeight: '800', color: c.text, textAlign: 'center', letterSpacing: -0.8 },
+    titleAccent: { color: c.primary },
+    text: { marginTop: 12, fontSize: 16, lineHeight: 23, color: c.textMuted, textAlign: 'center', paddingHorizontal: 12 },
+    art: { flex: 1, width: '100%', justifyContent: 'center', alignItems: 'center', marginTop: 18 },
+    artImage: { width: '100%', maxHeight: '100%', borderRadius: 28 },
+    walletWrap: { width: '100%', aspectRatio: 824 / 603, borderRadius: 28, overflow: 'hidden' },
+    wallet: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+    earnCard: {
+      position: 'absolute', left: '46.5%', width: '52.5%', top: '18.5%', height: '78%', justifyContent: 'center',
+      backgroundColor: c.surface, borderRadius: 22, padding: 14,
+      shadowColor: c.shadow, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 8,
+    },
+    earnLabel: { fontSize: 17, fontWeight: '800', color: c.text },
+    earnRule: { height: 1, backgroundColor: c.border, marginVertical: 10 },
+    earnRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+    earnText: { flex: 1, fontSize: 14, fontWeight: '600', color: c.text },
+    footer: { paddingHorizontal: 24, paddingBottom: 26, paddingTop: 8, gap: 18 },
+    dots: { flexDirection: 'row', justifyContent: 'center', gap: 14, height: 10, alignItems: 'center' },
+    dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: c.primary },
+    navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    skip: { fontSize: 17, fontWeight: '700', color: c.primary, paddingHorizontal: 6 },
+    next: {
+      height: 56, minWidth: 150, paddingHorizontal: 28, borderRadius: 28, backgroundColor: c.primary, flexDirection: 'row',
+      alignItems: 'center', justifyContent: 'center', gap: 10,
+      shadowColor: c.primaryDark, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16, elevation: 6,
+    },
+    nextWide: { alignSelf: 'stretch' },
+    nextText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+    community: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: c.textMuted, marginTop: -6 },
+  });
 
 export function LanguageScreen({ onDone, onBack }) {
   const s = useStyles(makeStyles);
@@ -283,25 +349,6 @@ export function LocationPrompt({ onAllow, onSkip, onBack, busy }) {
 const makeStyles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 14, minHeight: 58 },
-    backBtn: { width: 40, height: 40, borderRadius: 14, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
-    skip: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
-    slide: { paddingHorizontal: 24, paddingTop: 8, flex: 1, alignItems: 'center', justifyContent: 'center' },
-    art: { width: '100%', height: 330, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 32, overflow: 'hidden' },
-    ring: { position: 'absolute', width: 300, height: 300, borderRadius: 150, borderWidth: 2 },
-    ringInner: { width: 220, height: 220, borderRadius: 110 },
-    heroCard: { width: '80%', height: '66%', backgroundColor: '#FFFFFF', borderRadius: 26, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
-    hero: { width: '94%', height: '94%' },
-    medal: { width: 150, height: 150, borderRadius: 75, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
-    chip: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
-    chipText: { fontSize: 13, fontWeight: '700', color: c.text },
-    slideTitle: { fontSize: 27, fontWeight: '800', color: c.text, lineHeight: 34, letterSpacing: -0.3, textAlign: 'center', maxWidth: 340 },
-    slideText: { fontSize: 16, color: c.textMuted, marginTop: 12, lineHeight: 24, textAlign: 'center', maxWidth: 330 },
-    footer: { alignItems: 'center', gap: 18, paddingHorizontal: 24, paddingBottom: 28, paddingTop: 12 },
-    dotsRow: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
-    pageDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.border },
-    nextBtn: { height: 54, alignSelf: 'stretch', borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-    nextText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
     centerTitle: { fontSize: 20, fontWeight: '700', color: c.text, textAlign: 'center', marginTop: 24 },
     bigTitle: { fontSize: 28, fontWeight: '800', color: c.text, lineHeight: 34 },
     bigSub: { fontSize: 16, color: c.textMuted, marginTop: 10, marginBottom: 28, lineHeight: 22 },
