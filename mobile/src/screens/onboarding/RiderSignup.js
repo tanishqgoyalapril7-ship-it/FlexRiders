@@ -220,11 +220,14 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   }, [step]);
 
   const digits = f.mobile.replace(/\D/g, '');
+  // Sign-up is mobile number + password only: no SMS code here. Codes are used only to log in with the
+  // mobile number or to reset a forgotten password.
+  const smsAtSignup = false;
   const needsEmailCode = Boolean(config.email_required && f.email.trim());
   const back = {
     phone: 'account',
-    email: config.phone_verification ? 'phone' : 'account',
-    profile: needsEmailCode ? 'email' : config.phone_verification ? 'phone' : 'account',
+    email: smsAtSignup ? 'phone' : 'account',
+    profile: needsEmailCode ? 'email' : smsAtSignup ? 'phone' : 'account',
   }[step];
 
   const sendCode = async () => {
@@ -281,7 +284,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return Alert.alert('Email', 'Enter a valid email address.');
     if (f.password.length < 6) return Alert.alert('Password', 'Use at least 6 characters.');
     if (!accepted) return Alert.alert('Terms & Privacy', 'Please agree to the Terms & Conditions and Privacy Policy.');
-    if (config.phone_verification && phoneProof.number !== digits) return sendPhoneCode();
+    if (smsAtSignup && phoneProof.number !== digits) return sendPhoneCode();
     afterPhone();
   };
 
@@ -314,7 +317,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     }
   };
 
-  const totalSteps = config.phone_verification ? 3 : 2;
+  const totalSteps = smsAtSignup ? 3 : 2;
   const wrap = (children, footer) => (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Screen footer={footer}>{children}</Screen>

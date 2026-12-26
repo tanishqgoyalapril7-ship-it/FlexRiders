@@ -31,14 +31,15 @@ def code_in(msg):
     return re.search(r"\b(\d{4})\b", msg["message"]).group(1)
 
 
-def test_signup_needs_the_sms_code(client, db_session, gateway):
+def test_signup_sms_code_is_optional_but_checked(client, db_session, gateway):
     assert client.get(f"{API}/public/app-config").json()["phone_verification"] is True
     res = client.post(f"{API}/auth/phone/verification-code", json={"phone": "+91 94100 00001"})
     assert res.status_code == 200, res.text
     msg = gateway[-1]
     assert msg["url"] == "http://gateway.test:8080/api/send" and msg["key"] == "gw-key" and msg["phone_number"] == "+919410000001"
     body = {"selfie": SELFIE, "vehicle_category": "CYCLE", "accept_terms": True, "full_name": "Sms Rider", "mobile_number": "9410000001", "password": "riderPass1"}
-    assert "Verify your mobile" in client.post(f"{API}/auth/register", json=body).json()["detail"]
+    # Riders can sign up with just mobile + password (no code); a code proof that is sent must be valid.
+    assert client.post(f"{API}/auth/register", json={**body, "mobile_number": "9410000066"}).status_code == 200
     assert client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000001", "code": "0000" if code_in(msg) != "0000" else "1111"}).status_code == 400
     proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000001", "code": code_in(msg)}).json()["phone_proof"]
     assert client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000001", "code": code_in(msg)}).status_code == 400  # Single use
