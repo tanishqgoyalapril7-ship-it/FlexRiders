@@ -123,7 +123,7 @@ const makeStyles = (c) =>
     lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: c.border },
     lockText: { fontSize: 13, fontWeight: '700', color: c.primary },
     step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginBottom: 14 },
-    stepIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
+    stepIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
     stepTitle: { fontSize: 15, fontWeight: '700', color: c.text },
     stepText: { fontSize: 13, color: c.textMuted, marginTop: 2, lineHeight: 18 },
     footer: { padding: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.background },

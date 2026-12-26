@@ -284,7 +284,7 @@ const makeStyles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 14, minHeight: 58 },
-    backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
+    backBtn: { width: 40, height: 40, borderRadius: 14, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
     skip: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
     slide: { paddingHorizontal: 24, paddingTop: 8, flex: 1, alignItems: 'center', justifyContent: 'center' },
     art: { width: '100%', height: 330, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 32, overflow: 'hidden' },
@@ -300,7 +300,7 @@ const makeStyles = (c) =>
     footer: { alignItems: 'center', gap: 18, paddingHorizontal: 24, paddingBottom: 28, paddingTop: 12 },
     dotsRow: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
     pageDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.border },
-    nextBtn: { height: 56, alignSelf: 'stretch', borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+    nextBtn: { height: 54, alignSelf: 'stretch', borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
     nextText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
     centerTitle: { fontSize: 20, fontWeight: '700', color: c.text, textAlign: 'center', marginTop: 24 },
     bigTitle: { fontSize: 28, fontWeight: '800', color: c.text, lineHeight: 34 },
