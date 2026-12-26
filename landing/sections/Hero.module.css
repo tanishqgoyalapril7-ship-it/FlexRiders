@@ -66,9 +66,18 @@
 .trust {
   color: var(--muted-strong);
 }
+.trust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.trust li :global(svg) {
+  flex: none;
+  color: var(--success-bright);
+}
 .trust li + li::before {
   content: "·";
-  margin: 0 10px;
+  margin: 0 4px 0 4px;
 }
 
 /* Visual */
@@ -132,12 +141,12 @@
   color: var(--fg-2);
 }
 .chipA {
-  left: -36px;
-  top: 30%;
+  left: -24px;
+  top: 58%;
 }
 .chipB {
-  right: -36px;
-  bottom: calc(9% + 26px);
+  right: -24px;
+  top: 8%;
 }
 .chipIconWarn,
 .chipIconOk {
@@ -225,7 +234,10 @@
   }
   .trust {
     font-size: 13px;
-    gap: 6px 12px;
+    gap: 6px 14px;
+  }
+  .trust li + li::before {
+    content: none;
   }
   .phone {
     --ps: 0.66;

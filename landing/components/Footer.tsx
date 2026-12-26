@@ -103,6 +103,21 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
         <p>© 2026 Flex Riders · Based in {LEGAL.address}</p>
         <p>Product visuals show demonstration data.</p>
       </div>
+      <p className={`container ${s.credits}`}>
+        3D models (compressed, with an added ad panel):{" "}
+        <a href="https://sketchfab.com/3d-models/tuk-tuk-rikshaw-0bdfdf97a0f248008806840f7188367c" target="_blank" rel="noopener noreferrer">
+          Tuk Tuk Rikshaw
+        </a>{" "}
+        by alnmathew and{" "}
+        <a href="https://sketchfab.com/3d-models/125cc-naked-motorcycle-c8c2a4c00c464c99969b1fc7503b14d2" target="_blank" rel="noopener noreferrer">
+          125cc Naked Motorcycle
+        </a>{" "}
+        by drydoctoregg, licensed under{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
+          CC BY 4.0
+        </a>
+        .
+      </p>
     </footer>
   );
 }

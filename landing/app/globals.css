@@ -602,3 +602,38 @@ main > section + section {
     scroll-behavior: auto !important;
   }
 }
+
+/* 3D hover tilt for cards (lib/useTilt.ts sets the variables) */
+.tilt {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.5s var(--ease-out), box-shadow 0.5s var(--ease-out);
+  will-change: transform;
+}
+.tilt[data-tilting] {
+  transition: transform 0.12s linear, box-shadow 0.3s var(--ease-out);
+  box-shadow: 0 30px 60px -30px rgba(0, 60, 140, 0.45);
+}
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out);
+}
+.tilt[data-tilting]::after {
+  opacity: 1;
+}
+.tilt > * {
+  transform: translateZ(18px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tilt,
+  .tilt > * {
+    transform: none;
+  }
+}

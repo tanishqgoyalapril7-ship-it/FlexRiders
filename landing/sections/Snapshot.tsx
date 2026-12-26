@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { IconBrand, IconCamera, IconMegaphone, IconWallet } from "@/components/Icons";
+import { useTilt } from "@/lib/useTilt";
 import s from "./Snapshot.module.css";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -14,6 +15,7 @@ const cards = [
 ];
 
 export default function Snapshot() {
+  const tilt = useTilt();
   return (
     <section id="product" className={`theme-dark ${s.snapshot}`} aria-labelledby="product-title">
       <div className="container">
@@ -24,6 +26,8 @@ export default function Snapshot() {
           {cards.map(({ Icon, kicker, text }, i) => (
             <motion.li
               key={kicker}
+              className="tilt"
+              {...tilt}
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.4 }}

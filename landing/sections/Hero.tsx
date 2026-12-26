@@ -1,8 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Phone } from "@/components/Devices";
-import { DiscoverScreen } from "@/components/AppScreens";
+import Showroom3D from "@/components/Showroom3D";
 import { useContact } from "@/components/Contact";
 import { IconCamera, IconCheck, IconClock } from "@/components/Icons";
 import Logo from "@/components/Logo";
@@ -70,16 +69,7 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 1.2, ease, delay: 0.3 }}
         >
-          <div className={s.rings} aria-hidden="true">
-            <span />
-            <span />
-          </div>
-          <Phone
-            className={s.phone}
-            label="Flex Riders rider app Campaigns screen: a map with a campaign's reach radius, Near You, Opening Soon and My Areas filters, and nearby campaign cards with daily payout and open slots (demonstration data)"
-          >
-            <DiscoverScreen animated />
-          </Phone>
+          <Showroom3D />
 
           <motion.div
             className={`${s.chip} ${s.chipA}`}

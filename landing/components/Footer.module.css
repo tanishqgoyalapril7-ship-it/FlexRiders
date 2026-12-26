@@ -135,3 +135,14 @@
 .call:hover {
   text-decoration: underline;
 }
+
+.credits {
+  padding-bottom: 28px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.credits a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
