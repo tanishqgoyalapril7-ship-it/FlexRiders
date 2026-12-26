@@ -35,7 +35,7 @@ export default function Hero() {
           </motion.div>
 
           <motion.h1 {...enter(0.15, 28)} id="hero-title" className={s.title}>
-            Turn everyday rides into <span className="blue-text">brand visibility.</span>
+            <span className="metal-text">Turn everyday rides into</span> <span className="blue-text">brand visibility.</span>
           </motion.h1>
 
           <motion.p {...enter(0.28)} className={`lead ${s.lead}`}>

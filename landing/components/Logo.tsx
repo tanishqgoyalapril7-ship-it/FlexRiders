@@ -44,7 +44,7 @@ export default function Logo({
             color: tone === "light" ? "#f5f5f7" : "var(--ink)",
           }}
         >
-          Flex <span style={{ color: tone === "light" ? "#2e9bfa" : "#0068d8" }}>Riders</span>
+          Flex <span style={{ color: tone === "light" ? "#20a0f8" : "#0058c8" }}>Riders</span>
         </span>
       )}
     </span>

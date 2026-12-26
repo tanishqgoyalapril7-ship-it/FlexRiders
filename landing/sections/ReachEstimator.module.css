@@ -118,7 +118,7 @@
   margin-top: -8px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(46, 155, 250, 0.35);
+  box-shadow: 0 0 0 4px rgba(32, 160, 248, 0.35);
 }
 .term input[type="range"]::-moz-range-thumb {
   width: 20px;
@@ -126,7 +126,7 @@
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(46, 155, 250, 0.35);
+  box-shadow: 0 0 0 4px rgba(32, 160, 248, 0.35);
 }
 
 .fixed em {

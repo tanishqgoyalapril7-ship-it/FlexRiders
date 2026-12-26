@@ -132,7 +132,7 @@
 .field textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(0, 104, 216, 0.15);
+  box-shadow: 0 0 0 4px rgba(0, 88, 200, 0.15);
 }
 
 .actions {
@@ -189,7 +189,7 @@
 .field select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(0, 104, 216, 0.15);
+  box-shadow: 0 0 0 4px rgba(0, 88, 200, 0.15);
 }
 .honeypot {
   position: absolute;

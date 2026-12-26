@@ -150,7 +150,7 @@
   font-size: 12.5px;
   font-weight: 600;
   color: #fff;
-  background: rgba(10, 10, 10, 0.6);
+  background: rgba(4, 7, 14, 0.6);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -199,7 +199,7 @@
   left: 0;
   top: 0;
   bottom: 0;
-  background: linear-gradient(90deg, rgba(46, 155, 250, 0.05), rgba(46, 155, 250, 0.22));
+  background: linear-gradient(90deg, rgba(32, 160, 248, 0.05), rgba(32, 160, 248, 0.22));
   box-shadow: inset -2px 0 0 var(--accent-bright);
   pointer-events: none;
 }
@@ -252,7 +252,7 @@
   margin-top: -6px;
   border-radius: 4px;
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(46, 155, 250, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 4px rgba(32, 160, 248, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 .range::-moz-range-thumb {
   width: 6px;
@@ -260,7 +260,7 @@
   border: 0;
   border-radius: 4px;
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(46, 155, 250, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 4px rgba(32, 160, 248, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 .range:focus-visible {
   outline: 2px solid var(--accent-bright);
@@ -338,8 +338,8 @@
   color: var(--muted);
 }
 .slot[data-state="open"] button {
-  background: rgba(46, 155, 250, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(46, 155, 250, 0.5);
+  background: rgba(32, 160, 248, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(32, 160, 248, 0.5);
 }
 .slot[data-state="open"] .slotIcon {
   color: #fff;

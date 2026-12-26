@@ -32,7 +32,7 @@ function webglAvailable() {
 
 /** Panel colours a visitor can try (gradient from, to). */
 const PANEL_COLORS = [
-  { name: "Blue", from: "#0450b4", to: "#2e9bfa" },
+  { name: "Blue", from: "#0048b8", to: "#20a0f8" },
   { name: "Red", from: "#a50e16", to: "#f04438" },
   { name: "Black", from: "#0b0b0c", to: "#3a3b3f" },
   { name: "Green", from: "#0a5c33", to: "#1fb45a" },
@@ -207,9 +207,9 @@ export default function Showroom3D() {
       glowCanvas.width = glowCanvas.height = 256;
       const gg = glowCanvas.getContext("2d")!;
       const grad = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
-      grad.addColorStop(0, "rgba(46,155,250,0.55)");
-      grad.addColorStop(0.55, "rgba(0,104,216,0.18)");
-      grad.addColorStop(1, "rgba(0,104,216,0)");
+      grad.addColorStop(0, "rgba(32, 160, 248,0.55)");
+      grad.addColorStop(0.55, "rgba(0, 88, 200,0.18)");
+      grad.addColorStop(1, "rgba(0, 88, 200,0)");
       gg.fillStyle = grad;
       gg.fillRect(0, 0, 256, 256);
       const glow = new THREE.Mesh(
@@ -219,14 +219,14 @@ export default function Showroom3D() {
       glow.rotation.x = -Math.PI / 2;
       glow.position.y = 0.002;
       scene.add(glow);
-      const ringMat = new THREE.MeshBasicMaterial({ color: "#2e9bfa", transparent: true, opacity: 0.55, depthWrite: false });
+      const ringMat = new THREE.MeshBasicMaterial({ color: "#20a0f8", transparent: true, opacity: 0.55, depthWrite: false });
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.02, 2.04, 128), ringMat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.004;
       scene.add(ring);
       const ring2 = new THREE.Mesh(
         new THREE.RingGeometry(2.3, 2.31, 128),
-        new THREE.MeshBasicMaterial({ color: "#2e9bfa", transparent: true, opacity: 0.22, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: "#20a0f8", transparent: true, opacity: 0.22, depthWrite: false })
       );
       ring2.rotation.x = -Math.PI / 2;
       ring2.position.y = 0.004;

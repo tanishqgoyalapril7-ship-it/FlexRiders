@@ -4,20 +4,24 @@
 
 :root {
   /* Neutrals */
-  --black: #0a0a0a;
-  --ink: #1d1d1f;
+  /* Theme taken from the Flex Riders mark: a silver "F" and a blue "R" (#0048B8 to #20A0F8) glowing on black */
+  --black: #04070e;          /* blue-black, the logo's background */
+  --ink: #0b1322;            /* text on light: near-black with the logo's blue in it */
   --white: #ffffff;
-  --paper: #f5f5f5;
-  --muted: #86868b;          /* large text / on dark only (AA on #0a0a0a) */
-  --muted-strong: #6e6e73;   /* body copy on light (AA on #fff and #f5f5f5) */
-  --hair-light: rgba(0, 0, 0, 0.08);
-  --hair-dark: rgba(255, 255, 255, 0.1);
+  --paper: #f3f6fb;          /* cool white */
+  --muted: #8a94a6;          /* large text / on dark only (AA on --black) */
+  --muted-strong: #5a6476;   /* body copy on light (AA on #fff and --paper) */
+  --hair-light: rgba(11, 40, 90, 0.1);
+  --hair-dark: rgba(140, 175, 230, 0.13);
 
   /* Brand — sampled from the Flex Riders mark */
-  --accent: #0068d8;
-  --accent-bright: #2e9bfa;
-  --accent-soft: rgba(46, 155, 250, 0.14);
-  --metal: linear-gradient(180deg, #ffffff 0%, #d8dbe0 55%, #a9aeb6 100%);
+  --accent-deep: #0048b8;
+  --accent: #0058c8;
+  --accent-bright: #20a0f8;
+  --accent-soft: rgba(32, 160, 248, 0.14);
+  --brand-grad: linear-gradient(120deg, #0048b8 0%, #0058c8 45%, #20a0f8 100%);
+  --brand-glow: 0 10px 28px -10px rgba(32, 160, 248, 0.65);
+  --metal: linear-gradient(180deg, #ffffff 0%, #e3e6eb 55%, #b9bec7 100%);
 
   /* Status */
   --success: #1a8f4c;
@@ -115,7 +119,7 @@ ol {
 }
 
 ::selection {
-  background: rgba(46, 155, 250, 0.3);
+  background: rgba(32, 160, 248, 0.32);
 }
 
 :focus-visible {
@@ -168,13 +172,15 @@ ol {
 }
 
 .theme-dark {
-  background: var(--black);
-  color: #f5f5f7;
-  --fg: #f5f5f7;
+  /* The logo's blue glow, faint, in the corner of every dark section */
+  background: radial-gradient(900px 420px at 88% -8%, rgba(0, 88, 200, 0.2), transparent 65%),
+    radial-gradient(700px 360px at -6% 108%, rgba(32, 160, 248, 0.08), transparent 70%), var(--black);
+  color: #f4f7fc;
+  --fg: #f4f7fc;
   --fg-2: var(--muted);
   --hair: var(--hair-dark);
-  --surface: #161617;
-  --surface-2: #1d1d1f;
+  --surface: #0c1320;
+  --surface-2: #121a2a;
   --accent-fg: var(--accent-bright);
   --ok: var(--success-bright);
   --wait: var(--warn-bright);
@@ -268,10 +274,33 @@ main > section + section {
   color: var(--fg-2);
 }
 
-/* Minimal redesign (2026-11): no gradient text. Second heading lines read as plain text. */
-.metal-text,
+/* Heading highlights use the logo's colours: blue gradient like the "R", silver like the "F". */
 .blue-text {
-  color: inherit;
+  background: var(--brand-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  /* keeps descenders inside the clipped area */
+  padding-bottom: 0.06em;
+}
+.theme-dark .blue-text {
+  background: linear-gradient(120deg, #1f7ff0 0%, #20a0f8 55%, #7cc8ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.metal-text {
+  background: var(--metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.theme-dark .eyebrow {
+  color: #7cc8ff;
+}
+.theme-light .eyebrow {
+  color: var(--accent);
 }
 
 .section-head {
@@ -345,11 +374,16 @@ main > section + section {
   font-size: 14px;
 }
 .btn-primary {
-  background: var(--accent);
+  background: var(--brand-grad);
+  background-size: 140% 100%;
+  background-position: 0% 50%;
   color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px -10px rgba(0, 72, 184, 0.8);
+  transition: background-position 0.5s var(--ease-out), box-shadow 0.3s var(--ease-out), color 0.3s;
 }
 .btn-primary:hover {
-  background: #005bbd;
+  background-position: 100% 50%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--brand-glow);
 }
 .btn-ghost {
   color: var(--fg);

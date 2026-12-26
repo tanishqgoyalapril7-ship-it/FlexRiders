@@ -72,10 +72,10 @@
 @media (hover: hover) {
   .cards li:hover {
     translate: 0 -3px;
-    box-shadow: inset 0 0 0 1px rgba(46, 155, 250, 0.35), 0 18px 40px -24px rgba(0, 104, 216, 0.6);
+    box-shadow: inset 0 0 0 1px rgba(32, 160, 248, 0.35), 0 18px 40px -24px rgba(0, 88, 200, 0.6);
   }
   .cards li:hover .icon {
     transform: scale(1.08) rotate(-4deg);
-    background: rgba(46, 155, 250, 0.24);
+    background: rgba(32, 160, 248, 0.24);
   }
 }
