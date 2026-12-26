@@ -358,4 +358,4 @@ def test_code_by_phone_call(client, db_session, gateway, monkeypatch):
     assert client.get(f"{API}/public/app-config").json()["voice_otp"] is True
     res = client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000051", "channel": "call"})
     assert res.status_code == 200 and calls, (res.text, calls)
-    assert "/VOICE/919410000051/" in calls[-1]
+    assert "/VOICE/9410000051/" in calls[-1]  # 2Factor voice takes the plain 10-digit number (no 91)

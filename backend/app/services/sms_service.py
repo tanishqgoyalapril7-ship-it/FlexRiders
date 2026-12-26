@@ -102,9 +102,10 @@ def voice_available() -> bool:
 
 
 def send_twofactor_voice(phone10: str, code: str) -> None:
-    number = re.sub(r"\D", "", settings.SMS_COUNTRY_CODE) + phone10
+    """Reads our code out in a phone call through 2Factor. Unlike its SMS API, the voice API only takes the
+    plain 10-digit Indian number: with the 91 in front it answers "Length Mismatch (Expected: 10)"."""
     try:
-        res = httpx.post(f"{TWOFACTOR_URL}/{settings.TWOFACTOR_API_KEY}/VOICE/{number}/{code}", timeout=15)
+        res = httpx.post(f"{TWOFACTOR_URL}/{settings.TWOFACTOR_API_KEY}/VOICE/{phone10}/{code}", timeout=15)
         body = res.json() if res.content else {}
     except (httpx.HTTPError, ValueError) as e:
         log.warning("2Factor voice unreachable: %s", e.__class__.__name__)
