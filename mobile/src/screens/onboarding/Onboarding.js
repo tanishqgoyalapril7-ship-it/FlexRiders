@@ -5,7 +5,7 @@ import { Animated, Dimensions, Easing, Image, ScrollView, StyleSheet, Text, Touc
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
-import { Button, Dots, Header, OptionCard, Screen } from '../../components/ds';
+import { Button, Dots, Header, OptionCard, Screen, AuthLayout, IconChip } from '../../components/ds';
 
 /** Launch screen. It opens exactly like the native splash (same background and logo, same size), then the
  * logo lifts, the wordmark and tagline slide in and three dots pulse while the saved session loads. */
@@ -33,7 +33,7 @@ export function BootSplash() {
         <Animated.Image source={require('../../../assets/logo-tile.png')} style={[boot.logo, logo]} accessibilityLabel="FlexRiders logo" />
         <Animated.View style={[boot.words, words]}>
           <Text style={boot.name}>
-            Flex<Text style={{ color: '#2563EB' }}>Riders</Text>
+            Flex<Text style={{ color: '#087BEA' }}>Riders</Text>
           </Text>
           <Text style={boot.tag}>{t('Ride. Advertise. Earn.')}</Text>
         </Animated.View>
@@ -59,14 +59,14 @@ const boot = StyleSheet.create({
   name: { color: '#0F172A', fontSize: 38, fontWeight: '800', letterSpacing: -0.5 },
   tag: { color: '#64748B', fontSize: 16, fontWeight: '600', marginTop: 6, letterSpacing: 0.3 },
   dots: { flexDirection: 'row', gap: 10, justifyContent: 'center', paddingBottom: 56 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#2563EB' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#087BEA' },
 });
 
 // Illustrations are built from the app's own icons (no stock art); chips describe real app features.
 const SLIDES = [
   {
     image: require('../../../assets/onboarding-scooter.png'),
-    accent: '#2563EB',
+    accent: '#087BEA',
     chips: [['location', 'Campaigns near you'], ['radio', 'Live slots']],
     title: 'Discover Campaigns Near You',
     text: 'Browse high-paying local brand advertisements. Choose routes that match your daily commute and start earning instantly.',
@@ -201,43 +201,44 @@ export function RoleScreen({ onRiderLogin, onRiderSignup, onGuest, onBrand, onBa
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = useT();
+  const perks = [
+    ['megaphone-outline', t('Carry brand campaigns on the rides you already take')],
+    ['calendar-outline', t('Earn for every approved day')],
+    ['wallet-outline', t('Withdraw your earnings to UPI')],
+  ];
   return (
-    <Screen
-      scroll={false}
+    <AuthLayout
+      onBack={onBack}
+      title={t('Ride with FlexRiders')}
+      subtitle={t('Ride daily, carry brand campaigns and earn for every approved day.')}
       footer={
-        <View style={{ gap: 12 }}>
-          <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
-          <Button label={t('New rider? Sign Up')} tone="outline" onPress={onRiderSignup} />
-          {onGuest ? (
-            <TouchableOpacity onPress={onGuest} style={s.guestLink} hitSlop={8} accessibilityRole="button">
-              <Ionicons name="eye-outline" size={16} color={colors.primary} />
-              <Text style={s.guestText}>{t('Continue as Guest')}</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity onPress={onBrand} style={s.brandLink} hitSlop={8} accessibilityRole="button">
-            <Ionicons name="megaphone-outline" size={14} color={colors.textMuted} />
-            <Text style={s.brandText}>
-              {t('Are you a brand?')} <Text style={s.brandStrong}>{t('Login as Brand')}</Text>
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity onPress={onBrand} style={s.brandLink} hitSlop={8} accessibilityRole="button">
+          <Ionicons name="megaphone-outline" size={14} color={colors.textMuted} />
+          <Text style={s.brandText}>
+            {t('Are you a brand?')} <Text style={s.brandStrong}>{t('Login as Brand')}</Text>
+          </Text>
+        </TouchableOpacity>
       }
     >
-      {onBack ? (
-        <TouchableOpacity onPress={onBack} style={{ paddingTop: 16 }} hitSlop={10} accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={26} color={colors.text} />
-        </TouchableOpacity>
-      ) : null}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={s.pinHalo}>
-          <View style={s.pin}>
-            <Ionicons name="bicycle" size={48} color="#FFFFFF" />
+      <View style={{ gap: 14, marginBottom: 26 }}>
+        {perks.map(([icon, text]) => (
+          <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <IconChip icon={icon} size={38} />
+            <Text style={s.perk}>{text}</Text>
           </View>
-        </View>
-        <Text style={[s.bigTitle, { textAlign: 'center', marginTop: 32 }]}>{t('Ride with FlexRiders')}</Text>
-        <Text style={[s.bigSub, { textAlign: 'center' }]}>{t('Ride daily, carry brand campaigns and earn for every approved day.')}</Text>
+        ))}
       </View>
-    </Screen>
+      <View style={{ gap: 12 }}>
+        <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
+        <Button label={t('New rider? Sign Up')} tone="secondary" onPress={onRiderSignup} />
+        {onGuest ? (
+          <TouchableOpacity onPress={onGuest} style={s.guestLink} hitSlop={8} accessibilityRole="button">
+            <Ionicons name="eye-outline" size={16} color={colors.primary} />
+            <Text style={s.guestText}>{t('Continue as Guest')}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </AuthLayout>
   );
 }
 
@@ -307,6 +308,7 @@ const makeStyles = (c) =>
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
     guestLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
     guestText: { fontSize: 15, fontWeight: '700', color: c.primary },
+    perk: { flex: 1, fontSize: 14, fontWeight: '600', color: c.text, lineHeight: 20 },
     brandLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
     brandText: { fontSize: 14, color: c.textMuted },
     brandStrong: { color: c.primary, fontWeight: '700' },

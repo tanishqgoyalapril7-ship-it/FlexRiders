@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../services/api';
 import { useStyles, useTheme } from '../theme';
 import { useT } from '../i18n';
-import { Button, Field, Header, Screen, Title } from '../components/ds';
+import { AuthLayout, Button, Field } from '../components/ds';
 import { PasswordField } from '../components/formFields';
 import { phoneOrEmail } from '../phone';
 
@@ -80,21 +80,18 @@ export default function ForgotPasswordScreen({ initialIdentifier = '', onBack, o
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Screen
-        footer={
-          sent ? (
-            <Button label={channel === 'EMAIL' ? t('Set New Password') : t('Set password & log in')} loading={loading} onPress={reset} />
-          ) : (
-            <Button label={t('Send code by SMS')} loading={loading} onPress={() => sendCode()} />
-          )
-        }
-      >
-        <Header onBack={onBack} circle={false} />
-        <View style={{ height: 16 }} />
-        <Title sub={sent ? notice : t("Enter your registered mobile number. We'll send you a one-time code, then you set a new password and you're logged in.")}>
-          {sent ? t('Enter the code') : t('Forgot password?')}
-        </Title>
+    <AuthLayout
+      onBack={onBack}
+      title={sent ? t('Enter the code') : t('Forgot password?')}
+      subtitle={sent ? notice : t("Enter your registered mobile number. We'll send you a one-time code, then you set a new password and you're logged in.")}
+      footer={
+        sent ? (
+          <Button label={channel === 'EMAIL' ? t('Set New Password') : t('Set password & log in')} loading={loading} onPress={reset} style={{ alignSelf: 'stretch' }} />
+        ) : (
+          <Button label={t('Send code by SMS')} loading={loading} onPress={() => sendCode()} style={{ alignSelf: 'stretch' }} />
+        )
+      }
+    >
         <Field
           label={t('Mobile number')}
           prefix={identifier.includes('@') ? undefined : '+91'}
@@ -147,8 +144,7 @@ export default function ForgotPasswordScreen({ initialIdentifier = '', onBack, o
             </View>
           </>
         )}
-      </Screen>
-    </KeyboardAvoidingView>
+    </AuthLayout>
   );
 }
 

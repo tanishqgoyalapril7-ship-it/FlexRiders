@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { mobileApi } from '../services/api';
 import { useStyles } from '../theme';
 import { useT } from '../i18n';
-import { Button, Field, Header, LinkText, Screen, Segmented, Title } from '../components/ds';
+import { AuthLayout, Button, Field, LinkText, Segmented } from '../components/ds';
 import { onlyPhone, phoneOrEmail } from '../phone';
 
 /** "Welcome Back": email or mobile + password (one login for riders and brands; the account's role decides
@@ -72,11 +72,23 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Screen>
-        <Header onBack={onBack} circle={false} />
-        <View style={{ height: 16 }} />
-        <Title sub={brand ? 'Sign in to manage your brand campaigns.' : t('Log in with your password, or get a one-time code on your phone.')}>{t('Welcome back')}</Title>
+    <AuthLayout
+      onBack={onBack}
+      title={t('Welcome back')}
+      subtitle={brand ? 'Sign in to manage your brand campaigns.' : t('Log in with your password, or get a one-time code on your phone.')}
+      footer={
+        <View style={{ alignItems: 'center', gap: 12 }}>
+          <Text style={s.prompt}>
+            {t('New here?')}  <LinkText onPress={onRegister}>{t('Sign Up')}</LinkText>
+          </Text>
+          {!brand && onCustomerLogin ? (
+            <Text style={s.prompt}>
+              {t('Are you a brand?')}  <LinkText onPress={onCustomerLogin}>{t('Login as Brand')}</LinkText>
+            </Text>
+          ) : null}
+        </View>
+      }
+    >
         {!brand && (otpAvailable || otpMode) ? (
           <View style={{ marginBottom: 18 }}>
             <Segmented options={[['password', t('Password')], ['otp', t('OTP on phone')]]} value={otpMode ? 'otp' : 'password'} onChange={(k) => (k === 'otp') !== otpMode && switchMode()} />
@@ -112,7 +124,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
           <Field label="OTP" icon="keypad-outline" value={otpCode} onChangeText={(v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" maxLength={6} placeholder="••••" />
         ) : null}
         {!otpMode ? (
-          <TouchableOpacity onPress={() => onForgot(identifier)} style={{ alignSelf: 'flex-end', marginBottom: 24 }}>
+          <TouchableOpacity onPress={() => onForgot(identifier)} style={{ alignSelf: 'flex-end', marginTop: -4, marginBottom: 20 }}>
             <Text style={s.show}>{t('Forgot Password?')}</Text>
           </TouchableOpacity>
         ) : null}
@@ -131,30 +143,13 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
             ) : null}
           </View>
         ) : null}
-        <View style={s.orRow}>
-          <View style={s.line} />
-          <Text style={s.or}>{t('or')}</Text>
-          <View style={s.line} />
-        </View>
-        <Text style={s.prompt}>
-          {t('New here?')}  <LinkText onPress={onRegister}>{t('Sign Up')}</LinkText>
-        </Text>
-        {!brand && onCustomerLogin ? (
-          <Text style={[s.prompt, { fontSize: 14, marginTop: 14 }]}>
-            {t('Are you a brand?')}  <LinkText onPress={onCustomerLogin} style={{ fontSize: 14 }}>{t('Login as Brand')}</LinkText>
-          </Text>
-        ) : null}
-      </Screen>
-    </KeyboardAvoidingView>
+    </AuthLayout>
   );
 }
 
 const makeStyles = (c) =>
   StyleSheet.create({
-    show: { color: c.primary, fontWeight: '700', fontSize: 15 },
-    orRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 24 },
-    line: { flex: 1, height: 1, backgroundColor: c.border },
-    or: { color: c.textMuted, fontSize: 15 },
-    prompt: { textAlign: 'center', fontSize: 16, color: c.textMuted },
+    show: { color: c.primary, fontWeight: '700', fontSize: 14 },
+    prompt: { textAlign: 'center', fontSize: 14, color: c.textMuted },
     otpLinks: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 16 },
   });

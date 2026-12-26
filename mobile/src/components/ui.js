@@ -234,17 +234,17 @@ export function ProgressBar({ value, max, color }) {
 
 const makeStyles = (c) =>
   StyleSheet.create({
-    badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
+    badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
     badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },
-    card: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 16 },
+    card: { backgroundColor: c.surface, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16, shadowColor: c.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 10, elevation: 2 },
     header: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, minHeight: 52 },
-    headerTitle: { fontSize: 19, fontWeight: '700', color: c.text, marginLeft: 14 },
+    headerTitle: { fontSize: 19, fontWeight: '800', color: c.text, marginLeft: 12, letterSpacing: -0.2 },
     iconButton: {
       width: 40,
       height: 40,
-      borderRadius: 20,
+      borderRadius: 14,
       backgroundColor: c.surface,
-      borderWidth: 1,
+      borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
       alignItems: 'center',
       justifyContent: 'center',
@@ -263,7 +263,7 @@ const makeStyles = (c) =>
     },
     countBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 10 },
-    sectionTitle: { fontSize: 16, fontWeight: '700', color: c.text },
+    sectionTitle: { fontSize: 17, fontWeight: '800', color: c.text, letterSpacing: -0.1 },
     sectionAction: { fontSize: 13, fontWeight: '600', color: c.primary },
     avatar: { alignItems: 'center', justifyContent: 'center' },
     avatarLetter: { color: '#FFFFFF', fontWeight: '800' },
@@ -271,7 +271,7 @@ const makeStyles = (c) =>
     emptyIcon: {
       width: 52,
       height: 52,
-      borderRadius: 26,
+      borderRadius: 17,
       backgroundColor: c.primarySoft,
       alignItems: 'center',
       justifyContent: 'center',
@@ -279,7 +279,7 @@ const makeStyles = (c) =>
     },
     emptyTitle: { fontSize: 15, fontWeight: '700', color: c.text },
     emptyMessage: { fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: 4, lineHeight: 17 },
-    primaryButton: { backgroundColor: c.primary, borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
+    primaryButton: { backgroundColor: c.primary, borderRadius: 14, minHeight: 52, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', shadowColor: c.primaryDark, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 18, elevation: 6 },
     primaryButtonText: { color: c.onPrimary, fontSize: 15, fontWeight: '700' },
     outlineButton: {
       borderWidth: 1,
@@ -302,7 +302,7 @@ const makeStyles = (c) =>
     pillActive: { backgroundColor: c.primary, borderColor: c.primary },
     pillText: { fontSize: 13, fontWeight: '600', color: c.textMuted },
     pillTextActive: { color: c.onPrimary },
-    wallet: { backgroundColor: c.primary, borderRadius: 20, padding: 20 },
+    wallet: { backgroundColor: c.hero, borderRadius: 24, padding: 20, shadowColor: c.primaryDark, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.22, shadowRadius: 24, elevation: 8 },
     walletTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
     walletLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '500' },
     walletAmount: { color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginTop: 4 },

@@ -878,6 +878,7 @@ function RiderApp() {
             {TABS.map((t) => {
               const active = (TAB_OF_SCREEN[tab] || tab) === t.key;
               const color = active ? colors.primary : colors.textSubtle;
+              // The active tab's icon sits in a soft blue pill.
               return (
                 <TouchableOpacity
                   key={t.key}
@@ -887,8 +888,8 @@ function RiderApp() {
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={t.label}
                 >
-                  <View style={styles.tabIcon}>
-                    <Ionicons name={active ? t.icon : `${t.icon}-outline`} size={24} color={color} />
+                  <View style={[styles.tabIcon, active && styles.tabIconActive]}>
+                    <Ionicons name={active ? t.icon : `${t.icon}-outline`} size={22} color={color} />
                   </View>
                   <Text style={[styles.tabLabel, { color }, active && styles.tabLabelActive]} numberOfLines={1}>
                     {translate(t.label)}
@@ -928,9 +929,15 @@ const makeStyles = (c) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
       paddingTop: 8,
+      shadowColor: c.shadow,
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.05,
+      shadowRadius: 12,
+      elevation: 12,
     },
     tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },
-    tabIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+    tabIcon: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+    tabIconActive: { backgroundColor: c.primarySoft },
     tabLabel: { marginTop: 3, fontSize: 11, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
     tabLabelActive: { fontWeight: '700' },
   });

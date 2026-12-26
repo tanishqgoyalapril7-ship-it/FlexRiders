@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
-import { Button, Field, Header, LinkText, Screen, Title } from '../../components/ds';
+import { AuthLayout, Button, Field, Header, LinkText, Screen, Title } from '../../components/ds';
 import SelfieCapture from '../../components/SelfieCapture';
 import { usesOwnershipProof } from '../../components/formFields';
 import { onlyPhone } from '../../phone';
@@ -322,11 +322,13 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   );
 
   if (step === 'account') {
-    return wrap(
-      <>
-        <Header onBack={onBack} circle={false} />
-        <StepBar step={1} total={totalSteps} />
-        <Title sub={t('Earn extra on the rides you already take. Sign-up takes about 2 minutes.')}>{t('Create your rider account')}</Title>
+    return (
+      <AuthLayout
+        onBack={onBack}
+        top={<StepBar step={1} total={totalSteps} />}
+        title={t('Create your rider account')}
+        subtitle={t('Earn extra on the rides you already take. Sign-up takes about 2 minutes.')}
+      >
         <Field label={t('Full Name')} icon="person-outline" value={f.full_name} onChangeText={set('full_name')} placeholder="As on your ID" autoComplete="name" />
         <Field
           label={t('Mobile Number')}
@@ -381,7 +383,8 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
           </View>
         ) : null}
         <TermsCheckbox checked={accepted} onChange={setAccepted} termsUrl={config.terms_url} privacyUrl={config.privacy_url} />
-        <Text style={[s.prompt, { marginTop: 18 }]}>
+        <Button label={t('Continue')} onPress={accountNext} loading={busy} style={{ marginTop: 18 }} />
+        <Text style={[s.prompt, { marginTop: 20 }]}>
           {t('Already have an account?')}  <LinkText onPress={onLogin}>{t('Login')}</LinkText>
         </Text>
         {onBrandLogin ? (
@@ -389,8 +392,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
             {t('Are you a brand?')}  <LinkText onPress={onBrandLogin} style={{ fontSize: 14 }}>{t('Login as Brand')}</LinkText>
           </Text>
         ) : null}
-      </>,
-      <Button label={t('Continue')} onPress={accountNext} loading={busy} />
+      </AuthLayout>
     );
   }
 
@@ -398,7 +400,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     const wait = Math.max(0, 45 - Math.floor((now - codeSentAt) / 1000));
     return wrap(
       <>
-        <Header onBack={() => setStep('account')} circle={false} />
+        <Header onBack={() => setStep('account')} />
         <StepBar step={2} total={totalSteps} />
         <Title sub={`Enter the ${smsLen}-digit code we sent by SMS to +91 ${digits.slice(0, 5)} ${digits.slice(5)}`}>{t('Verify your number')}</Title>
         <CodeBoxes value={phoneCode} onChange={setPhoneCode} length={smsLen} />
@@ -418,7 +420,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
     const wait = Math.max(0, 45 - Math.floor((now - codeSentAt) / 1000));
     return wrap(
       <>
-        <Header onBack={() => setStep('account')} circle={false} />
+        <Header onBack={() => setStep('account')} />
         <View style={{ height: 40 }} />
         <Title sub={`We have sent a 6-digit code to ${f.email.trim()}`}>{t('Verify Your Email')}</Title>
         <CodeBoxes value={code} onChange={setCode} />
@@ -434,7 +436,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
   // Step 3: selfie and vehicle; the account is created here.
   return wrap(
     <>
-      <Header onBack={() => setStep(back)} circle={false} />
+      <Header onBack={() => setStep(back)} />
       <StepBar step={totalSteps} total={totalSteps} />
       <Title sub={t('Add a clear selfie and choose the vehicle you ride.')}>{t('Your photo & vehicle')}</Title>
       <View style={{ alignItems: 'center', marginBottom: 16 }}>
