@@ -185,8 +185,8 @@ function RiderApp() {
     setRegisterFrom(from);
     setScreen('register');
   };
-  // After the walkthrough: a fresh install starts on Sign Up, anyone else on the Rider / Brand start screen.
-  const finishIntro = () => (knownDevice ? setScreen('splash') : openSignup('splash'));
+  // After the walkthrough: the start screen (Login, Sign Up, Continue as Guest, brand login).
+  const finishIntro = () => setScreen('splash');
   // loading | intro | splash | login | forgot | change-password | terms | register | main
   // Signed out: the walkthrough shows on every launch; the language step only until a language is chosen.
   const [consent, setConsent] = useState(null); // Terms & Privacy status when a newer version needs accepting

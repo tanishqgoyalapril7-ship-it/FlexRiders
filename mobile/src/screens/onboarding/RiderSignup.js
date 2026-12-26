@@ -460,7 +460,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
       <Header onBack={() => setStep(back)} />
       <StepBar step={totalSteps} total={totalSteps} />
       <Title sub={t('Add a clear selfie and choose the vehicle you ride.')}>{t('Your photo & vehicle')}</Title>
-      <View style={{ alignItems: 'center', marginBottom: 16 }}>
+      <View style={{ marginBottom: 16 }}>
         <SelfieCapture value={selfie} onChange={setSelfie} />
       </View>
       <VehicleFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} proofRequired={false} showModel={false} />
