@@ -101,7 +101,6 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
       </div>
       <div className={`container ${s.bottom}`}>
         <p>© 2026 Flex Riders · Based in {LEGAL.address}</p>
-        <p>Product visuals show demonstration data.</p>
       </div>
       <p className={`container ${s.credits}`}>
         3D models (compressed, with an added ad panel):{" "}

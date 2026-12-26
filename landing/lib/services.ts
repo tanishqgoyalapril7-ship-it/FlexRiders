@@ -1,6 +1,6 @@
 import type { StaticImageData } from "next/image";
-import ridersCover from "@/public/images/riders-cover-900.webp";
-import autoAd from "@/public/images/auto-advertising.webp";
+import ridersCover from "@/public/images/render/bike.webp";
+import autoAd from "@/public/images/render/auto.webp";
 
 export type VehicleKind = "bike" | "auto";
 
@@ -41,7 +41,7 @@ export const SERVICES: Service[] = [
     intro:
       "Local brands use Flex Riders to put their brand on verified bike riders who move through the streets, lanes and markets of the areas they choose. You decide where and for how long; every campaign day is backed by photos.",
     image: ridersCover,
-    imageAlt: "Bike riders in branded campaign T-shirts with their bikes",
+    imageAlt: "A commuter motorbike of the kind Flex Riders riders use",
     breadcrumb: "Bike advertising in Gurugram",
     includes: [
       "Verified bike riders: documents and a selfie are checked before they can join",
@@ -81,7 +81,7 @@ export const SERVICES: Service[] = [
     intro:
       "Flex Riders puts your brand on auto rickshaws that spend the day on Gurugram's busiest roads, at traffic signals and around markets, seen by passengers, pedestrians and nearby traffic. You choose the area and the number of autos; every campaign day is backed by photos.",
     image: autoAd,
-    imageAlt: "Auto rickshaw with a branded rear advertising panel",
+    imageAlt: "Auto rickshaw with a brand panel mounted on its rear",
     breadcrumb: "Auto rickshaw advertising in Gurugram",
     includes: [
       "Rear-panel branding on every auto in your campaign",

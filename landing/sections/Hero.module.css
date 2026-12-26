@@ -148,6 +148,7 @@
   right: -24px;
   top: 8%;
 }
+.chipIconBlue,
 .chipIconWarn,
 .chipIconOk {
   display: grid;
@@ -155,6 +156,10 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
+}
+.chipIconBlue {
+  color: var(--accent-bright);
+  background: rgba(46, 155, 250, 0.14);
 }
 .chipIconWarn {
   color: var(--warn-bright);
@@ -250,6 +255,7 @@
   .chip em {
     font-size: 10.5px;
   }
+  .chipIconBlue,
   .chipIconWarn,
   .chipIconOk {
     width: 26px;

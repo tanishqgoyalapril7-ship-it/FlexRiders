@@ -1,5 +1,17 @@
+import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { IconLock, StatusGlyphs } from "./Icons";
+
+/** The same phone frame around a real screenshot of the app (it has its own status bar). */
+export function ShotPhone({ src, alt, className }: { src: StaticImageData; alt: string; className?: string }) {
+  return (
+    <div className={["phone", className].filter(Boolean).join(" ")}>
+      <div className="phone-screen" style={{ background: "#F7FAFF" }}>
+        <Image src={src} alt={alt} fill sizes="(max-width: 899px) 70vw, 320px" style={{ objectFit: "cover", objectPosition: "top" }} />
+      </div>
+    </div>
+  );
+}
 
 type PhoneProps = {
   children: ReactNode;

@@ -1,12 +1,14 @@
 "use client";
 
-import { AnimatePresence, motion, useInView } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useRef, useState, type ReactNode } from "react";
-import { DiscoverScreen, EarningsScreen, PhotosScreen } from "@/components/AppScreens";
 import { useContact } from "@/components/Contact";
-import { Phone } from "@/components/Devices";
+import { ShotPhone } from "@/components/Devices";
+import shotSignup from "@/public/images/app/signup.webp";
+import shotDiscover from "@/public/images/app/discover.webp";
+import shotEarnings from "@/public/images/app/earnings.webp";
 import GooglePlayBadge from "@/components/GooglePlayBadge";
-import { IconCamera, IconCheck, IconMegaphone, IconWallet } from "@/components/Icons";
+import { IconCheck, IconMegaphone, IconUser, IconWallet } from "@/components/Icons";
 import MagneticButton from "@/components/MagneticButton";
 import { Reveal, RevealHeading } from "@/components/Reveal";
 import s from "./RiderApp.module.css";
@@ -19,11 +21,25 @@ type View = {
   Icon: typeof IconMegaphone;
   title: string;
   points: ReactNode[];
-  screen: ReactNode;
+  shot: typeof shotSignup;
   alt: string;
 };
 
 const views: View[] = [
+  {
+    key: "signup",
+    label: "Sign up",
+    Icon: IconUser,
+    title: "Join in about 2 minutes",
+    points: [
+      <>Your name, 10-digit mobile number and a password: that&apos;s your login.</>,
+      <>A selfie and your vehicle: bike or scooter, e-bike or Yulu, cycle, auto or three-wheeler.</>,
+      <>ID proof and UPI are asked only at your first payout.</>,
+      <>Not ready yet? Look around as a guest first.</>,
+    ],
+    shot: shotSignup,
+    alt: "Flex Riders app: Create your rider account, step 1 of 2, with full name, mobile number and password",
+  },
   {
     key: "discover",
     label: "Discover",
@@ -39,26 +55,10 @@ const views: View[] = [
       <>
         <b>My Areas</b>: campaigns that match the working areas on your profile.
       </>,
-      <>
-        A campaign&apos;s reach starts small and expands step by step while it still has open slots.
-      </>,
-      <>Each card shows the payout per day, open slots and which vehicles can join.</>,
+      <>Each campaign shows the payout per day, open slots and which vehicles can join.</>,
     ],
-    screen: <DiscoverScreen animated />,
-    alt: "Campaigns screen with a map, the Near You, Opening Soon and My Areas filters, and campaign cards (demonstration data)",
-  },
-  {
-    key: "photos",
-    label: "Daily photos",
-    Icon: IconCamera,
-    title: "Complete daily activity",
-    points: [
-      <>Three photo sessions a day: Morning, Evening and Night, each in its own time window.</>,
-      <>Every photo is reviewed by the operations team.</>,
-      <>All 3 approved completes the day, builds your streak and earns the campaign&apos;s daily rate.</>,
-    ],
-    screen: <PhotosScreen />,
-    alt: "Daily Activity screen with Morning approved, Evening in review and Night upcoming, plus a 6-day streak (demonstration data)",
+    shot: shotDiscover,
+    alt: "Flex Riders app home screen: a map of Gurugram with the Near You, Opening Soon and My Areas filters",
   },
   {
     key: "earnings",
@@ -66,16 +66,16 @@ const views: View[] = [
     Icon: IconWallet,
     title: "Track earnings and payouts",
     points: [
-      <>See what each approved day has earned, campaign by campaign.</>,
+      <>Three photos a day (morning, evening and night); each approved day earns the campaign&apos;s daily rate.</>,
       <>Payouts are sent by the Flex Riders payments team to your UPI ID.</>,
       <>Every payout shows its status and transaction reference, and you get a notification.</>,
     ],
-    screen: <EarningsScreen />,
-    alt: "Earnings screen with total earned, UPI ID and a payout history marked Paid or Processing (demonstration data)",
+    shot: shotEarnings,
+    alt: "Flex Riders app: Track your earnings, paid to your UPI, daily earnings and referral rewards",
   },
 ];
 
-const vehicles = ["Cycle", "Bike / Two Wheeler", "Auto", "Three Wheeler"];
+const vehicles = ["Bike / Scooter", "E-bike / Yulu", "Cycle", "Auto", "Three Wheeler"];
 
 export default function RiderApp() {
   const [active, setActive] = useState(views[0].key);
@@ -83,7 +83,6 @@ export default function RiderApp() {
   const view = views.find((v) => v.key === active)!;
   // Mount the screen only once the phone is on screen, so its animation plays where people can see it.
   const visualRef = useRef<HTMLDivElement>(null);
-  const visualInView = useInView(visualRef, { once: true, amount: 0.3 });
 
   return (
     <section id="riders" className={`section theme-light ${s.riders}`} aria-labelledby="riders-title">
@@ -164,12 +163,9 @@ export default function RiderApp() {
               exit={{ opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: 0.4, ease }}
             >
-              <Phone className={s.phone} label={view.alt}>
-                {visualInView ? view.screen : null}
-              </Phone>
+              <ShotPhone className={s.phone} src={view.shot} alt={view.alt} />
             </motion.div>
           </AnimatePresence>
-          <p className="demo-note">Demonstration data</p>
         </div>
       </div>
     </section>

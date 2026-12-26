@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import ridersCover from "@/public/images/riders-cover-900.webp";
-import autoAd from "@/public/images/auto-advertising.webp";
+import bikeRender from "@/public/images/render/bike.webp";
+import autoRender from "@/public/images/render/auto.webp";
 import { IconArrowRight } from "@/components/Icons";
 import MagneticButton from "@/components/MagneticButton";
 import { Reveal, RevealHeading } from "@/components/Reveal";
@@ -20,14 +20,14 @@ const checklist = [
 
 const channels = [
   {
-    img: ridersCover,
-    alt: "Flex Riders bike riders in branded gear",
+    img: bikeRender,
+    alt: "A commuter motorbike, the kind Flex Riders riders use for campaigns",
     title: "Riders, bikes & cycles",
-    text: "Route-based visibility through local streets and neighbourhoods.",
+    text: "Riders in your brand's T-shirt, seen street by street in the areas you pick.",
   },
   {
-    img: autoAd,
-    alt: "Auto-rickshaw with a branded rear advertising panel",
+    img: autoRender,
+    alt: "Auto rickshaw with a brand panel mounted on its rear",
     title: "Autos & three-wheelers",
     text: "Rear-panel branding seen by passengers, pedestrians and traffic.",
   },

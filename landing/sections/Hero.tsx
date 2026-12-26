@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import Showroom3D from "@/components/Showroom3D";
 import { useContact } from "@/components/Contact";
-import { IconCamera, IconCheck, IconClock } from "@/components/Icons";
+import { IconCamera, IconCheck, IconShieldCheck } from "@/components/Icons";
 import Logo from "@/components/Logo";
 import MagneticButton from "@/components/MagneticButton";
 import s from "./Hero.module.css";
@@ -78,12 +78,12 @@ export default function Hero() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7, ease, delay: 2.0 }}
           >
-            <span className={s.chipIconWarn}>
-              <IconClock size={15} />
+            <span className={s.chipIconBlue}>
+              <IconShieldCheck size={15} />
             </span>
             <span>
-              <b>Opening Soon</b>
-              <em>Starts in 18h · 3 slots</em>
+              <b>Every rider verified</b>
+              <em>ID, vehicle and selfie checked</em>
             </span>
           </motion.div>
           <motion.div
@@ -97,8 +97,8 @@ export default function Hero() {
               <IconCamera size={15} />
             </span>
             <span>
-              <b>Morning photo approved</b>
-              <em>Day 7 · streak on track</em>
+              <b>Photo proof every day</b>
+              <em>Morning, evening and night</em>
             </span>
           </motion.div>
         </motion.div>
