@@ -35,8 +35,12 @@ import { acquireLocation, getLocationStatus, openLocationSettings, watchLocation
 import { subscribeSignals } from './src/services/realtime';
 import CustomerApp from './src/screens/customer/CustomerApp';
 import CustomerSignupScreen from './src/screens/customer/CustomerSignupScreen';
+import GuestScreen from './src/screens/GuestScreen';
+import PayoutSetupScreen from './src/screens/rider/PayoutSetupScreen';
 
-const REFRESH_INTERVAL_MS = 4000;
+// Background refresh while the app is open. Rider actions (join, upload, payout…) refresh right away, so this only
+// picks up changes made elsewhere (admin approvals, payouts). Paused while the app is in the background.
+const REFRESH_INTERVAL_MS = 15000;
 
 const EMPTY_RIDER = {
   name: '',
@@ -181,11 +185,16 @@ function RiderApp() {
     setRegisterFrom(from);
     setScreen('register');
   };
-  // After the walkthrough: a fresh install starts on Sign Up, anyone else on the Rider / Brand start screen.
-  const finishIntro = () => (knownDevice ? setScreen('splash') : openSignup('splash'));
+  // After the walkthrough: the start screen (Login, Sign Up, Continue as Guest, brand login).
+  const finishIntro = () => setScreen('splash');
+  // First launch: the language step comes before the walkthrough.
+  useEffect(() => {
+    if (languageChosen === false) setIntroStep('lang');
+  }, [languageChosen]);
   // loading | intro | splash | login | forgot | change-password | terms | register | main
   // Signed out: the walkthrough shows on every launch; the language step only until a language is chosen.
   const [consent, setConsent] = useState(null); // Terms & Privacy status when a newer version needs accepting
+  const lastData = useRef({}); // Last raw response per data type (JSON), to skip re-drawing unchanged data
   const consentChecked = useRef(false); // Checked once per login, not on every background refresh
   const vehicleBack = useRef('vehicle'); // Change Vehicle opens from Profile or from My Vehicle; Back returns there
   const [forgotFor, setForgotFor] = useState('');
@@ -237,6 +246,7 @@ function RiderApp() {
     setAuthToken('', '');
     consentChecked.current = false;
     setConsent(null);
+    lastData.current = {};
     setRider(EMPTY_RIDER);
     setPayments([]);
     setNotifications([]);
@@ -251,8 +261,16 @@ function RiderApp() {
   // has no rider profile yet, and null on other errors (e.g. backend unreachable).
   const loadData = useCallback(async () => {
     if (!getAuthToken()) return null;
+    // Only update state (and re-draw screens) when a response actually changed since the last refresh.
+    const changed = (key, data) => {
+      const json = JSON.stringify(data);
+      if (lastData.current[key] === json) return false;
+      lastData.current[key] = json;
+      return true;
+    };
     try {
-      setRider(toRider(await mobileApi.getProfile()));
+      const profile = await mobileApi.getProfile();
+      if (changed('profile', profile)) setRider(toRider(profile));
     } catch (err) {
       if (err.status === 401) logout();
       if (err.status === 403 && /new password/i.test(err.message || '')) {
@@ -279,10 +297,10 @@ function RiderApp() {
       mobileApi.getSupportUnread().catch(() => null),
     ]);
     if (supportData) setSupportUnread(supportData.unread || 0);
-    if (earningsData) setEarnings(toEarnings(earningsData));
-    if (paymentData) setPayments((paymentData.payments || []).map(toPayment));
-    if (Array.isArray(notificationData)) setNotifications(notificationData.map(toNotification));
-    if (campaignData) {
+    if (earningsData && changed('earnings', earningsData)) setEarnings(toEarnings(earningsData));
+    if (paymentData && changed('payments', paymentData)) setPayments((paymentData.payments || []).map(toPayment));
+    if (Array.isArray(notificationData) && changed('notifications', notificationData)) setNotifications(notificationData.map(toNotification));
+    if (campaignData && changed('campaigns', campaignData)) {
       setCampaigns(campaignData);
       syncPhotoReminders(campaignData.active); // phone reminders for today's and the next days' photo windows
     }
@@ -442,8 +460,20 @@ function RiderApp() {
 
   useEffect(() => {
     if (screen !== 'main') return undefined;
-    const id = setInterval(poll, REFRESH_INTERVAL_MS);
-    return () => clearInterval(id);
+    let id = AppState.currentState === 'active' ? setInterval(poll, REFRESH_INTERVAL_MS) : null;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        poll(); // Back in the app: fresh data straight away
+        if (!id) id = setInterval(poll, REFRESH_INTERVAL_MS);
+      } else if (id) {
+        clearInterval(id); // No network use while the app is in the background
+        id = null;
+      }
+    });
+    return () => {
+      sub.remove();
+      if (id) clearInterval(id);
+    };
   }, [screen, poll]);
 
   const handleLoggedIn = async (login) => {
@@ -477,7 +507,7 @@ function RiderApp() {
     markKnownDevice();
     await refreshData();
     setTab('home');
-    setScreen('post-verify');
+    setScreen('post-areas'); // Documents are asked for at the first payout, not at sign-up
   };
 
   const deleteNotification = async (id) => {
@@ -550,12 +580,12 @@ function RiderApp() {
         return true;
       }
       if (screen === 'splash') {
-        setIntroStep('lang');
+        setIntroStep('walk');
         setScreen('intro');
         return true;
       }
-      if (screen === 'intro' && introStep === 'lang') {
-        setIntroStep('walk');
+      if (screen === 'intro' && introStep === 'walk' && languageChosen === false) {
+        setIntroStep('lang');
         return true;
       }
       if (screen === 'post-location') {
@@ -563,7 +593,10 @@ function RiderApp() {
         return true;
       }
       if (screen === 'post-areas') {
-        setScreen('post-verify');
+        return true; // The account exists now; the next step is choosing areas
+      }
+      if (screen === 'guest') {
+        setScreen('splash');
         return true;
       }
       if (screen === 'customer-main') {
@@ -586,7 +619,19 @@ function RiderApp() {
   const renderTab = () => {
     switch (tab) {
       case 'earnings':
-        return <EarningsScreen rider={rider} earnings={earnings} onBack={goHome} onViewAll={() => setTab('payments')} onEditUpi={() => setTab('profile')} onChanged={refreshData} />;
+        return <EarningsScreen rider={rider} earnings={earnings} onBack={goHome} onViewAll={() => setTab('payments')} onEditUpi={() => setTab('payout-setup')} onChanged={refreshData} />;
+      case 'payout-setup':
+        return (
+          <PayoutSetupScreen
+            rider={rider}
+            onBack={() => setTab('earnings')}
+            onSaved={async () => {
+              await refreshData();
+              setTab('earnings');
+              Alert.alert('Payout details saved', 'You can withdraw your earnings now.');
+            }}
+          />
+        );
       case 'payments':
         return <PaymentsScreen rider={rider} payments={payments} onBack={goHome} />;
       case 'brand':
@@ -702,25 +747,23 @@ function RiderApp() {
 
   const isSplash = screen === 'splash';
   const isBoot = screen === 'loading';
-  // Screens with the navy top (2026 redesign): the status bar area matches them, with light icons.
-  const navyTop = (screen === 'intro' && introStep === 'walk') || isSplash || (screen === 'main' && tab === 'home');
 
   return (
     // In the main app the tab bar pads for the bottom inset itself, so it reaches the screen edge.
     <SafeAreaView
-      style={[styles.safeArea, isBoot && { backgroundColor: '#F3F3F3' }, navyTop && { backgroundColor: colors.hero }]}
+      style={[styles.safeArea, isBoot && { backgroundColor: '#F3F3F3' }]}
       edges={screen === 'main' || screen === 'customer-main' ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
     >
-      <StatusBar barStyle={isBoot ? 'dark-content' : navyTop ? 'light-content' : colors.statusBar} />
+      <StatusBar barStyle={isBoot ? 'dark-content' : colors.statusBar} />
 
       {screen === 'loading' && <BootSplash />}
 
-      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={finishIntro} /> : <LanguageScreen onDone={finishIntro} onBack={() => setIntroStep('walk')} />)}
+      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={finishIntro} /> : <LanguageScreen onDone={() => setIntroStep('walk')} />)}
 
       {isSplash && (
         <RoleScreen
           onBack={() => {
-            setIntroStep('lang');
+            setIntroStep('walk');
             setScreen('intro');
           }}
           onRiderLogin={() => {
@@ -728,6 +771,7 @@ function RiderApp() {
             setScreen('login');
           }}
           onRiderSignup={() => openSignup('splash')}
+          onGuest={() => setScreen('guest')}
           onBrand={() => setScreen('customer-login')}
         />
       )}
@@ -828,13 +872,16 @@ function RiderApp() {
         <VerificationStatus
           riderStatus={rider.status}
           vehicleCategory={rider.vehicle_category}
-          title="Upload Documents"
           onContinue={() => setScreen('post-areas')}
-          continueLabel="Continue (you can upload later)"
+          continueLabel="Continue"
         />
       )}
 
-      {screen === 'post-areas' && <WorkingAreasScreen onBack={() => setScreen('post-verify')} onSaved={() => setScreen('post-location')} />}
+      {screen === 'post-areas' && <WorkingAreasScreen onSaved={() => setScreen('post-location')} />}
+
+      {screen === 'guest' && (
+        <GuestScreen onBack={() => setScreen('splash')} onSignup={() => openSignup('guest')} onLogin={() => { setLoginWithOtp(false); setScreen('login'); }} />
+      )}
 
       {screen === 'post-location' && (
         <LocationPrompt
@@ -859,6 +906,7 @@ function RiderApp() {
             {TABS.map((t) => {
               const active = (TAB_OF_SCREEN[tab] || tab) === t.key;
               const color = active ? colors.primary : colors.textSubtle;
+              // The active tab's icon sits in a soft blue pill.
               return (
                 <TouchableOpacity
                   key={t.key}
@@ -868,8 +916,8 @@ function RiderApp() {
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={t.label}
                 >
-                  <View style={styles.tabIcon}>
-                    <Ionicons name={active ? t.icon : `${t.icon}-outline`} size={24} color={color} />
+                  <View style={[styles.tabIcon, active && styles.tabIconActive]}>
+                    <Ionicons name={active ? t.icon : `${t.icon}-outline`} size={22} color={color} />
                   </View>
                   <Text style={[styles.tabLabel, { color }, active && styles.tabLabelActive]} numberOfLines={1}>
                     {translate(t.label)}
@@ -909,9 +957,15 @@ const makeStyles = (c) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
       paddingTop: 8,
+      shadowColor: c.shadow,
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.05,
+      shadowRadius: 12,
+      elevation: 12,
     },
     tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },
-    tabIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+    tabIcon: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+    tabIconActive: { backgroundColor: c.primarySoft },
     tabLabel: { marginTop: 3, fontSize: 11, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
     tabLabelActive: { fontWeight: '700' },
   });

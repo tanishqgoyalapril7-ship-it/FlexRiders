@@ -200,12 +200,13 @@ export const mobileApi = {
     return data;
   },
 
-  sendOtp: async (phone) => {
+  // channel 'call': the code is read out in a phone call (when the server offers it).
+  sendOtp: async (phone, channel) => {
     const cleanPhone = phone.replace(/\s+/g, '').replace('+', '');
     const res = await fetch(`${API_BASE_URL}/auth/otp/send`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: cleanPhone }),
+      body: JSON.stringify({ phone: cleanPhone, channel }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(formatError(data, 'Could not send the OTP'));
@@ -264,7 +265,13 @@ export const mobileApi = {
   },
 
   // Password recovery (email code), forced change after an admin reset, email check at registration.
-  forgotPassword: (identifier) => publicPost('/auth/password/forgot', { identifier }),
+  forgotPassword: (identifier, channel) => publicPost('/auth/password/forgot', { identifier, channel }),
+  // Guest mode: campaigns open right now (public fields only, no pay rates).
+  getGuestCampaigns: async () => {
+    const res = await fetch(`${API_BASE_URL}/public/campaigns`, { timeoutMs: 15000 });
+    if (!res.ok) throw new Error('Could not load campaigns. Check your internet and try again.');
+    return res.json();
+  },
   // A reset by SMS code also logs the rider in (the reply carries a login).
   resetPassword: async (identifier, code, newPassword) => {
     const data = await publicPost('/auth/password/reset', { identifier, code, new_password: newPassword });

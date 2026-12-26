@@ -1,50 +1,56 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../services/api';
 import { useStyles, useTheme } from '../theme';
-import { OutlineButton, PrimaryButton, ScreenHeader } from '../components/ui';
+import { useT } from '../i18n';
+import { AuthLayout, Button, Field } from '../components/ds';
 import { PasswordField } from '../components/formFields';
+import { phoneOrEmail } from '../phone';
 
-const isPhone = (v) => !v.includes('@') && v.replace(/\D/g, '').length >= 10;
+const isPhone = (v) => !v.includes('@') && v.replace(/\D/g, '').length === 10;
 
-/** Forgot password. With a mobile number (and SMS set up on the server) a code comes by SMS and,
- * after the new password, the rider is logged straight in; with an email, a 6-digit code comes by email. */
+/** Forgot password: the rider gets a one-time code (SMS, or a phone call when the server offers it), sets a
+ * new password and is logged straight in. Brands use the same screen. With an email, the code goes to the
+ * mobile number on that account (or by email once email sending is set up). */
 export default function ForgotPasswordScreen({ initialIdentifier = '', onBack, onDone, onLoggedIn, onUseOtp }) {
-  const styles = useStyles(makeStyles);
+  const s = useStyles(makeStyles);
   const { colors } = useTheme();
-  const [identifier, setIdentifier] = useState(initialIdentifier);
+  const { t } = useT();
+  const [identifier, setIdentifier] = useState(phoneOrEmail(initialIdentifier));
   const [sent, setSent] = useState(false);
   const [notice, setNotice] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
-  const [channel, setChannel] = useState('EMAIL'); // Where the code went: SMS | EMAIL
-  const [codeLength, setCodeLength] = useState(6);
-  const [sms, setSms] = useState(false); // The server can send SMS codes
+  const [channel, setChannel] = useState('SMS'); // Where the code went: SMS | EMAIL
+  const [codeLength, setCodeLength] = useState(4);
+  const [voiceOtp, setVoiceOtp] = useState(false);
   const [otpLogin, setOtpLogin] = useState(false);
 
   useEffect(() => {
     mobileApi
       .getAppConfig()
       .then((c) => {
-        setSms(Boolean(c.phone_verification));
+        setVoiceOtp(Boolean(c.voice_otp));
         setOtpLogin(Boolean(c.otp_login));
       })
       .catch(() => {});
   }, []);
 
-  const sendCode = async () => {
-    if (!identifier.trim()) {
-      Alert.alert('Required', 'Enter your registered mobile number or email.');
-      return;
-    }
+  const sendCode = async (how) => {
+    const value = identifier.trim();
+    if (!value) return Alert.alert('Mobile number', 'Enter your registered 10-digit mobile number.');
+    if (!value.includes('@') && !isPhone(value)) return Alert.alert('Mobile number', 'Enter your 10-digit mobile number.');
     setLoading(true);
     try {
-      const res = await mobileApi.forgotPassword(identifier.trim());
-      setNotice(res.test_code ? `${res.message}\n\nTest mode (no SMS sent): your code is ${res.test_code}.` : res.message);
-      setChannel(res.channel || 'EMAIL');
-      setCodeLength(res.code_length || 6);
+      const res = await mobileApi.forgotPassword(value, how === 'call' ? 'call' : undefined);
+      const message =
+        how === 'call' ? "If this number has a FlexRiders account, you'll get a call now that reads out your code." : res.message;
+      setNotice(res.test_code ? `${message}\n\nTest mode (nothing sent): your code is ${res.test_code}.` : message);
+      setChannel(res.channel || 'SMS');
+      setCodeLength(res.code_length || 4);
       setCode('');
       setSent(true);
     } catch (err) {
@@ -55,16 +61,14 @@ export default function ForgotPasswordScreen({ initialIdentifier = '', onBack, o
   };
 
   const reset = async () => {
-    if (code.trim().length !== codeLength) {
-      return Alert.alert('Required', `Enter the ${codeLength}-digit code from the ${channel === 'SMS' ? 'SMS' : 'email'}.`);
-    }
-    if (password.length < 6) return Alert.alert('Required', 'Choose a password of at least 6 characters.');
-    if (password !== confirm) return Alert.alert('Check password', "The two passwords don't match.");
+    if (code.length !== codeLength) return Alert.alert('Code', `Enter the ${codeLength}-digit code.`);
+    if (password.length < 6) return Alert.alert('New password', 'Use at least 6 characters.');
+    if (password !== confirm) return Alert.alert('New password', "The two passwords don't match.");
     setLoading(true);
     try {
-      const res = await mobileApi.resetPassword(identifier.trim(), code.trim(), password);
+      const res = await mobileApi.resetPassword(identifier.trim(), code, password);
       if (res.access_token && onLoggedIn) {
-        await onLoggedIn(res); // SMS reset: straight into the app
+        await onLoggedIn(res); // Code by SMS or call: straight into the app
         return;
       }
       Alert.alert('Password changed', res.message, [{ text: 'Log in', onPress: onDone }]);
@@ -76,81 +80,77 @@ export default function ForgotPasswordScreen({ initialIdentifier = '', onBack, o
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-      <View style={styles.padded}>
-        <ScreenHeader onBack={onBack} title="" />
-      </View>
-      <ScrollView contentContainerStyle={styles.padded} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Forgot password</Text>
-        <Text style={styles.subtitle}>
-          {sms
-            ? "Enter your registered mobile number and we'll text you a code. You can also use the email on your account."
-            : "We'll email a 6-digit code to the email address on your FlexRiders account."}
-        </Text>
-
-        <Text style={styles.label}>Mobile number or email</Text>
-        <TextInput
-          style={styles.input}
+    <AuthLayout
+      onBack={onBack}
+      title={sent ? t('Enter the code') : t('Forgot password?')}
+      subtitle={sent ? notice : t("Enter your registered mobile number. We'll send you a one-time code, then you set a new password and you're logged in.")}
+      footer={
+        sent ? (
+          <Button label={channel === 'EMAIL' ? t('Set New Password') : t('Set password & log in')} loading={loading} onPress={reset} style={{ alignSelf: 'stretch' }} />
+        ) : (
+          <Button label={t('Send code by SMS')} loading={loading} onPress={() => sendCode()} style={{ alignSelf: 'stretch' }} />
+        )
+      }
+    >
+        <Field
+          label={t('Mobile number')}
+          prefix={identifier.includes('@') ? undefined : '+91'}
           value={identifier}
-          onChangeText={setIdentifier}
+          onChangeText={(v) => setIdentifier(phoneOrEmail(v))}
+          keyboardType="number-pad"
           autoCapitalize="none"
-          keyboardType={sms && !identifier.includes('@') ? 'phone-pad' : 'email-address'}
-          placeholder="e.g. 98765 43210 or name@example.com"
-          placeholderTextColor={colors.textSubtle}
+          maxLength={identifier.includes('@') ? 120 : 10}
+          placeholder="98765 43210"
           editable={!sent}
         />
-
         {!sent ? (
           <>
-            <PrimaryButton
-              label={sms && isPhone(identifier) ? 'Send Code by SMS' : 'Send Code'}
-              loading={loading}
-              onPress={sendCode}
-              style={{ marginTop: 20 }}
-            />
+            {voiceOtp ? (
+              <TouchableOpacity onPress={() => sendCode('call')} style={s.callRow} disabled={loading} accessibilityRole="button">
+                <Ionicons name="call-outline" size={18} color={colors.primary} />
+                <Text style={s.link}>{t('Get the code by phone call instead')}</Text>
+              </TouchableOpacity>
+            ) : null}
             {onUseOtp && otpLogin ? (
-              <TouchableOpacity onPress={onUseOtp} style={styles.otpLink} hitSlop={8}>
-                <Text style={styles.otpLinkText}>Just want to get in? Log in with OTP instead</Text>
+              <TouchableOpacity onPress={onUseOtp} style={s.callRow} accessibilityRole="button">
+                <Ionicons name="keypad-outline" size={18} color={colors.primary} />
+                <Text style={s.link}>{t('Just want to get in? Log in with OTP')}</Text>
               </TouchableOpacity>
             ) : null}
           </>
         ) : (
           <>
-            <View style={styles.notice}>
-              <Text style={styles.noticeText}>{notice}</Text>
-            </View>
-            <Text style={styles.label}>{codeLength}-digit code</Text>
-            <TextInput
-              style={styles.input}
+            <Field
+              label={`${codeLength}-digit code`}
               value={code}
               onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, codeLength))}
               keyboardType="number-pad"
               textContentType="oneTimeCode"
-              autoComplete={channel === 'SMS' ? 'sms-otp' : 'one-time-code'}
+              autoComplete="sms-otp"
+              maxLength={codeLength}
               placeholder={'•'.repeat(codeLength)}
-              placeholderTextColor={colors.textSubtle}
             />
-            <PasswordField label="New password" required value={password} onChangeText={setPassword} placeholder="At least 6 characters" />
-            <PasswordField label="Confirm new password" required value={confirm} onChangeText={setConfirm} placeholder="Type it again" />
-            <PrimaryButton label={channel === 'SMS' ? 'Set Password & Log In' : 'Set New Password'} loading={loading} onPress={reset} style={{ marginTop: 8 }} />
-            <OutlineButton label="Send a new code" onPress={sendCode} style={{ marginTop: 12 }} />
+            <PasswordField label={t('New password')} required value={password} onChangeText={setPassword} placeholder="At least 6 characters" />
+            <PasswordField label={t('Confirm new password')} required value={confirm} onChangeText={setConfirm} placeholder="Type it again" />
+            <View style={s.resendRow}>
+              <TouchableOpacity onPress={() => sendCode()} disabled={loading} hitSlop={8}>
+                <Text style={s.link}>{t('Resend SMS')}</Text>
+              </TouchableOpacity>
+              {voiceOtp ? (
+                <TouchableOpacity onPress={() => sendCode('call')} disabled={loading} hitSlop={8}>
+                  <Text style={s.link}>{t('Call me instead')}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </AuthLayout>
   );
 }
 
 const makeStyles = (c) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: c.background },
-    padded: { paddingHorizontal: 20, paddingBottom: 32 },
-    title: { fontSize: 26, fontWeight: '800', color: c.text, marginTop: 8 },
-    subtitle: { fontSize: 14, color: c.textMuted, marginTop: 6, lineHeight: 20 },
-    label: { fontSize: 13, fontWeight: '600', color: c.text, marginTop: 18, marginBottom: 8 },
-    input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, color: c.text },
-    notice: { backgroundColor: c.primarySoft, borderRadius: 12, padding: 14, marginTop: 16 },
-    noticeText: { fontSize: 13, color: c.text, lineHeight: 19 },
-    otpLink: { alignSelf: 'center', marginTop: 18 },
-    otpLinkText: { fontSize: 14, fontWeight: '700', color: c.primary },
+    link: { color: c.primary, fontWeight: '700', fontSize: 15 },
+    callRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
+    resendRow: { flexDirection: 'row', justifyContent: 'center', gap: 28, marginTop: 8 },
   });

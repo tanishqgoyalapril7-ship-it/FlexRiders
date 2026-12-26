@@ -5,11 +5,12 @@ import { useStyles, useTheme } from '../theme';
 import { Card, OutlineButton, PrimaryButton, ScreenHeader, SectionHeader, StatusBadge } from '../components/ui';
 import { AutocompleteField, DateOfBirthField, FieldLabel, VehicleCategoryField, ageOn, vehicleCategoryLabel } from '../components/formFields';
 import ConfirmSheet from '../components/ConfirmSheet';
-import { Badge, Button, Header, Section } from '../components/ds';
+import { Badge, Button, Header, IconChip, Section } from '../components/ds';
 import { useT } from '../i18n';
 import { VEHICLE_MODELS } from '../data/suggestions';
 import { mobileApi } from '../services/api';
 import { getInitials } from '../utils';
+import { onlyPhone } from '../phone';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -93,7 +94,7 @@ function EditProfileModal({ rider, visible, onClose, onSaved }) {
           />
           <AutocompleteField label="Vehicle Model" icon="bicycle-outline" value={form.vehicle_type} onChangeText={set('vehicle_type')} options={VEHICLE_MODELS} placeholder="e.g. Honda Activa" />
           <ClearableField label="UPI ID" value={form.upi_id} onChangeText={set('upi_id')} autoCapitalize="none" autoCorrect={false} placeholder="yourname@upi" />
-          <ClearableField label="Google Pay / PhonePe Number" value={form.gpay_number} onChangeText={set('gpay_number')} keyboardType="phone-pad" placeholder="10-digit number" />
+          <ClearableField label="Google Pay / PhonePe Number" value={form.gpay_number} onChangeText={(v) => set('gpay_number')(onlyPhone(v))} keyboardType="number-pad" maxLength={10} placeholder="10-digit number" />
 
           <View style={styles.lockedNote}>
             <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} />
@@ -136,10 +137,10 @@ export default function ProfileScreen({ rider, onBack, onLogout, onProfileChange
 
   const Row = ({ icon, label, onPress, right, last }) => (
     <TouchableOpacity style={[styles.menuRow, last && { borderBottomWidth: 0 }]} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
-      <Ionicons name={icon} size={22} color={colors.primary} style={{ width: 32 }} />
+      <IconChip icon={icon} size={34} />
       <Text style={styles.menuLabel}>{label}</Text>
       {right || null}
-      <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
     </TouchableOpacity>
   );
   const Group = ({ title, children }) => (
@@ -242,11 +243,11 @@ const makeStyles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { paddingHorizontal: 20, paddingBottom: 32 },
-    profileCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: 22, borderWidth: 1, borderColor: c.border, padding: 18 },
-    avatarRing: { padding: 3, borderRadius: 40, borderWidth: 2, borderColor: c.primary },
-    menu: { backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
-    menuRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 17, borderBottomWidth: 1, borderBottomColor: c.border },
-    menuLabel: { flex: 1, fontSize: 16, fontWeight: '600', color: c.text },
+    profileCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.hero, borderRadius: 24, padding: 18, overflow: 'hidden', shadowColor: c.primaryDark, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.22, shadowRadius: 24, elevation: 8 },
+    avatarRing: { padding: 3, borderRadius: 40, borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)' },
+    menu: { backgroundColor: c.surface, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, overflow: 'hidden' },
+    menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    menuLabel: { flex: 1, fontSize: 15, fontWeight: '700', color: c.text },
     value: { fontSize: 14, color: c.textMuted, marginRight: 8, maxWidth: 140 },
     header: { flexDirection: 'row', alignItems: 'center' },
     areasHint: { fontSize: 12, color: c.textMuted, marginTop: 8, paddingHorizontal: 4 },
@@ -261,8 +262,8 @@ const makeStyles = (c) =>
       justifyContent: 'center',
     },
     initials: { fontSize: 24, fontWeight: '800', color: c.primary },
-    name: { fontSize: 19, fontWeight: '800', color: c.text },
-    riderId: { fontSize: 13, color: c.textMuted },
+    name: { fontSize: 19, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.2 },
+    riderId: { fontSize: 13, color: c.heroMuted, marginTop: 2 },
     segmented: {
       flexDirection: 'row',
       backgroundColor: c.surface,

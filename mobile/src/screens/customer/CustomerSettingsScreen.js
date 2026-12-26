@@ -5,7 +5,7 @@ import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { Badge, Button, Field, Header, Section } from '../../components/ds';
 import { getInitials } from '../../utils';
-import { SUPPORT_PHONE, callSupport, openWhatsApp } from '../../contact';
+import { onlyPhone } from '../../phone';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -43,7 +43,7 @@ function EditCompany({ profile, onClose, onSaved }) {
           <Header title="Company Details" onBack={onClose} />
           <Field label="Contact person" value={form.full_name} onChangeText={set('full_name')} />
           <Field label="Email" value={form.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" />
-          <Field label="Contact number" value={form.contact_number} onChangeText={set('contact_number')} keyboardType="phone-pad" />
+          <Field label="Contact number" value={form.contact_number} onChangeText={(v) => set('contact_number')(onlyPhone(v))} keyboardType="number-pad" maxLength={10} />
           <Field label="GST number" right="OPTIONAL" value={form.gst_number} onChangeText={set('gst_number')} autoCapitalize="characters" />
           <Field label="Company address" right="OPTIONAL" value={form.company_address} onChangeText={set('company_address')} multiline />
           <Button label="Save" onPress={save} loading={saving} style={{ marginTop: 8 }} />
@@ -114,9 +114,7 @@ export default function CustomerSettingsScreen({ profile, onBack, unreadCount = 
           onPress={onOpenNotifications}
           right={unreadCount ? <Badge label={String(unreadCount)} tone="danger" style={{ marginRight: 8 }} /> : null}
         />
-        <Row icon="logo-whatsapp" label={`WhatsApp ${SUPPORT_PHONE.display}`} onPress={() => openWhatsApp('Hi FlexRiders, I have a question about my brand campaign.')} />
-        <Row icon="call-outline" label={`Call ${SUPPORT_PHONE.display}`} onPress={callSupport} />
-        <Row icon="mail-outline" label="Email support" onPress={() => Linking.openURL('mailto:flexridersindia@gmail.com?subject=Brand%20support')} last />
+        <Row icon="mail-outline" label="Help & Support" onPress={() => Linking.openURL('mailto:flexridersindia@gmail.com?subject=Brand%20support')} last />
       </View>
 
       <Section>Appearance</Section>
