@@ -187,6 +187,10 @@ function RiderApp() {
   };
   // After the walkthrough: the start screen (Login, Sign Up, Continue as Guest, brand login).
   const finishIntro = () => setScreen('splash');
+  // First launch: the language step comes before the walkthrough.
+  useEffect(() => {
+    if (languageChosen === false) setIntroStep('lang');
+  }, [languageChosen]);
   // loading | intro | splash | login | forgot | change-password | terms | register | main
   // Signed out: the walkthrough shows on every launch; the language step only until a language is chosen.
   const [consent, setConsent] = useState(null); // Terms & Privacy status when a newer version needs accepting
@@ -576,12 +580,12 @@ function RiderApp() {
         return true;
       }
       if (screen === 'splash') {
-        setIntroStep('lang');
+        setIntroStep('walk');
         setScreen('intro');
         return true;
       }
-      if (screen === 'intro' && introStep === 'lang') {
-        setIntroStep('walk');
+      if (screen === 'intro' && introStep === 'walk' && languageChosen === false) {
+        setIntroStep('lang');
         return true;
       }
       if (screen === 'post-location') {
@@ -754,12 +758,12 @@ function RiderApp() {
 
       {screen === 'loading' && <BootSplash />}
 
-      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={() => (languageChosen ? finishIntro() : setIntroStep('lang'))} /> : <LanguageScreen onDone={finishIntro} onBack={() => setIntroStep('walk')} />)}
+      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={finishIntro} /> : <LanguageScreen onDone={() => setIntroStep('walk')} />)}
 
       {isSplash && (
         <RoleScreen
           onBack={() => {
-            setIntroStep('lang');
+            setIntroStep('walk');
             setScreen('intro');
           }}
           onRiderLogin={() => {

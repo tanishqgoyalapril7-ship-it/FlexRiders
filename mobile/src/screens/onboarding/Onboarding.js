@@ -5,7 +5,7 @@ import { Animated, Dimensions, Easing, Image, ScrollView, StyleSheet, Text, Touc
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
-import { Button, Dots, Header, OptionCard, Screen, AuthLayout, IconChip } from '../../components/ds';
+import { Button, Header, Screen, AuthLayout, IconChip } from '../../components/ds';
 
 /** Launch screen. It opens exactly like the native splash (same background and logo, same size), then the
  * logo lifts, the wordmark and tagline slide in and three dots pulse while the saved session loads. */
@@ -97,20 +97,39 @@ function Wordmark() {
   );
 }
 
-function EarningsArt() {
+/** Fills the space left under the slide's text with an illustration of the given ratio, as large as fits
+ * without cropping or spilling over the text (phones differ a lot in height and font scale). */
+function FitArt({ ratio, children }) {
+  const [box, setBox] = useState(null);
+  const onLayout = (e) => {
+    const { width, height } = e.nativeEvent.layout;
+    setBox((b) => (b && b.width === width && b.height === height ? b : { width, height }));
+  };
+  const w = box ? Math.min(box.width, box.height * ratio) : 0;
+  return (
+    <View style={{ flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }} onLayout={onLayout}>
+      {w > 0 ? children(w, w / ratio) : null}
+    </View>
+  );
+}
+
+const WALLET_RATIO = 824 / 603;
+
+function EarningsArt({ width, height }) {
   const s = useStyles(makeWalkStyles);
   const { t } = useT();
+  const small = width < 300;
   return (
     // The panel's own card is covered by this one, which lists real features (no sample amounts).
-    <View style={s.walletWrap}>
+    <View style={[s.walletWrap, { width, height }]}>
       <Image source={SLIDES[2].wallet} style={s.wallet} resizeMode="cover" />
       <View style={s.earnCard}>
-        <Text style={s.earnLabel}>{t('Your earnings')}</Text>
+        <Text style={[s.earnLabel, small && { fontSize: 15 }]}>{t('Your earnings')}</Text>
         <View style={s.earnRule} />
         {[t('Paid to UPI'), t('Daily earnings'), t('Referral rewards')].map((line) => (
           <View key={line} style={s.earnRow}>
-            <Ionicons name="checkmark-circle" size={22} color="#12B76A" />
-            <Text style={s.earnText}>{line}</Text>
+            <Ionicons name="checkmark-circle" size={small ? 18 : 22} color="#12B76A" />
+            <Text style={[s.earnText, small && { fontSize: 12.5 }]} numberOfLines={2}>{line}</Text>
           </View>
         ))}
       </View>
@@ -118,13 +137,14 @@ function EarningsArt() {
   );
 }
 
-export function Walkthrough({ onDone }) {
+export function Walkthrough({ onDone, initialIndex = 0 }) {
   const s = useStyles(makeWalkStyles);
   const { t } = useT();
   const width = Dimensions.get('window').width;
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialIndex);
+  const [pageHeight, setPageHeight] = useState(0);
   const pager = useRef(null);
-  const x = useRef(new Animated.Value(0)).current;
+  const x = useRef(new Animated.Value(initialIndex * width)).current;
   const go = (i) => {
     pager.current.scrollTo({ x: i * width, animated: true });
     setIndex(i);
@@ -139,7 +159,9 @@ export function Walkthrough({ onDone }) {
         ref={pager}
         horizontal
         pagingEnabled
+        contentOffset={{ x: initialIndex * width, y: 0 }}
         style={{ flex: 1 }}
+        onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], { useNativeDriver: true })}
@@ -151,7 +173,7 @@ export function Walkthrough({ onDone }) {
           const shift = x.interpolate({ inputRange: range, outputRange: [width * 0.35, 0, -width * 0.35], extrapolate: 'clamp' });
           const rise = x.interpolate({ inputRange: range, outputRange: [24, 0, 24], extrapolate: 'clamp' });
           return (
-            <View key={slide.title.join('')} style={[s.slide, { width }]}>
+            <View key={slide.title.join('')} style={[s.slide, { width, height: pageHeight || undefined }]}>
               <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
                 <Text style={s.title}>
                   {t(slide.title[0])}
@@ -162,11 +184,17 @@ export function Walkthrough({ onDone }) {
                 <Text style={s.text}>{t(slide.text)}</Text>
               </Animated.View>
               <Animated.View style={[s.art, { opacity: fade, transform: [{ translateX: shift }] }]}>
-                {slide.image ? (
-                  <Image source={slide.image} style={[s.artImage, { aspectRatio: slide.ratio }]} resizeMode="cover" />
-                ) : (
-                  <EarningsArt />
-                )}
+                {pageHeight > 0 ? (
+                  <FitArt ratio={slide.image ? slide.ratio : WALLET_RATIO}>
+                    {(w, h) =>
+                      slide.image ? (
+                        <Image source={slide.image} style={[s.artImage, { width: w, height: h }]} resizeMode="cover" />
+                      ) : (
+                        <EarningsArt width={w} height={h} />
+                      )
+                    }
+                  </FitArt>
+                ) : null}
               </Animated.View>
             </View>
           );
@@ -210,17 +238,17 @@ const makeWalkStyles = (c) =>
     screen: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
     blobTop: { position: 'absolute', top: -140, right: -120, width: 320, height: 320, borderRadius: 160, backgroundColor: c.primarySoft, opacity: 0.6 },
     blobBottom: { position: 'absolute', bottom: 120, left: -160, width: 360, height: 360, borderRadius: 180, backgroundColor: c.primarySoft, opacity: 0.45 },
-    brandRow: { alignItems: 'center', paddingTop: 18 },
-    brandLogo: { width: 58, height: 58, borderRadius: 16 },
-    brandName: { marginTop: 8, fontSize: 26, fontWeight: '800', color: c.text, letterSpacing: -0.6 },
+    brandRow: { alignItems: 'center', paddingTop: 14 },
+    brandLogo: { width: 52, height: 52, borderRadius: 15 },
+    brandName: { marginTop: 6, fontSize: 24, fontWeight: '800', color: c.text, letterSpacing: -0.6 },
     brandAccent: { color: c.primary },
-    slide: { paddingHorizontal: 24, paddingTop: 22, alignItems: 'center' },
-    title: { fontSize: 34, lineHeight: 40, fontWeight: '800', color: c.text, textAlign: 'center', letterSpacing: -0.8 },
+    slide: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 6, alignItems: 'center', overflow: 'hidden' },
+    title: { fontSize: 32, lineHeight: 38, fontWeight: '800', color: c.text, textAlign: 'center', letterSpacing: -0.8 },
     titleAccent: { color: c.primary },
     text: { marginTop: 12, fontSize: 16, lineHeight: 23, color: c.textMuted, textAlign: 'center', paddingHorizontal: 12 },
-    art: { flex: 1, width: '100%', justifyContent: 'center', alignItems: 'center', marginTop: 18 },
-    artImage: { width: '100%', maxHeight: '100%', borderRadius: 28 },
-    walletWrap: { width: '100%', aspectRatio: 824 / 603, borderRadius: 28, overflow: 'hidden' },
+    art: { flex: 1, alignSelf: 'stretch', marginTop: 16 },
+    artImage: { borderRadius: 28 },
+    walletWrap: { borderRadius: 28, overflow: 'hidden' },
     wallet: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
     earnCard: {
       position: 'absolute', left: '46.5%', width: '52.5%', top: '18.5%', height: '78%', justifyContent: 'center',
@@ -244,21 +272,95 @@ const makeWalkStyles = (c) =>
     nextWide: { alignSelf: 'stretch' },
     nextText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
     community: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: c.textMuted, marginTop: -6 },
+    langBack: { position: 'absolute', top: 14, left: 16, zIndex: 2, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+    langBody: { flex: 1, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
+    langGlobe: { width: 64, height: 64, borderRadius: 22, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
+    langTitle: { fontSize: 28, fontWeight: '800', color: c.text, letterSpacing: -0.6, textAlign: 'center' },
+    langTitleHi: { fontSize: 18, fontWeight: '700', color: c.primary, marginTop: 4, textAlign: 'center' },
+    langCard: {
+      flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 20, backgroundColor: c.surface,
+      borderWidth: 1.5, borderColor: c.border,
+      shadowColor: c.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 14, elevation: 2,
+    },
+    langCardOn: { borderColor: c.primary, backgroundColor: c.primaryFaint },
+    langGlyph: { width: 52, height: 52, borderRadius: 16, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+    langGlyphOn: { backgroundColor: c.primary },
+    langGlyphText: { fontSize: 24, fontWeight: '800', color: c.text },
+    langName: { fontSize: 18, fontWeight: '800', color: c.text },
+    langNote: { fontSize: 13.5, color: c.textMuted, marginTop: 2 },
+    langRadio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
+    langRadioOn: { borderColor: c.primary, backgroundColor: c.primary },
+    langHint: { fontSize: 13, color: c.textSubtle, marginTop: 18, textAlign: 'center' },
   });
 
+const LANGUAGES = [
+  { code: 'en', glyph: 'A', name: 'English', note: 'Use the app in English' },
+  { code: 'hi', glyph: 'अ', name: 'हिंदी', note: 'ऐप हिंदी में इस्तेमाल करें' },
+];
+
+/** Language choice. First screen of onboarding (before the walkthrough) and also reachable from Profile. */
 export function LanguageScreen({ onDone, onBack }) {
-  const s = useStyles(makeStyles);
+  const s = useStyles(makeWalkStyles);
+  const { colors } = useTheme();
   const { lang, setLang, t } = useT();
   const [choice, setChoice] = useState(lang);
   return (
-    <Screen scroll={false} footer={<Button label={t('Continue')} onPress={() => { setLang(choice); onDone(); }} />}>
-      {onBack ? <Header onBack={onBack} circle={false} /> : null}
-      <Text style={s.centerTitle}>{t('Choose Your Language')}</Text>
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <OptionCard selected={choice === 'en'} onPress={() => setChoice('en')} title="English" text="Default language" />
-        <OptionCard selected={choice === 'hi'} onPress={() => setChoice('hi')} title="हिंदी (Hindi)" text="स्थानीय भाषा" />
+    <View style={s.screen}>
+      <View style={s.blobTop} pointerEvents="none" />
+      <View style={s.blobBottom} pointerEvents="none" />
+      {onBack ? (
+        <TouchableOpacity onPress={onBack} style={s.langBack} hitSlop={10} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+      ) : null}
+      <Wordmark />
+      <View style={s.langBody}>
+        <View style={s.langGlobe}>
+          <Ionicons name="language-outline" size={30} color={colors.primary} />
+        </View>
+        <Text style={s.langTitle}>Choose your language</Text>
+        <Text style={s.langTitleHi}>अपनी भाषा चुनें</Text>
+        <View style={{ gap: 14, marginTop: 28, alignSelf: 'stretch' }}>
+          {LANGUAGES.map((l) => {
+            const on = choice === l.code;
+            return (
+              <TouchableOpacity
+                key={l.code}
+                style={[s.langCard, on && s.langCardOn]}
+                onPress={() => setChoice(l.code)}
+                activeOpacity={0.85}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+              >
+                <View style={[s.langGlyph, on && s.langGlyphOn]}>
+                  <Text style={[s.langGlyphText, on && { color: '#FFFFFF' }]}>{l.glyph}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.langName}>{l.name}</Text>
+                  <Text style={s.langNote}>{l.note}</Text>
+                </View>
+                <View style={[s.langRadio, on && s.langRadioOn]}>{on ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}</View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={s.langHint}>{t('You can change this later in Profile.')}</Text>
       </View>
-    </Screen>
+      <View style={s.footer}>
+        <TouchableOpacity
+          style={[s.next, s.nextWide]}
+          onPress={() => {
+            setLang(choice);
+            onDone();
+          }}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          <Text style={s.nextText}>{choice === 'hi' ? 'आगे बढ़ें' : 'Continue'}</Text>
+          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -278,31 +380,35 @@ export function RoleScreen({ onRiderLogin, onRiderSignup, onGuest, onBrand, onBa
       title={t('Ride with FlexRiders')}
       subtitle={t('Ride daily, carry brand campaigns and earn for every approved day.')}
       footer={
-        <TouchableOpacity onPress={onBrand} style={s.brandLink} hitSlop={8} accessibilityRole="button">
-          <Ionicons name="megaphone-outline" size={14} color={colors.textMuted} />
-          <Text style={s.brandText}>
-            {t('Are you a brand?')} <Text style={s.brandStrong}>{t('Login as Brand')}</Text>
-          </Text>
-        </TouchableOpacity>
+        <View style={{ alignSelf: 'stretch', gap: 12 }}>
+          <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
+          <Button label={t('New rider? Sign Up')} tone="secondary" onPress={onRiderSignup} />
+          {onGuest ? (
+            <TouchableOpacity onPress={onGuest} style={s.guestLink} hitSlop={8} accessibilityRole="button">
+              <Ionicons name="eye-outline" size={17} color={colors.primary} />
+              <Text style={s.guestText}>{t('Continue as Guest')}</Text>
+            </TouchableOpacity>
+          ) : null}
+          <View style={s.orRow}>
+            <View style={s.orLine} />
+            <Text style={s.orText}>{t('Are you a brand?')}</Text>
+            <View style={s.orLine} />
+          </View>
+          <TouchableOpacity onPress={onBrand} style={s.brandBtn} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name="megaphone-outline" size={17} color={colors.text} />
+            <Text style={s.brandBtnText}>{t('Login as Brand')}</Text>
+          </TouchableOpacity>
+        </View>
       }
     >
-      <View style={{ gap: 14, marginBottom: 26 }}>
-        {perks.map(([icon, text]) => (
-          <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <IconChip icon={icon} size={38} />
+      <View style={s.perkCard}>
+        {perks.map(([icon, text], i) => (
+          <View key={icon} style={[s.perkRow, i > 0 && s.perkDivider]}>
+            <IconChip icon={icon} size={40} />
             <Text style={s.perk}>{text}</Text>
+            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
           </View>
         ))}
-      </View>
-      <View style={{ gap: 12 }}>
-        <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
-        <Button label={t('New rider? Sign Up')} tone="secondary" onPress={onRiderSignup} />
-        {onGuest ? (
-          <TouchableOpacity onPress={onGuest} style={s.guestLink} hitSlop={8} accessibilityRole="button">
-            <Ionicons name="eye-outline" size={16} color={colors.primary} />
-            <Text style={s.guestText}>{t('Continue as Guest')}</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     </AuthLayout>
   );
@@ -355,7 +461,18 @@ const makeStyles = (c) =>
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
     guestLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
     guestText: { fontSize: 15, fontWeight: '700', color: c.primary },
-    perk: { flex: 1, fontSize: 14, fontWeight: '600', color: c.text, lineHeight: 20 },
+    perk: { flex: 1, fontSize: 14.5, fontWeight: '600', color: c.text, lineHeight: 20 },
+    perkCard: { backgroundColor: c.primaryFaint, borderRadius: 20, paddingHorizontal: 16, borderWidth: 1, borderColor: c.border },
+    perkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+    perkDivider: { borderTopWidth: 1, borderTopColor: c.border },
+    orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+    orLine: { flex: 1, height: 1, backgroundColor: c.border },
+    orText: { fontSize: 13, color: c.textSubtle, fontWeight: '600' },
+    brandBtn: {
+      height: 50, borderRadius: 14, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    },
+    brandBtnText: { fontSize: 15.5, fontWeight: '700', color: c.text },
     brandLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
     brandText: { fontSize: 14, color: c.textMuted },
     brandStrong: { color: c.primary, fontWeight: '700' },

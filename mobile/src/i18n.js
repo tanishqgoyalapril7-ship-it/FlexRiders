@@ -34,6 +34,8 @@ const HI = {
   'New rider? Sign Up': 'नए राइडर? साइन अप करें',
   'Are you a brand?': 'क्या आप ब्रांड हैं?',
   'Login as Brand': 'ब्रांड के रूप में लॉगिन करें',
+  'Continue as Guest': 'गेस्ट के रूप में देखें',
+  'You can change this later in Profile.': 'आप इसे बाद में प्रोफ़ाइल में बदल सकते हैं।',
   'Add Another Location': 'एक और लोकेशन जोड़ें',
   'Vehicle Number Plate': 'वाहन नंबर प्लेट',
   'Welcome Back': 'वापसी पर स्वागत है',
