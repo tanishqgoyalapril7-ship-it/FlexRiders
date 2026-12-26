@@ -4,6 +4,7 @@ import Navbar from "@/components/Navbar";
 import Hero from "@/sections/Hero";
 import Snapshot from "@/sections/Snapshot";
 import HowItWorks from "@/sections/HowItWorks";
+import CampaignDay from "@/sections/CampaignDay";
 import RiderApp from "@/sections/RiderApp";
 import ForBrands from "@/sections/ForBrands";
 import Trust from "@/sections/Trust";
@@ -23,6 +24,7 @@ export default function Home() {
         <Snapshot />
         <ForBrands />
         <HowItWorks />
+        <CampaignDay />
         <RiderApp />
         <Trust />
         <Proof />

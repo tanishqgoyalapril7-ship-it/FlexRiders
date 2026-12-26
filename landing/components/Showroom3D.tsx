@@ -18,7 +18,7 @@ const MODELS: Record<Kind, { url: string; length: number; flip: boolean; label: 
   bike: { url: "/models/bike.glb", length: 2.6, flip: true, label: "Bike" },
 };
 
-type Api = { show: (kind: Kind) => void };
+type Api = { show: (kind: Kind) => void; brand: (b: Brand) => void };
 
 function webglAvailable() {
   try {
@@ -29,15 +29,44 @@ function webglAvailable() {
   }
 }
 
-/** The printed rear panel: what a brand's flex looks like on the vehicle. */
-function panelCanvas(mark: HTMLImageElement | null) {
-  const c = document.createElement("canvas");
+/** Panel colours a visitor can try (gradient from, to). */
+const PANEL_COLORS = [
+  { name: "Blue", from: "#0450b4", to: "#2e9bfa" },
+  { name: "Red", from: "#a50e16", to: "#f04438" },
+  { name: "Black", from: "#0b0b0c", to: "#3a3b3f" },
+  { name: "Green", from: "#0a5c33", to: "#1fb45a" },
+  { name: "Orange", from: "#b93a06", to: "#fb923c" },
+] as const;
+type Brand = { name: string; color: number };
+
+/** Splits a brand name into at most two lines and finds the largest font that fits the panel. */
+function fitName(g: CanvasRenderingContext2D, name: string, maxW: number, maxH: number) {
+  const words = name.split(/\s+/).filter(Boolean);
+  const options: string[][] = [[name]];
+  for (let i = 1; i < words.length; i++) options.push([words.slice(0, i).join(" "), words.slice(i).join(" ")]);
+  let best = { lines: [name], size: 40 };
+  for (const lines of options) {
+    for (let size = 300; size >= 40; size -= 6) {
+      g.font = `800 ${size}px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
+      const w = Math.max(...lines.map((l) => g.measureText(l).width));
+      if (w <= maxW && size * 1.05 * lines.length <= maxH) {
+        if (size > best.size) best = { lines, size };
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+/** The printed rear panel: what a brand's flex looks like on the vehicle. Redrawn as a visitor types. */
+function drawPanel(c: HTMLCanvasElement, mark: HTMLImageElement | null, brand: Brand) {
   c.width = 1600;
   c.height = 900;
   const g = c.getContext("2d")!;
+  const col = PANEL_COLORS[brand.color] ?? PANEL_COLORS[0];
   const bg = g.createLinearGradient(0, 0, 1600, 900);
-  bg.addColorStop(0, "#0450b4");
-  bg.addColorStop(1, "#2e9bfa");
+  bg.addColorStop(0, col.from);
+  bg.addColorStop(1, col.to);
   g.fillStyle = bg;
   g.fillRect(0, 0, 1600, 900);
   g.globalAlpha = 0.12;
@@ -48,12 +77,21 @@ function panelCanvas(mark: HTMLImageElement | null) {
   g.globalAlpha = 1;
   g.fillStyle = "#ffffff";
   g.textBaseline = "alphabetic";
-  g.font = "800 230px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-  g.fillText("YOUR", 110, 380);
-  g.fillText("BRAND", 110, 600);
-  g.font = "700 92px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-  g.fillStyle = "rgba(255,255,255,0.86)";
-  g.fillText("HERE", 120, 735);
+  const name = brand.name.trim().toUpperCase();
+  if (!name) {
+    g.font = "800 230px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+    g.fillText("YOUR", 110, 380);
+    g.fillText("BRAND", 110, 600);
+    g.font = "700 92px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+    g.fillStyle = "rgba(255,255,255,0.86)";
+    g.fillText("HERE", 120, 735);
+  } else {
+    const { lines, size } = fitName(g, name, 1380, 560);
+    g.font = `800 ${size}px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
+    const lh = size * 1.02;
+    const top = 420 - (lh * lines.length) / 2 + size * 0.78;
+    lines.forEach((l, i) => g.fillText(l, 110, top + i * lh));
+  }
   if (mark) g.drawImage(mark, 1240, 640, 230, 230 * (mark.height / mark.width || 1));
   g.strokeStyle = "rgba(255,255,255,0.9)";
   g.lineWidth = 14;
@@ -68,6 +106,8 @@ export default function Showroom3D() {
   const [kind, setKind] = useState<Kind>("auto");
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [brand, setBrand] = useState<Brand>({ name: "", color: 0 });
+  const brandRef = useRef(brand);
 
   useEffect(() => {
     const el = host.current;
@@ -157,6 +197,9 @@ export default function Showroom3D() {
       // Models
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
+      const panelCanvas = document.createElement("canvas");
+      let panelTex: T3.CanvasTexture | null = null;
+      let brandNow: Brand = brandRef.current;
       const mark = await new Promise<HTMLImageElement | null>((resolve) => {
         const img = new Image();
         img.onload = () => resolve(img);
@@ -206,7 +249,8 @@ export default function Showroom3D() {
             if (h) rear = Math.min(rear, h.point.z);
           }
         }
-        const tex = new THREE.CanvasTexture(panelCanvas(mark));
+        const tex = new THREE.CanvasTexture(drawPanel(panelCanvas, mark, brandNow));
+        panelTex = tex;
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
         const panel = new THREE.Group();
@@ -236,6 +280,8 @@ export default function Showroom3D() {
       let current: { group: T3.Group; anchor: T3.Object3D | null } | null = null;
       let shownAt = 0;
       let yaw = 3.05; // Rear three-quarter view first: the ad panel faces the visitor
+      const PANEL_YAW = 3.05;
+      let focusUntil = 0; // while a visitor edits the panel, turn it towards them
       let spin = reduced ? 0 : 0.18; // rad/s
       let velocity = 0;
       let dragging = false;
@@ -281,7 +327,13 @@ export default function Showroom3D() {
         if (disposed || !visible || document.hidden) return;
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
-        if (!dragging) {
+        if (!dragging && now < focusUntil) {
+          // Ease to the nearest turn where the panel faces the camera, and hold there
+          const goal = PANEL_YAW - scrollYaw;
+          const diff = Math.atan2(Math.sin(goal - yaw), Math.cos(goal - yaw));
+          yaw += diff * Math.min(1, dt * 5);
+          velocity = 0;
+        } else if (!dragging) {
           velocity *= Math.pow(0.04, dt);
           yaw += spin * dt + velocity * dt;
         }
@@ -355,7 +407,18 @@ export default function Showroom3D() {
       canvas.addEventListener("pointerup", onUp);
       canvas.addEventListener("pointercancel", onUp);
 
-      api.current = { show: (k) => void show(k).catch(() => setFailed(true)) };
+      api.current = {
+        show: (k) => void show(k).catch(() => setFailed(true)),
+        brand: (b) => {
+          brandNow = b;
+          if (panelTex) {
+            drawPanel(panelCanvas, mark, b);
+            panelTex.needsUpdate = true;
+          }
+          focusUntil = performance.now() + 4000;
+          kick();
+        },
+      };
       try {
         await show("auto");
       } catch {
@@ -407,6 +470,13 @@ export default function Showroom3D() {
     api.current?.show(k);
   };
 
+  const editBrand = (next: Brand) => {
+    setBrand(next);
+    brandRef.current = next;
+    if (kind !== "auto") choose("auto");
+    api.current?.brand(next);
+  };
+
   return (
     <div className={s.wrap}>
       <div
@@ -436,6 +506,37 @@ export default function Showroom3D() {
           </div>
           <span className={s.hint}>Drag to rotate</span>
         </div>
+      ) : null}
+      {!failed ? (
+        <form className={s.studio} onSubmit={(e) => e.preventDefault()} aria-label="Try your brand on the auto panel">
+          <label className={s.field}>
+            <span className={s.fieldLabel}>Try your brand</span>
+            <input
+              type="text"
+              value={brand.name}
+              maxLength={24}
+              placeholder="Type your brand name"
+              autoComplete="organization"
+              onChange={(e) => editBrand({ ...brand, name: e.target.value })}
+              onFocus={() => editBrand(brand)}
+            />
+          </label>
+          <div className={s.swatches} role="radiogroup" aria-label="Panel colour">
+            {PANEL_COLORS.map((c, i) => (
+              <button
+                key={c.name}
+                type="button"
+                role="radio"
+                aria-checked={brand.color === i}
+                aria-label={c.name}
+                title={c.name}
+                className={s.swatch}
+                style={{ background: `linear-gradient(135deg, ${c.from}, ${c.to})` }}
+                onClick={() => editBrand({ ...brand, color: i })}
+              />
+            ))}
+          </div>
+        </form>
       ) : null}
     </div>
   );

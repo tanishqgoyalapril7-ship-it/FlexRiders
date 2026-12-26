@@ -21,6 +21,7 @@ export default function Navbar() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const progressRef = useRef<HTMLSpanElement>(null);
 
   // Glass on scroll, and match the tone of whichever section sits under the bar.
   useEffect(() => {
@@ -28,6 +29,8 @@ export default function Navbar() {
     const update = () => {
       raf = 0;
       setScrolled(window.scrollY > 12);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
       // Middle of the nav row, below the live strip.
       const probe = (headerRef.current?.offsetHeight ?? 52) - 26;
       const sections = document.querySelectorAll<HTMLElement>("main > section, footer");
@@ -123,6 +126,7 @@ export default function Navbar() {
       data-tone={open ? "dark" : tone}
     >
       <LiveStrip />
+      <span ref={progressRef} className={styles.progress} aria-hidden="true" />
       <nav className={styles.nav} aria-label="Primary">
         <a
           href="#top"

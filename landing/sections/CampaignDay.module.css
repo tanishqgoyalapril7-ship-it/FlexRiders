@@ -1,0 +1,442 @@
+.day {
+  overflow: hidden;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+  margin-top: clamp(36px, 5vw, 56px);
+}
+
+/* ---------- Scene ---------- */
+.scene {
+  position: relative;
+  aspect-ratio: 1 / 0.86;
+  border-radius: 28px;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 40px 80px -40px rgba(0, 0, 0, 0.7);
+}
+.sun,
+.moon {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+}
+.sun {
+  background: radial-gradient(circle, #fff7d6 0 42%, #ffd36b 60%, rgba(255, 196, 80, 0) 72%);
+  box-shadow: 0 0 80px 30px rgba(255, 210, 120, 0.45);
+}
+.moon {
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  background: radial-gradient(circle at 36% 38%, #ffffff, #dfe6f5 60%, #b9c4dc);
+  box-shadow: 0 0 40px 8px rgba(190, 210, 255, 0.25);
+}
+.stars {
+  position: absolute;
+  inset: 0 0 45% 0;
+  background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 44% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 16%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 78% 34%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 90% 10%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 55% 44%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 8% 48%, #fff 50%, transparent 51%);
+  transition: opacity 0.3s;
+}
+/* Skyline: simple building silhouettes, darker at night */
+.city {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 30%;
+  height: 26%;
+  opacity: 0.42;
+  background:
+    linear-gradient(#0d1428, #0d1428) 4% 100% / 9% 62% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 14% 100% / 7% 88% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 22% 100% / 11% 48% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 35% 100% / 6% 100% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 63% 100% / 8% 72% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 73% 100% / 12% 92% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 87% 100% / 7% 56% no-repeat,
+    linear-gradient(#0d1428, #0d1428) 96% 100% / 8% 78% no-repeat;
+  filter: brightness(calc(0.6 + var(--light) * 1.4)) saturate(0.6);
+}
+.road {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 31%;
+  background: linear-gradient(180deg, #2b2f38, #17191f);
+  filter: brightness(calc(0.55 + var(--light) * 0.6));
+}
+.road::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 6px;
+  height: 100%;
+  margin-left: -3px;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0 14px, transparent 14px 30px);
+  transform: perspective(200px) rotateX(55deg);
+  transform-origin: bottom;
+}
+/* Street light at night */
+.lamp {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 45% 55% at 50% 66%, rgba(255, 200, 120, 0.32), transparent 70%);
+  pointer-events: none;
+}
+.vehicle {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  width: 29%;
+  transform: translateX(-50%);
+  filter: brightness(calc(0.42 + var(--light) * 0.6)) saturate(calc(0.7 + var(--light) * 0.3));
+}
+.vehicle img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+/* Viewfinder: shows while a photo window is open */
+.finder {
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  top: 30%;
+  bottom: 4%;
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 0.4s var(--ease-out), transform 0.4s var(--ease-out);
+}
+.finderOn {
+  opacity: 1;
+  transform: none;
+}
+.finder i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0 solid #fff;
+}
+.finder i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; border-radius: 8px 0 0 0; }
+.finder i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; border-radius: 0 8px 0 0; }
+.finder i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 8px; }
+.finder i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; border-radius: 0 0 8px 0; }
+.finderTag {
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  transform: translate(-50%, -100%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(10, 10, 10, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out;
+}
+.flashOn {
+  opacity: 0.75;
+  transition: opacity 0.05s;
+}
+.clock {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ---------- Timeline ---------- */
+.trackWrap {
+  position: relative;
+  padding-top: 4px;
+}
+.bands {
+  position: relative;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(46, 155, 250, 0.05), rgba(46, 155, 250, 0.22));
+  box-shadow: inset -2px 0 0 var(--accent-bright);
+  pointer-events: none;
+}
+.band {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.08);
+  transition: background 0.3s, color 0.3s;
+}
+.bandLive {
+  color: #fff;
+  background: var(--accent);
+}
+/* The range input sits over the bands: the whole bar is draggable */
+.range {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: grab;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.range:active {
+  cursor: grabbing;
+}
+.range::-webkit-slider-runnable-track {
+  height: 44px;
+  background: transparent;
+}
+.range::-moz-range-track {
+  height: 44px;
+  background: transparent;
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 6px;
+  height: 56px;
+  margin-top: -6px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(46, 155, 250, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.range::-moz-range-thumb {
+  width: 6px;
+  height: 56px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(46, 155, 250, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.range:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 6px;
+  border-radius: 14px;
+}
+.ticks {
+  position: relative;
+  height: 22px;
+  margin-top: 8px;
+}
+.ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Slots ---------- */
+.slots {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  list-style: none;
+  padding: 0;
+}
+.slot button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: background 0.3s, box-shadow 0.3s, transform 0.2s var(--ease-out);
+}
+.slot button:hover {
+  background: rgba(255, 255, 255, 0.07);
+  transform: translateX(3px);
+}
+.slotIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+  transition: background 0.3s, color 0.3s;
+}
+.slotText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.slotText b {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f5f5f7;
+}
+.slotText em {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.slotText > span {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.slot[data-state="open"] button {
+  background: rgba(46, 155, 250, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(46, 155, 250, 0.5);
+}
+.slot[data-state="open"] .slotIcon {
+  color: #fff;
+  background: var(--accent);
+}
+.slot[data-state="open"] .slotText > span {
+  color: var(--accent-bright);
+}
+.slot[data-state="review"] .slotIcon {
+  color: var(--warn-bright);
+  background: rgba(255, 181, 71, 0.14);
+}
+.slot[data-state="review"] .slotText > span {
+  color: var(--warn-bright);
+}
+.slot[data-state="approved"] .slotIcon {
+  color: var(--success-bright);
+  background: rgba(52, 197, 102, 0.14);
+}
+.slot[data-state="approved"] .slotText > span {
+  color: var(--success-bright);
+}
+
+/* ---------- Result ---------- */
+.result {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: background 0.4s, box-shadow 0.4s;
+}
+.result[data-done] {
+  background: rgba(52, 197, 102, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(52, 197, 102, 0.45);
+}
+.result p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.result b {
+  color: #f5f5f7;
+  font-weight: 600;
+}
+.dots {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+.dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 0.3s, transform 0.3s var(--ease-out);
+}
+.dots span[data-on] {
+  background: var(--success-bright);
+  transform: scale(1.15);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.play {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.2s;
+}
+.play:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 899px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .scene {
+    aspect-ratio: 1 / 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    display: none;
+  }
+}
