@@ -115,10 +115,12 @@ def register_new_rider(db: Session, reg: RiderRegistrationRequest) -> Rider:
             raise HTTPException(status_code=400, detail="The email code is incorrect or has expired. Request a new code.")
         email_verified = True
 
-    # Mobile number: verified by an SMS code once the SMS gateway is set up.
+    # Riders sign up with just a mobile number and password: no SMS code at sign-up. Codes are only used to
+    # log in with the mobile number or to reset a forgotten password (they go to that number, so only its owner
+    # can use them). An older app that still sends a sign-up code proof must send a valid one.
     from app.services import sms_service as sms
 
-    if sms.configured() and not sms.check_proof(sms.ten_digits(reg.mobile_number), reg.phone_proof):
+    if reg.phone_proof and not sms.check_proof(sms.ten_digits(reg.mobile_number), reg.phone_proof):
         raise HTTPException(status_code=400, detail="Verify your mobile number with the SMS code first.")
 
     # Registration only ever creates a NEW account. A number that already has one (a rider, or an admin)

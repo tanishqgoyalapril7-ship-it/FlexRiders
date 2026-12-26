@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ArrowLeft, CalendarDays, Camera, Hash, IndianRupee, LogOut, MapPin, Ticket, Users } from 'lucide-react';
 import { subscribeSignals } from '../services/realtime';
+import { phoneOrEmail } from '../phone';
 
 /** Brand web portal (/brand, /brand/campaign/<id>): the brand app's campaign view in the browser, so a brand
  *  on an iPhone (or a computer) sees its campaigns, riders, approved photos and rider routes. It uses the same
@@ -146,7 +147,7 @@ function Login({ onLoggedIn }) {
       <p className="pub-muted">See your campaigns, the riders taking part, approved photos and rider routes, live.</p>
       <label className="bp-label">
         Mobile number or email
-        <input className="bp-input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" placeholder="98765 43210 or name@company.com" />
+        <input className="bp-input" value={identifier} onChange={(e) => setIdentifier(phoneOrEmail(e.target.value))} autoComplete="username" placeholder="98765 43210 or name@company.com" />
       </label>
       <label className="bp-label">
         Password

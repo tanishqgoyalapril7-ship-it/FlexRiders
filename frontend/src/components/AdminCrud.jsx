@@ -4,6 +4,7 @@ import { Eye, EyeOff, X } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from './Feedback';
 import WebcamSelfie from './WebcamSelfie';
+import { onlyPhone } from '../phone';
 
 // Same formats the backend accepts: HR26DK8337, DL3C1234, 22BH1234AA.
 export const normalizeVehicleNumber = (value) => (value || '').replace(/[\s.-]/g, '').toUpperCase();
@@ -145,7 +146,7 @@ export function RiderFormModal({ rider, onClose, onSaved }) {
             </div>
             <div className="form-group">
               <label className="form-label">Mobile Number *</label>
-              <input className="form-input" value={form.mobile_number} onChange={set('mobile_number')} placeholder="10-digit number" />
+              <input className="form-input" value={form.mobile_number} onChange={(e) => set('mobile_number')({ target: { value: onlyPhone(e.target.value) } })} inputMode="numeric" maxLength={10} placeholder="10-digit number" />
               {editing ? <span className="form-hint">The rider logs in with this number.</span> : null}
             </div>
           </div>
@@ -216,7 +217,7 @@ export function RiderFormModal({ rider, onClose, onSaved }) {
             </div>
             <div className="form-group">
               <label className="form-label">GPay / PhonePe Number</label>
-              <input className="form-input" value={form.gpay_number} onChange={set('gpay_number')} />
+              <input className="form-input" value={form.gpay_number} onChange={(e) => set('gpay_number')({ target: { value: onlyPhone(e.target.value) } })} inputMode="numeric" maxLength={10} />
             </div>
           </div>
           {!editing ? (
@@ -413,7 +414,7 @@ export function AdminUserFormModal({ user, roles, onClose, onSaved }) {
           </div>
           <div className="form-group">
             <label className="form-label">Phone (used to log in) *</label>
-            <input className="form-input" value={form.phone} onChange={set('phone')} placeholder="+91…" />
+            <input className="form-input" value={form.phone} onChange={(e) => set('phone')({ target: { value: onlyPhone(e.target.value) } })} inputMode="numeric" maxLength={10} placeholder="10-digit number" />
           </div>
           <div className="form-group">
             <label className="form-label">Role *</label>

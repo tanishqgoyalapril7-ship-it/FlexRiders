@@ -1001,6 +1001,35 @@ def campaign_matching(
     return {"geo": _geo_dict(db, campaign), "riders": rows}
 
 
+@public_router.get("")
+def open_campaigns_for_guests(db: Session = Depends(get_db)):
+    """Guest mode in the rider app: campaigns riders can see right now, with public fields only (no rates,
+    no exact location, no riders). A brand's name and image appear only once an admin approved public use."""
+    rows = (db.query(Campaign).filter(Campaign.status != CampaignStatus.DRAFT, Campaign.visibility == CampaignVisibility.PUBLIC)
+            .order_by(Campaign.start_date.asc()).limit(60).all())
+    out = []
+    for c in rows:
+        if svc.rider_visibility(c):
+            continue
+        public_brand = bool(c.brand and c.brand.public_assets_approved)
+        out.append({
+            "id": c.id,
+            "name": c.name,
+            "brand": c.brand.name if public_brand else None,
+            "logo_url": c.brand.logo if public_brand else None,
+            "image_url": c.image_url if c.public_image_approved else None,
+            "location_area": c.location_area,
+            "start_date": c.start_date.isoformat(),
+            "end_date": fs.effective_end_date(c).isoformat(),
+            "status_label": svc.lifecycle(c)["label"],
+            "eligible_vehicles": _vehicle_label(c),
+            "riders": {"joined": svc.slots_used(db, c.id), "required": c.total_slots},
+        })
+        if len(out) >= 30:
+            break
+    return {"campaigns": out}
+
+
 @public_router.get("/{slug}")
 def public_campaign(slug: str, db: Session = Depends(get_db)):
     """The brand-facing campaign page. Only fields meant for the public: no riders, admins, payouts,

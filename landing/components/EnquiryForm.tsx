@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { LEGAL } from "@/lib/legal";
 import MagneticButton from "./MagneticButton";
 import styles from "./Contact.module.css";
+import { onlyPhone } from "@/lib/phone";
 
 export type EnquiryRole = "business" | "rider" | "driver";
 
@@ -106,7 +107,7 @@ export default function EnquiryForm({
         )}
         <label className={styles.field}>
           <span>Phone number</span>
-          <input name="phone" type="tel" required autoComplete="tel" inputMode="tel" maxLength={24} />
+          <input name="phone" type="tel" required autoComplete="tel" inputMode="numeric" maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" onInput={(e) => { e.currentTarget.value = onlyPhone(e.currentTarget.value); }} />
         </label>
         <label className={styles.field}>
           <span>

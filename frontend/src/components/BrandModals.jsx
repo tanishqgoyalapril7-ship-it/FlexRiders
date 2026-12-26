@@ -3,6 +3,7 @@ import { X, Plus, Briefcase, Users } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from './Feedback';
 import { EmptyState, StatusPill, formatDate } from './CampaignShared';
+import { onlyPhone } from '../phone';
 
 const todayInput = () => {
   const now = new Date();
@@ -136,7 +137,7 @@ export function BrandFormModal({ brand, onClose, onSaved }) {
               </div>
               <div className="form-group">
                 <label className="form-label">Contact Phone</label>
-                <input className="form-input" value={form.contact_number} onChange={set('contact_number')} placeholder="+91…" />
+                <input className="form-input" value={form.contact_number} onChange={(e) => set('contact_number')({ target: { value: onlyPhone(e.target.value) } })} inputMode="numeric" maxLength={10} placeholder="10-digit number" />
               </div>
             </div>
             <div className="form-group">

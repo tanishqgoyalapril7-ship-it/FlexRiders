@@ -57,6 +57,8 @@ def app_config():
         "email_required": email_service.delivery_available(),
         # Once the SMS gateway is set up, registration verifies the mobile number with an SMS code.
         "phone_verification": sms_service.configured(),
+        # The login/reset code can also come as a phone call (the app then shows "Get code by call").
+        "voice_otp": sms_service.configured() and sms_service.voice_available(),
         "sms_code_length": sms_service.code_length(),
         # OTP login: real SMS codes via the gateway, or the fixed code in local development.
         "otp_login": sms_service.configured() or bool(settings.ENABLE_OTP_LOGIN and not settings.VERCEL),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { onlyPhone } from "@/lib/phone";
 
 type State = { kind: "idle" } | { kind: "sending" } | { kind: "done"; message: string } | { kind: "error"; message: string };
 
@@ -49,7 +50,7 @@ export default function DeletionRequestForm() {
       </label>
       <label style={{ display: "grid", gap: 6, fontSize: 15 }}>
         Mobile number on the account
-        <input style={input} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" maxLength={20} required />
+        <input style={input} value={phone} onChange={(e) => setPhone(onlyPhone(e.target.value))} inputMode="numeric" autoComplete="tel" maxLength={10} required />
       </label>
       <label style={{ display: "grid", gap: 6, fontSize: 15 }}>
         Anything we should know (optional)

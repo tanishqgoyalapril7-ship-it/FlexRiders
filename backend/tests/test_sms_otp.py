@@ -31,14 +31,15 @@ def code_in(msg):
     return re.search(r"\b(\d{4})\b", msg["message"]).group(1)
 
 
-def test_signup_needs_the_sms_code(client, db_session, gateway):
+def test_signup_sms_code_is_optional_but_checked(client, db_session, gateway):
     assert client.get(f"{API}/public/app-config").json()["phone_verification"] is True
     res = client.post(f"{API}/auth/phone/verification-code", json={"phone": "+91 94100 00001"})
     assert res.status_code == 200, res.text
     msg = gateway[-1]
     assert msg["url"] == "http://gateway.test:8080/api/send" and msg["key"] == "gw-key" and msg["phone_number"] == "+919410000001"
     body = {"selfie": SELFIE, "vehicle_category": "CYCLE", "accept_terms": True, "full_name": "Sms Rider", "mobile_number": "9410000001", "password": "riderPass1"}
-    assert "Verify your mobile" in client.post(f"{API}/auth/register", json=body).json()["detail"]
+    # Riders can sign up with just mobile + password (no code); a code proof that is sent must be valid.
+    assert client.post(f"{API}/auth/register", json={**body, "mobile_number": "9410000066"}).status_code == 200
     assert client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000001", "code": "0000" if code_in(msg) != "0000" else "1111"}).status_code == 400
     proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000001", "code": code_in(msg)}).json()["phone_proof"]
     assert client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000001", "code": code_in(msg)}).status_code == 400  # Single use
@@ -301,3 +302,60 @@ def test_test_number_is_off_without_a_valid_code(monkeypatch):
     for code in ("", "12", "abcd", "123456"):
         monkeypatch.setattr(settings, "TEST_PHONE_CODE", code)
         assert not sms.is_test_number("1000000001")
+
+
+def test_brand_can_reset_by_sms_and_email_falls_back_to_sms(client, db_session, gateway, monkeypatch):
+    """Brands reset like riders; with no email service, an email gets the code by SMS to the account's number."""
+    monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 0)
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "")
+    client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000031"})
+    proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000031", "code": code_in(gateway[-1])}).json()["phone_proof"]
+    body = {"full_name": "Reset Owner", "company_name": "Reset Brand Co", "mobile_number": "9410000031",
+            "email": "owner9410000031@example.com", "password": "brandPass1", "accept_terms": True, "phone_proof": proof}
+    assert client.post(f"{API}/customer/auth/signup", json=body).status_code == 200
+
+    # By mobile number.
+    client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000031"})
+    res = client.post(f"{API}/auth/password/reset", json={"identifier": "9410000031", "code": code_in(gateway[-1]), "new_password": "brandNew1"})
+    assert res.status_code == 200 and res.json()["role"] == "CUSTOMER" and res.json()["brand_name"] == "Reset Brand Co"
+
+    # By email: the code goes by SMS to the account's number, and the email + code resets it.
+    n = len(gateway)
+    sent = client.post(f"{API}/auth/password/forgot", json={"identifier": "Owner9410000031@example.com"}).json()
+    assert sent["channel"] == "SMS" and len(gateway) == n + 1 and gateway[-1]["phone_number"] == "+919410000031"
+    unknown = client.post(f"{API}/auth/password/forgot", json={"identifier": "nobody@example.com"}).json()
+    assert unknown["message"] == sent["message"] and len(gateway) == n + 1  # Same answer, no SMS
+    res = client.post(f"{API}/auth/password/reset", json={"identifier": "owner9410000031@example.com", "code": code_in(gateway[-1]), "new_password": "brandNew2"})
+    assert res.status_code == 200
+    assert client.post(f"{API}/auth/login", json={"phone": "owner9410000031@example.com", "password": "brandNew2"}).status_code == 200
+
+
+def test_password_login_matches_a_saved_number_with_plus91(client, db_session):
+    from app.core.security import UserRole, get_password_hash
+    from app.models.all_models import User
+    db_session.add(User(phone="+91 94100 00041", hashed_password=get_password_hash("pass1234"), role=UserRole.CUSTOMER, is_active=True))
+    db_session.commit()
+    assert client.post(f"{API}/auth/login", json={"phone": "9410000041", "password": "pass1234"}).status_code == 200
+    assert client.post(f"{API}/auth/login", json={"phone": "9410000041", "password": "wrong"}).status_code == 401
+
+
+def test_guest_campaign_list_shows_public_fields_only(client, db_session):
+    res = client.get(f"{API}/public/campaigns")
+    assert res.status_code == 200
+    for c in res.json()["campaigns"]:
+        assert "daily_rate" not in c and "target_lat" not in c and "riders" in c
+
+
+def test_code_by_phone_call(client, db_session, gateway, monkeypatch):
+    """A call is offered only with a provider that can call; 2Factor reads our code out."""
+    monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 0)  # Earlier tests in this file used this client's codes
+    assert client.get(f"{API}/public/app-config").json()["voice_otp"] is False
+    _registered(client, gateway, "9410000051")
+    assert client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000051", "channel": "call"}).status_code == 503
+    monkeypatch.setattr(settings, "TWOFACTOR_API_KEY", "2f-key")
+    calls = []
+    monkeypatch.setattr(sms.httpx, "post", lambda url, **k: calls.append(url) or httpx.Response(200, json={"Status": "Success"}))
+    assert client.get(f"{API}/public/app-config").json()["voice_otp"] is True
+    res = client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000051", "channel": "call"})
+    assert res.status_code == 200 and calls, (res.text, calls)
+    assert "/VOICE/919410000051/" in calls[-1]

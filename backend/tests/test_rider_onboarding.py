@@ -63,6 +63,9 @@ def test_payout_request(client, db_session):
     db_session.commit()
     assert "UPI" in client.post(f"{API}/riders/me/payout-request", headers=h).json()["detail"]
     client.patch(f"{API}/riders/me", json={"upi_id": "rider@upi"}, headers=h)
+    # The ID proof is asked for at the first payout (not at sign-up).
+    assert "ID proof" in client.post(f"{API}/riders/me/payout-request", headers=h).json()["detail"]
+    client.post(f"{API}/riders/me/documents", data={"doc_type": "AADHAAR"}, files={"file": ("aadhaar.jpg", JPEG, "image/jpeg")}, headers=h)
     first = client.post(f"{API}/riders/me/payout-request", headers=h).json()
     assert first["requested"] and first["amount"] == 250
     assert client.post(f"{API}/riders/me/payout-request", headers=h).json()["requested"] is False  # Once a day

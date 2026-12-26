@@ -96,6 +96,24 @@ def is_test_number(phone10: str) -> bool:
     return phone10 in {ten_digits(n) for n in (settings.TEST_PHONE_NUMBERS or "").split(",") if n.strip()}
 
 
+def voice_available() -> bool:
+    """The code can also be read out in a phone call (2Factor voice OTP or Twilio Verify's call channel)."""
+    return twilio() or twofactor()
+
+
+def send_twofactor_voice(phone10: str, code: str) -> None:
+    number = re.sub(r"\D", "", settings.SMS_COUNTRY_CODE) + phone10
+    try:
+        res = httpx.post(f"{TWOFACTOR_URL}/{settings.TWOFACTOR_API_KEY}/VOICE/{number}/{code}", timeout=15)
+        body = res.json() if res.content else {}
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("2Factor voice unreachable: %s", e.__class__.__name__)
+        raise SmsError("We couldn't call you right now. Please try again in a minute or use SMS.")
+    if res.status_code >= 300 or body.get("Status") != "Success":
+        log.warning("2Factor voice returned %s: %s", res.status_code, str(body.get("Details"))[:200])
+        raise SmsError("We couldn't call you right now. Please try again in a minute or use SMS.")
+
+
 def configured() -> bool:
     return real_provider() or test_mode()
 
@@ -161,9 +179,9 @@ def _twilio(path: str, data: dict) -> httpx.Response:
         raise SmsError("We couldn't send the SMS right now. Please try again in a minute.")
 
 
-def twilio_start(phone10: str) -> None:
-    """Twilio creates the code and texts it. Raises SmsError when it can't be sent."""
-    res = _twilio("Verifications", {"To": e164(phone10), "Channel": "sms"})
+def twilio_start(phone10: str, channel: str = "sms") -> None:
+    """Twilio creates the code and texts it (or calls with it). Raises SmsError when it can't be sent."""
+    res = _twilio("Verifications", {"To": e164(phone10), "Channel": channel})
     if res.status_code >= 300:
         log.warning("Twilio Verify returned %s: %s", res.status_code, res.text[:200])
         if res.status_code == 400 and "unverified" in res.text.lower():
@@ -258,14 +276,18 @@ def rate_limited(db: Session, purpose: str, phone10: str, request_key: str) -> b
     return bool(per_number_limit and per_number >= per_number_limit) or bool(per_client_limit and per_client >= per_client_limit)
 
 
-def send_code(db: Session, purpose: str, phone10: str, request_key: str, user_id: Optional[int] = None) -> Optional[str]:
-    """Creates a code (earlier unused codes for this number stop working) and texts it to the number. In
-    test mode nothing is texted and the code is returned, for the reply to show on screen."""
+def send_code(db: Session, purpose: str, phone10: str, request_key: str, user_id: Optional[int] = None,
+              voice: bool = False) -> Optional[str]:
+    """Creates a code (earlier unused codes for this number stop working) and texts it to the number, or
+    reads it out in a phone call when voice is asked for and available. In test mode nothing is sent and
+    the code is returned, for the reply to show on screen."""
     now = datetime.utcnow()
     db.query(EmailCode).filter(EmailCode.purpose == purpose, EmailCode.email == phone10, EmailCode.used_at.is_(None)).update(
         {EmailCode.used_at: now}, synchronize_session=False
     )
     fixed = is_test_number(phone10)
+    if voice and not fixed and not voice_available():
+        raise SmsError("Getting the code by phone call isn't available. Please use SMS.")
     if fixed:
         code = settings.TEST_PHONE_CODE.strip()
     else:
@@ -281,10 +303,12 @@ def send_code(db: Session, purpose: str, phone10: str, request_key: str, user_id
         if test_mode():
             log.warning("SMS test mode: code %s for %s (not texted)", code, phone10)
             return code
-        if code:
+        if voice and twofactor() and code:
+            send_twofactor_voice(phone10, code)
+        elif code:
             deliver_code(phone10, code)
         else:
-            twilio_start(phone10)
+            twilio_start(phone10, "call" if voice else "sms")
     except SmsError:
         row.used_at = datetime.utcnow()  # An unsent code can never be used
         db.commit()

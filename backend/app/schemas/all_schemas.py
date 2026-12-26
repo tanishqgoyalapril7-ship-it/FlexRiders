@@ -35,6 +35,7 @@ class LoginRequest(BaseModel):
 
 class OTPRequest(BaseModel):
     phone: str
+    channel: Optional[str] = None  # "call": the code is read out in a phone call (when available)
 
 
 class OTPVerifyRequest(BaseModel):

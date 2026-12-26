@@ -4,6 +4,7 @@ import { Bell, CheckCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../services/api';
 import { AdminUserFormModal, PasswordInput } from '../components/AdminCrud';
 import { DangerDialog, toast } from '../components/Feedback';
+import { phoneOrEmail } from '../phone';
 
 // ---------------------------------------------------------------------------
 // Login
@@ -40,7 +41,7 @@ export function LoginView({ onLoggedIn }) {
         {error ? <div className="form-error">{error}</div> : null}
         <div className="form-group">
           <label className="form-label">Phone Number</label>
-          <input className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91…" autoComplete="username" autoFocus />
+          <input className="form-input" value={phone} onChange={(e) => setPhone(phoneOrEmail(e.target.value))} placeholder="10-digit number" autoComplete="username" autoFocus />
         </div>
         <div className="form-group">
           <label className="form-label">Password</label>
