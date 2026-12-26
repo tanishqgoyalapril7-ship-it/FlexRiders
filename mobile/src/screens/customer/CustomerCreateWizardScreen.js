@@ -20,6 +20,7 @@ import { useStyles, useTheme } from '../../theme';
 import { Card } from '../../components/ui';
 import { Button, Header } from '../../components/ds';
 import CampaignPlanner from '../../components/CampaignPlanner';
+import { shrinkDocument } from '../onboarding/RiderSignup';
 import { computeDurationDays, computeEndDate, formatINR } from '../../utils';
 
 // Same choices as the admin's campaign form.
@@ -120,7 +121,7 @@ export default function CustomerCreateWizardScreen({
   const num = (v) => (v === '' || v == null ? null : Number(v));
   const pickBanner = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [16, 9] });
-    if (!result.canceled && result.assets && result.assets[0]) setBanner(result.assets[0]);
+    if (!result.canceled && result.assets && result.assets[0]) setBanner(await shrinkDocument(result.assets[0]));
   };
 
   // Load centralized configuration from backend

@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
@@ -40,6 +41,22 @@ export const VEHICLES = [
   ['AUTO', 'Auto', 'car-outline'],
   ['THREE_WHEELER', '3 Wheeler', 'cube-outline'],
 ];
+// Document photos are resized to at most 1600 px on the long side: still sharp enough to read an ID card,
+// but a few hundred KB instead of several MB, so uploads finish quickly on mobile data.
+const DOC_EDGE = 1600;
+export async function shrinkDocument(asset) {
+  try {
+    const long = Math.max(asset.width || 0, asset.height || 0);
+    if (long && long <= DOC_EDGE) return asset;
+    const resize = (asset.width || 0) >= (asset.height || 0) ? { width: DOC_EDGE } : { height: DOC_EDGE };
+    const small = await ImageManipulator.manipulateAsync(asset.uri, [{ resize }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
+    const base = (asset.fileName || 'document').replace(/\.[^.]+$/, '');
+    return { ...asset, uri: small.uri, width: small.width, height: small.height, mimeType: 'image/jpeg', fileName: `${base}.jpg` };
+  } catch {
+    return asset; // Upload the original rather than fail
+  }
+}
+
 /** Pick a document photo (camera or gallery). Returns the asset or null. */
 export async function pickDocument() {
   return new Promise((resolve) => {
@@ -52,7 +69,8 @@ export async function pickDocument() {
         }
         const opts = { mediaTypes: ['images'], quality: 0.7, allowsEditing: false };
         const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-        resolve(res.canceled || !res.assets || !res.assets.length ? null : res.assets[0]);
+        if (res.canceled || !res.assets || !res.assets.length) return resolve(null);
+        resolve(await shrinkDocument(res.assets[0]));
       } catch (err) {
         Alert.alert('Could not open', err.message);
         resolve(null);

@@ -7,6 +7,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,10 +67,24 @@ export default function CustomerApp({ onLogout }) {
     }
   }, []);
 
+  // Campaign changes arrive instantly through the realtime signal below; this slower refresh is only a backstop.
+  // Paused while the app is in the background, with a fresh load when it comes back.
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 5000);
-    return () => clearInterval(interval);
+    let interval = setInterval(loadData, 30000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        loadData();
+        if (!interval) interval = setInterval(loadData, 30000);
+      } else if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    });
+    return () => {
+      sub.remove();
+      if (interval) clearInterval(interval);
+    };
   }, [loadData]);
 
   // "Your campaign changed" signals (approved, live, riders joined…) refetch at once.

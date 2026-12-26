@@ -38,7 +38,9 @@ import CustomerSignupScreen from './src/screens/customer/CustomerSignupScreen';
 import GuestScreen from './src/screens/GuestScreen';
 import PayoutSetupScreen from './src/screens/rider/PayoutSetupScreen';
 
-const REFRESH_INTERVAL_MS = 4000;
+// Background refresh while the app is open. Rider actions (join, upload, payout…) refresh right away, so this only
+// picks up changes made elsewhere (admin approvals, payouts). Paused while the app is in the background.
+const REFRESH_INTERVAL_MS = 15000;
 
 const EMPTY_RIDER = {
   name: '',
@@ -188,6 +190,7 @@ function RiderApp() {
   // loading | intro | splash | login | forgot | change-password | terms | register | main
   // Signed out: the walkthrough shows on every launch; the language step only until a language is chosen.
   const [consent, setConsent] = useState(null); // Terms & Privacy status when a newer version needs accepting
+  const lastData = useRef({}); // Last raw response per data type (JSON), to skip re-drawing unchanged data
   const consentChecked = useRef(false); // Checked once per login, not on every background refresh
   const vehicleBack = useRef('vehicle'); // Change Vehicle opens from Profile or from My Vehicle; Back returns there
   const [forgotFor, setForgotFor] = useState('');
@@ -239,6 +242,7 @@ function RiderApp() {
     setAuthToken('', '');
     consentChecked.current = false;
     setConsent(null);
+    lastData.current = {};
     setRider(EMPTY_RIDER);
     setPayments([]);
     setNotifications([]);
@@ -253,8 +257,16 @@ function RiderApp() {
   // has no rider profile yet, and null on other errors (e.g. backend unreachable).
   const loadData = useCallback(async () => {
     if (!getAuthToken()) return null;
+    // Only update state (and re-draw screens) when a response actually changed since the last refresh.
+    const changed = (key, data) => {
+      const json = JSON.stringify(data);
+      if (lastData.current[key] === json) return false;
+      lastData.current[key] = json;
+      return true;
+    };
     try {
-      setRider(toRider(await mobileApi.getProfile()));
+      const profile = await mobileApi.getProfile();
+      if (changed('profile', profile)) setRider(toRider(profile));
     } catch (err) {
       if (err.status === 401) logout();
       if (err.status === 403 && /new password/i.test(err.message || '')) {
@@ -281,10 +293,10 @@ function RiderApp() {
       mobileApi.getSupportUnread().catch(() => null),
     ]);
     if (supportData) setSupportUnread(supportData.unread || 0);
-    if (earningsData) setEarnings(toEarnings(earningsData));
-    if (paymentData) setPayments((paymentData.payments || []).map(toPayment));
-    if (Array.isArray(notificationData)) setNotifications(notificationData.map(toNotification));
-    if (campaignData) {
+    if (earningsData && changed('earnings', earningsData)) setEarnings(toEarnings(earningsData));
+    if (paymentData && changed('payments', paymentData)) setPayments((paymentData.payments || []).map(toPayment));
+    if (Array.isArray(notificationData) && changed('notifications', notificationData)) setNotifications(notificationData.map(toNotification));
+    if (campaignData && changed('campaigns', campaignData)) {
       setCampaigns(campaignData);
       syncPhotoReminders(campaignData.active); // phone reminders for today's and the next days' photo windows
     }
@@ -444,8 +456,20 @@ function RiderApp() {
 
   useEffect(() => {
     if (screen !== 'main') return undefined;
-    const id = setInterval(poll, REFRESH_INTERVAL_MS);
-    return () => clearInterval(id);
+    let id = AppState.currentState === 'active' ? setInterval(poll, REFRESH_INTERVAL_MS) : null;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        poll(); // Back in the app: fresh data straight away
+        if (!id) id = setInterval(poll, REFRESH_INTERVAL_MS);
+      } else if (id) {
+        clearInterval(id); // No network use while the app is in the background
+        id = null;
+      }
+    });
+    return () => {
+      sub.remove();
+      if (id) clearInterval(id);
+    };
   }, [screen, poll]);
 
   const handleLoggedIn = async (login) => {
