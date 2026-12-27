@@ -103,7 +103,7 @@ const play = (kind) => {
     osc.type = 'sine';
     osc.frequency.value = freq;
     gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(0.3, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.5, at + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.45);
     osc.connect(gain).connect(ctx.destination);
     osc.start(at);
@@ -115,12 +115,18 @@ export function playChime(kind = 'notice', { force = false } = {}) {
   if (!force && !soundOn()) return;
   try {
     const ctx = context();
-    if (ctx.state === 'running') return play(kind);
+    if (ctx.state === 'running') {
+      play(kind);
+      setTimeout(() => play(kind), 750); // Twice, so it's hard to miss
+      return;
+    }
     pending = kind === 'enquiry' || pending === 'enquiry' ? 'enquiry' : kind;
     ctx.resume().then(() => {
       if (ctx.state === 'running' && pending) {
-        play(pending);
+        const k = pending;
         pending = null;
+        play(k);
+        setTimeout(() => play(k), 750);
       }
     }).catch(() => {});
   } catch (e) {
@@ -133,8 +139,10 @@ export function unlockChimeOnFirstClick() {
     try {
       context().resume().then(() => {
         if (pending) {
-          play(pending);
+          const k = pending;
           pending = null;
+          play(k);
+          setTimeout(() => play(k), 750);
         }
       });
     } catch (e) {
@@ -145,4 +153,29 @@ export function unlockChimeOnFirstClick() {
   };
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);
+}
+
+// Laptop pop-ups while the dashboard is open in another tab or behind another app (the browser's own
+// notifications; no server setup needed). Allowed once from the bell menu.
+export const systemPopupsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
+export const systemPopupPermission = () => (systemPopupsSupported() ? Notification.permission : 'unsupported');
+export const allowSystemPopups = () => (systemPopupsSupported() ? Notification.requestPermission() : Promise.resolve('unsupported'));
+
+export function showSystemPopup(n, onClick) {
+  if (!systemPopupsSupported() || Notification.permission !== 'granted') return;
+  try {
+    const popup = new Notification(n.title || 'FlexRiders', {
+      body: n.message || '',
+      tag: `fr-${n.id}`,
+      icon: `${BASE}app-icon-192.png`,
+      requireInteraction: n.category === 'ENQUIRY',
+    });
+    popup.onclick = () => {
+      window.focus();
+      popup.close();
+      onClick && onClick();
+    };
+  } catch (e) {
+    // Some mobile browsers only allow this from a service worker; the in-page card still shows.
+  }
 }

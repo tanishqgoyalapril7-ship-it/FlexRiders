@@ -1802,3 +1802,73 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   cursor: pointer;
 }
 .sound-toggle:hover { background: #F1F5F9; }
+
+/* New-notification pop-up cards (top right, stay until closed) */
+.notif-popups {
+  position: fixed;
+  top: 76px;
+  right: 18px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 24px));
+}
+.notif-popup {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #E2E8F0;
+  border-left: 5px solid #2563EB;
+  border-radius: 14px;
+  padding: 14px 36px 14px 14px;
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.35);
+  animation: notif-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.notif-popup.enquiry { border-left-color: #16A34A; }
+.notif-popup-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #EFF6FF;
+  color: #2563EB;
+  animation: notif-ring 1.2s ease-in-out 2;
+}
+.notif-popup.enquiry .notif-popup-icon { background: #F0FDF4; color: #16A34A; }
+.notif-popup-body { flex: 1; min-width: 0; }
+.notif-popup-kind { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748B; }
+.notif-popup-title { font-weight: 700; color: #0F172A; font-size: 0.92rem; margin-top: 2px; }
+.notif-popup-msg { color: #475569; font-size: 0.8rem; margin-top: 3px; line-height: 1.4; overflow-wrap: anywhere; }
+.notif-popup-actions { display: flex; gap: 8px; margin-top: 10px; }
+.notif-popup-actions button { padding: 6px 14px !important; font-size: 0.78rem !important; }
+.notif-popup-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: #94A3B8;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+}
+.notif-popup-x:hover { background: #F1F5F9; color: #0F172A; }
+.notif-popups-all {
+  align-self: flex-end;
+  border: 1px solid #E2E8F0;
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.3);
+}
+@keyframes notif-in { from { opacity: 0; transform: translateX(40px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes notif-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-4deg); } }
+@media (max-width: 768px) { .notif-popups { top: 68px; right: 12px; } }

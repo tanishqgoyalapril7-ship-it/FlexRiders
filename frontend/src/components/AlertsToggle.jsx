@@ -54,6 +54,7 @@ export default function AlertsToggle({ compact = false, onStatus }) {
   };
 
   if (status === null) return null;
+  if (['server-off', 'unsupported', 'ios-home-screen'].includes(status)) return null; // Phone alerts not set up
 
   if (compact) {
     if (status !== 'off') return null;

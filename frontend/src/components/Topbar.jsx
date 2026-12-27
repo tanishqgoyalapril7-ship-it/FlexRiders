@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Bell, LogOut, Menu, Volume2, VolumeX } from 'lucide-react';
-import { playChime, setSoundOn, soundOn } from '../services/adminAlerts';
+import { allowSystemPopups, playChime, setSoundOn, soundOn, systemPopupPermission } from '../services/adminAlerts';
+import { toast } from './Feedback';
 import AlertsToggle from './AlertsToggle';
 
 export default function Topbar({
@@ -14,6 +15,13 @@ export default function Topbar({
 }) {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const [sound, setSound] = useState(soundOn());
+  const [popupPerm, setPopupPerm] = useState(systemPopupPermission());
+  const allowPopups = () =>
+    allowSystemPopups().then((p) => {
+      setPopupPerm(p);
+      if (p === 'granted') toast.success('Laptop pop-ups are on while the dashboard is open, even in another tab.');
+      else if (p === 'denied') toast.error('Pop-ups are blocked. Allow notifications for this site in the browser settings.');
+    });
   const toggleSound = () => {
     setSoundOn(!sound);
     setSound(!sound);
@@ -69,6 +77,28 @@ export default function Topbar({
               }}
             >
               <AlertsToggle />
+              {popupPerm !== 'unsupported' && (
+                <div className={`alerts-box ${popupPerm === 'granted' ? 'on' : ''}`}>
+                  <div className="alerts-box-row">
+                    <Bell size={16} />
+                    <div style={{ flex: 1 }}>
+                      <div className="alerts-box-title">{popupPerm === 'granted' ? 'Laptop pop-ups are on' : 'Laptop pop-ups'}</div>
+                      <div className="alerts-box-sub">
+                        {popupPerm === 'granted'
+                          ? 'New notifications also pop up on your screen when you are in another tab or app.'
+                          : popupPerm === 'denied'
+                          ? 'Blocked. Click the lock icon by the address bar → Notifications → Allow.'
+                          : 'Get a pop-up on your screen for new notifications, even while you are in another tab or app.'}
+                      </div>
+                    </div>
+                  </div>
+                  {popupPerm === 'default' && (
+                    <button className="btn-primary alerts-box-btn" onClick={allowPopups}>
+                      Allow pop-ups
+                    </button>
+                  )}
+                </div>
+              )}
               <div
                 style={{
                   display: 'flex',

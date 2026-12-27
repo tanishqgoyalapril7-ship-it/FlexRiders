@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
-import { onAlertClick, playChime, unlockChimeOnFirstClick } from './services/adminAlerts';
+import { onAlertClick, playChime, showSystemPopup, unlockChimeOnFirstClick } from './services/adminAlerts';
+import NotificationPopups, { NOTIFICATION_VIEW } from './components/NotificationPopups';
 import { DashboardView } from './views/DashboardView';
 import RidersView from './views/RidersView';
 import BrandsView from './views/BrandsView';
@@ -168,6 +169,14 @@ export default function App() {
   // Sounds: on opening the dashboard with unread notifications, and for every new notification while it's
   // open (a stronger chime for website enquiries/chats), with a toast and the unread count in the tab title.
   const seenNotifRef = useRef(null);
+  const [popups, setPopups] = useState([]);
+  const openNotification = (n) => {
+    setPopups((list) => list.filter((p) => p.id !== n.id));
+    if (typeof n.id === 'number') api.markNotificationRead(n.id).catch(() => {});
+    setActiveView(NOTIFICATION_VIEW[n.category] || 'notifications');
+  };
+  const openRef = useRef(openNotification);
+  openRef.current = openNotification;
   useEffect(() => {
     const maxId = notifications.reduce((m, n) => Math.max(m, n.id), 0);
     const unread = notifications.filter((n) => !n.is_read);
@@ -176,15 +185,21 @@ export default function App() {
       seenNotifRef.current = maxId;
       if (unread.length) {
         playChime(unread.some((n) => n.category === 'ENQUIRY') ? 'enquiry' : 'notice');
-        toast.success(`You have ${unread.length} unread notification${unread.length === 1 ? '' : 's'}.`);
+        setPopups([{
+          id: 'unread-summary',
+          category: 'SUMMARY',
+          title: `You have ${unread.length} unread notification${unread.length === 1 ? '' : 's'}`,
+          message: unread.slice(0, 2).map((n) => n.title).join(' · ') + (unread.length > 2 ? ' …' : ''),
+        }]);
       }
     } else if (maxId > seenNotifRef.current) {
-      const fresh = unread.filter((n) => n.id > seenNotifRef.current);
+      const fresh = unread.filter((n) => n.id > seenNotifRef.current).sort((a, b) => b.id - a.id);
       seenNotifRef.current = maxId;
       if (fresh.length) {
         playChime(fresh.some((n) => n.category === 'ENQUIRY') ? 'enquiry' : 'notice');
-        const first = fresh.find((n) => n.category === 'ENQUIRY') || fresh[0];
-        toast.success(`${first.title}: ${first.message}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}`);
+        setPopups((list) => [...fresh, ...list.filter((p) => !fresh.some((f) => f.id === p.id))]);
+        // In another tab or app: the laptop's own pop-up too (needs "Laptop pop-ups" allowed in the bell menu)
+        if (document.visibilityState !== 'visible') fresh.slice(0, 3).forEach((n) => showSystemPopup(n, () => openRef.current(n)));
       }
     }
     document.title = `${unread.length ? `(${unread.length}) ` : ''}FlexRiders — Admin Dashboard`;
@@ -840,6 +855,12 @@ export default function App() {
         />
       )}
 
+      <NotificationPopups
+        items={popups}
+        onOpen={(n) => (n.id === 'unread-summary' ? (setPopups((l) => l.filter((p) => p.id !== n.id)), setActiveView('notifications')) : openNotification(n))}
+        onClose={(id) => setPopups((l) => l.filter((p) => p.id !== id))}
+        onCloseAll={() => setPopups([])}
+      />
       {confirmAction && <ConfirmDialog {...confirmAction} onClose={() => setConfirmAction(null)} />}
       {danger && <DangerDialog {...danger} onClose={() => setDanger(null)} />}
 
