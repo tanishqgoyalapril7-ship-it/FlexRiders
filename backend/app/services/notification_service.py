@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.all_models import Notification
+from app.services import admin_push
 
 
 def send_notification(
@@ -36,4 +37,7 @@ def send_notification(
         db.rollback()  # Another process sent the same one a moment ago
         return None
     db.refresh(notif)
+    if is_admin and category in admin_push.PUSH_CATEGORIES:
+        url = f"?view=enquiries&id={reference_id}" if category == "ENQUIRY" and reference_id else ""  # Relative to the dashboard
+        admin_push.send_to_admins(db, title, message, url=url, tag=f"{category}:{reference_id or notif.id}")
     return notif

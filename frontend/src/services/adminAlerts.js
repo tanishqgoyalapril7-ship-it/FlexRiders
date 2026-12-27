@@ -1,0 +1,112 @@
+// Alerts for new website enquiries and chat messages.
+// - Push: this phone or laptop gets a system notification from the server even when the dashboard is
+//   closed (service worker at <base>/sw.js). iPhone/iPad: only after "Add to Home Screen" (iOS 16.4+).
+// - While the dashboard is open: a short chime (playChime).
+import { api } from './api';
+
+const BASE = import.meta.env.BASE_URL || '/';
+
+const b64ToBytes = (b64) => {
+  const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
+export const pushSupported = () =>
+  typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+const registration = async () => {
+  const reg = await navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE });
+  await navigator.serviceWorker.ready;
+  return reg;
+};
+
+// 'on' | 'off' | 'blocked' | 'server-off' | 'ios-home-screen' | 'unsupported'
+export async function alertStatus() {
+  if (!pushSupported()) return isIOS() && !isStandalone() ? 'ios-home-screen' : 'unsupported';
+  const config = await api.getPushConfig().catch(() => null);
+  if (!config?.available) return 'server-off';
+  if (Notification.permission === 'denied') return 'blocked';
+  const reg = await navigator.serviceWorker.getRegistration(BASE);
+  const sub = reg && (await reg.pushManager.getSubscription());
+  if (sub && Notification.permission === 'granted') {
+    api.pushSubscribe(sub.toJSON()).catch(() => {}); // Keeps the server copy fresh (and tied to this admin)
+    return 'on';
+  }
+  return 'off';
+}
+
+export async function enableAlerts() {
+  const config = await api.getPushConfig();
+  if (!config?.available) throw new Error("Alerts aren't set up on the server yet.");
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('Notifications are blocked for this site. Allow them in the browser settings, then try again.');
+  const reg = await registration();
+  let sub = await reg.pushManager.getSubscription();
+  const key = b64ToBytes(config.public_key);
+  if (sub) {
+    const current = sub.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+    if (current && current.join() !== key.join()) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await api.pushSubscribe(sub.toJSON());
+}
+
+export async function disableAlerts() {
+  const reg = await navigator.serviceWorker.getRegistration(BASE);
+  const sub = reg && (await reg.pushManager.getSubscription());
+  if (!sub) return;
+  await api.pushUnsubscribe(sub.endpoint).catch(() => {});
+  await sub.unsubscribe();
+}
+
+export const sendTestAlert = () => api.pushTest();
+
+// Clicking an alert while the dashboard is already open: the service worker asks this page to navigate.
+export function onAlertClick(handler) {
+  if (!('serviceWorker' in navigator)) return () => {};
+  const listener = (event) => event.data?.type === 'open-url' && handler(event.data.url);
+  navigator.serviceWorker.addEventListener('message', listener);
+  return () => navigator.serviceWorker.removeEventListener('message', listener);
+}
+
+let audio;
+export function playChime() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const t = audio.currentTime;
+    [880, 1320].forEach((freq, i) => {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + i * 0.16 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.4);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t + i * 0.16);
+      osc.stop(t + i * 0.16 + 0.45);
+    });
+  } catch (e) {
+    // No sound available; the bell and tab title still show it.
+  }
+}
+
+// Browsers only allow sound after the page has been clicked once; unlock it on the first click.
+export function unlockChimeOnFirstClick() {
+  const unlock = () => {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+    } catch (e) {
+      /* ignore */
+    }
+  };
+  window.addEventListener('pointerdown', unlock, { once: true });
+}

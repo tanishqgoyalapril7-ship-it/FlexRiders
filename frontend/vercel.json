@@ -7,6 +7,10 @@
       "destination": "/assets/$1"
     },
     {
+      "source": "/admin/:file(sw\\.js|manifest\\.webmanifest|app-icon-192\\.png|app-icon-512\\.png|apple-touch-icon\\.png)",
+      "destination": "/:file"
+    },
+    {
       "source": "/admin",
       "destination": "/index.html"
     },

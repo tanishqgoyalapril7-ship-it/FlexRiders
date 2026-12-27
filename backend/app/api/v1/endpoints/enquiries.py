@@ -4,6 +4,7 @@ Spam protection: a hidden honeypot field, server-side validation, and per-number
 (the client address is only stored as a keyed hash). A converted brand enquiry links to the existing
 Brand (customer) instead of creating a second customer record."""
 import hashlib
+import html
 import hmac
 import re
 from datetime import datetime, timedelta
@@ -18,6 +19,7 @@ from app.api.deps import get_current_admin
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.all_models import Brand, BrandEnquiry, EnquiryStatus, User
+from app.services import email_service as mail
 from app.services.audit_service import log_admin_action
 from app.services.notification_service import send_notification
 
@@ -124,6 +126,14 @@ def submit_enquiry(data: EnquiryIn, request: Request, db: Session = Depends(get_
         message=f"{who} ({phone}) sent an enquiry from the website.",
         dedupe_key=f"ENQUIRY:{enquiry.id}",
     )
+    if settings.CHAT_ALERT_EMAIL and mail.delivery_available():
+        lines = [f"{who} ({phone}) sent an enquiry from the website."]
+        lines += [f"{label}: {value}" for label, value in (("Email", email), ("City", enquiry.city),
+                  ("Requirement", requirement), ("Message", enquiry.message)) if value]
+        text = "\n".join(lines) + "\n\nOpen the admin dashboard → Enquiries."
+        mail.send(settings.CHAT_ALERT_EMAIL, f"New website enquiry: {who}", text,
+                  "".join(f"<p style=\"white-space:pre-wrap\">{html.escape(l)}</p>" for l in lines)
+                  + "<p>Open the admin dashboard → Enquiries.</p>")
     return {"success": True, "message": THANKS}
 
 

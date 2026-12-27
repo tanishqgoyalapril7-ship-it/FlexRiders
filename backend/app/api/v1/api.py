@@ -15,6 +15,7 @@ from app.api.v1.endpoints import (
     support,
     enquiries,
     website_chat,
+    admin_push,
     password,
     consent,
     customer,
@@ -59,6 +60,7 @@ api_router.include_router(enquiries.public_router, prefix="/public", tags=["Webs
 api_router.include_router(enquiries.admin_router, prefix="/admin/enquiries", tags=["Website enquiries (admin)"])
 api_router.include_router(website_chat.public_router, prefix="/public", tags=["Website chat (public)"])
 api_router.include_router(website_chat.admin_router, prefix="/admin/enquiries", tags=["Website chat (admin)"])
+api_router.include_router(admin_push.router, prefix="/admin/push", tags=["Admin alerts"])
 api_router.include_router(password.router, prefix="/auth", tags=["Password recovery & email verification"])
 api_router.include_router(consent.router, prefix="/auth", tags=["Terms & Privacy acceptance"])
 api_router.include_router(sales.admin_router, prefix="/admin/sales", tags=["AI sales command centre (admin)"])

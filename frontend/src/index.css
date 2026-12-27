@@ -1749,3 +1749,41 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .mock-scene { flex: 1 1 140px; }
 }
 .brand3d-credit { margin: 0; padding: 8px 14px; font-size: 0.74rem; color: #64748B; border-top: 1px solid #E2E8F0; }
+
+/* Enquiry alerts (Web Push) — top-bar call-out and the switch in the bell menu */
+.alerts-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.alerts-callout:hover { background: #DBEAFE; }
+.alerts-callout:disabled { opacity: 0.6; cursor: default; }
+.alerts-box {
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #475569;
+}
+.alerts-box.on { background: #F0FDF4; border-color: #BBF7D0; color: #15803D; }
+.alerts-box-row { display: flex; gap: 8px; align-items: flex-start; }
+.alerts-box-title { font-weight: 700; font-size: 0.8rem; color: #0F172A; }
+.alerts-box-sub { font-size: 0.72rem; color: #64748B; margin-top: 2px; line-height: 1.35; }
+.alerts-box-btn { padding: 6px 12px !important; font-size: 0.76rem !important; }
+@media (max-width: 768px) {
+  .alerts-callout span { display: none; }
+  .alerts-callout { padding: 8px; }
+}

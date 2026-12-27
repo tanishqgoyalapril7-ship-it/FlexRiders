@@ -173,6 +173,11 @@ class Settings(BaseSettings):
     # Website chat: new visitor messages are also emailed here (optional), and replies link back to the site.
     CHAT_ALERT_EMAIL: str = ""
     WEBSITE_URL: str = "https://flexriders.in"
+    # Web Push alerts to admin phones/laptops (admin_push.py). Make a pair with
+    # `python -c "from app.services.admin_push import make_vapid_keys; print(make_vapid_keys())"`; keep the private key secret.
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_SUBJECT: str = "mailto:flexridersindia@gmail.com"
     SUPABASE_PUBLISHABLE_KEY: str = ""  # sb_publishable_... (public by design; for Realtime in the apps)
     STORAGE_BUCKET: str = "uploads"
     # Shared secret for POST /api/v1/internal/cron/slot-reminders (called every minute by Supabase pg_cron).

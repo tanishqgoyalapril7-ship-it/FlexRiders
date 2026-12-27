@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Bell, LogOut, Menu } from 'lucide-react';
+import AlertsToggle from './AlertsToggle';
 
 export default function Topbar({
   onMenu,
@@ -32,6 +33,7 @@ export default function Topbar({
 
       {/* Topbar Actions */}
       <div className="topbar-actions">
+        <AlertsToggle compact />
 
         {/* Notifications Icon with Dropdown */}
         <div style={{ position: 'relative' }}>
@@ -59,6 +61,7 @@ export default function Topbar({
                 zIndex: 50,
               }}
             >
+              <AlertsToggle />
               <div
                 style={{
                   display: 'flex',

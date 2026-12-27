@@ -236,6 +236,21 @@ class Payment(Base):
     __table_args__ = (Index("uq_payment_idempotency_key", "idempotency_key", unique=True),)
 
 
+class AdminPushSubscription(Base):
+    """A browser (phone or laptop) where an admin turned on alerts; see app/services/admin_push.py."""
+    __tablename__ = "admin_push_subscriptions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    endpoint = Column(Text, nullable=False)
+    p256dh = Column(String(200), nullable=False)
+    auth = Column(String(100), nullable=False)
+    user_agent = Column(String(300), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (Index("uq_admin_push_endpoint", "endpoint", unique=True),)
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 

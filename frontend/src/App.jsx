@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
+import { onAlertClick, playChime, unlockChimeOnFirstClick } from './services/adminAlerts';
 import { DashboardView } from './views/DashboardView';
 import RidersView from './views/RidersView';
 import BrandsView from './views/BrandsView';
@@ -34,7 +35,10 @@ const REFRESH_MS = 15000;
 export default function App() {
   const [authed, setAuthed] = useState(Boolean(getAuthToken()));
   const [currentAdmin, setCurrentAdmin] = useState(null);
-  const [activeView, setActiveView] = useState('dashboard');
+  // An enquiry alert opens the dashboard at ?view=enquiries (see public/sw.js).
+  const [activeView, setActiveView] = useState(() =>
+    new URLSearchParams(window.location.search).get('view') === 'enquiries' ? 'enquiries' : 'dashboard'
+  );
   const [navOpen, setNavOpen] = useState(false);
   const [riderFilter, setRiderFilter] = useState('ALL');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
@@ -160,6 +164,44 @@ export default function App() {
       if (p.event_type !== 'route_points') refreshAllData(false);
     });
   }, [authed]);
+
+  // New website enquiry or chat while the dashboard is open: a chime, a toast, and the count in the tab title.
+  const seenNotifRef = useRef(null);
+  useEffect(() => {
+    const maxId = notifications.reduce((m, n) => Math.max(m, n.id), 0);
+    if (seenNotifRef.current === null) {
+      if (notifications.length) seenNotifRef.current = maxId;
+    } else if (maxId > seenNotifRef.current) {
+      const fresh = notifications.filter((n) => n.id > seenNotifRef.current && n.category === 'ENQUIRY' && !n.is_read);
+      seenNotifRef.current = maxId;
+      if (fresh.length) {
+        playChime();
+        toast.success(`${fresh[0].title}: ${fresh[0].message}`);
+      }
+    }
+    const unread = notifications.filter((n) => n.category === 'ENQUIRY' && !n.is_read).length;
+    document.title = `${unread ? `(${unread}) ` : ''}FlexRiders — Admin Dashboard`;
+  }, [notifications]);
+
+  // Looking at Enquiries counts as having seen its alerts.
+  useEffect(() => {
+    if (activeView !== 'enquiries') return;
+    const unread = notifications.filter((n) => n.category === 'ENQUIRY' && !n.is_read);
+    if (!unread.length) return;
+    Promise.all(unread.map((n) => api.markNotificationRead(n.id).catch(() => null))).then(() =>
+      setNotifications((list) => list.map((n) => (n.category === 'ENQUIRY' ? { ...n, is_read: true } : n)))
+    );
+  }, [activeView, notifications]);
+
+  useEffect(() => {
+    unlockChimeOnFirstClick();
+    if (window.location.search.includes('view=')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+    return onAlertClick((url) => {
+      if (url.includes('view=enquiries')) setActiveView('enquiries');
+    });
+  }, []);
 
   // Opening a page loads its data straight away.
   useEffect(() => {
