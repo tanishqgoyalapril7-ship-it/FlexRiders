@@ -35,7 +35,7 @@ app/            layout (SEO metadata, fonts, structured data), homepage, service
                 (/bike-advertising-gurugram, /auto-rickshaw-advertising-gurugram), /privacy, /terms,
                 /delete-account, robots.txt, sitemap.xml, icons
 components/     Navbar, Footer, Logo, MagneticButton, Reveal, SmoothScroll, Contact dialog and EnquiryForm,
-                Devices (Phone, Browser, StatusPill), AppScreens (rider app mockups: Campaigns, Photos, Earnings),
+                Devices (Phone, Browser, StatusPill),
                 ServicePage, LegalPage, LiveStrip, WhatsAppButton, MobileActionBar (phone-only sticky CTA)
 sections/       Homepage, in order: Hero, Snapshot, ForBrands, HowItWorks, RiderApp, Trust, Proof, FAQ,
                 FinalCTA (enquiry form). Proof renders only when lib/proof.ts has real stats or testimonials.
