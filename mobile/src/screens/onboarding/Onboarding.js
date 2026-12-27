@@ -451,54 +451,59 @@ export function RoleChoiceScreen({ initial, onDone, onBack }) {
   );
 }
 
-/** Start screen after the walkthrough, one per role: a few big buttons and nothing else.
+/** Start screen after the walkthrough, one per role. Same page as the language and "Who are you?" screens:
+ * logo on top, the role's picture in the middle, and the same big buttons at the bottom.
  * Riders: Login, Create account, Look around as guest. Brands: Login, Create brand account. */
 export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChangeRole, onBack }) {
   const s = useStyles(makeStyles);
-  const w = useStyles(makeWalkStyles); // Same big rounded buttons as the language and "Who are you?" screens
+  const w = useStyles(makeWalkStyles);
   const { colors } = useTheme();
   const { t } = useT();
   const brand = role === 'brand';
+  const art = brand ? BRAND_SLIDES[0] : RIDER_SLIDES[0];
   return (
-    <AuthLayout
-      onBack={onBack}
-      tagline={brand ? t('Advertise on the move.') : t('Ride. Advertise. Earn.')}
-      title={brand ? t('Welcome, brand') : t('Welcome, rider')}
-      subtitle={
-        brand
-          ? t('Login to your campaigns, or create a brand account to start one.')
-          : t('Login, or create your free account in about 2 minutes.')
-      }
-      top={
-        <View style={s.roleBadge}>
-          <Ionicons name={brand ? 'megaphone-outline' : 'bicycle'} size={15} color={colors.primary} />
-          <Text style={s.roleBadgeText}>{brand ? t('Brand') : t('Rider')}</Text>
-        </View>
-      }
-      footer={
-        <View style={{ alignSelf: 'stretch', gap: 14 }}>
-          <TouchableOpacity style={[w.next, w.nextWide]} onPress={onLogin} activeOpacity={0.85} accessibilityRole="button">
-            <Text style={w.nextText}>{t('Login')}</Text>
-            <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+    <View style={w.screen}>
+      <View style={w.blobTop} pointerEvents="none" />
+      <View style={w.blobBottom} pointerEvents="none" />
+      {onBack ? (
+        <TouchableOpacity onPress={onBack} style={w.langBack} hitSlop={10} accessibilityLabel={t('Back')}>
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+      ) : null}
+      <Wordmark />
+      <View style={s.startBody}>
+        <Text style={w.langTitle}>{brand ? t('Welcome, brand') : t('Welcome, rider')}</Text>
+        <Text style={s.startSub}>
+          {brand
+            ? t('Login to your campaigns, or create a brand account to start one.')
+            : t('Login, or create your free account in about 2 minutes.')}
+        </Text>
+        <FitArt ratio={art.ratio}>
+          {(aw, ah) => <Image source={art.image} style={[w.artImage, { width: aw, height: ah }]} resizeMode="cover" />}
+        </FitArt>
+      </View>
+      <View style={[w.footer, { gap: 12 }]}>
+        <TouchableOpacity style={[w.next, w.nextWide]} onPress={onLogin} activeOpacity={0.85} accessibilityRole="button">
+          <Text style={w.nextText}>{t('Login')}</Text>
+          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+        <TouchableOpacity style={[w.next, w.nextWide, s.pillSoft]} onPress={onSignup} activeOpacity={0.85} accessibilityRole="button">
+          <Ionicons name={brand ? 'business-outline' : 'person-add-outline'} size={19} color={colors.primary} />
+          <Text style={[w.nextText, { color: colors.primary }]}>{brand ? t('Create brand account') : t('Create account')}</Text>
+        </TouchableOpacity>
+        {!brand && onGuest ? (
+          <TouchableOpacity style={[w.next, w.nextWide, s.pillOutline]} onPress={onGuest} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name="eye-outline" size={19} color={colors.primary} />
+            <Text style={[w.nextText, { color: colors.text }]}>{t('Look around as guest')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[w.next, w.nextWide, s.pillSoft]} onPress={onSignup} activeOpacity={0.85} accessibilityRole="button">
-            <Ionicons name={brand ? 'business-outline' : 'person-add-outline'} size={19} color={colors.primary} />
-            <Text style={[w.nextText, { color: colors.primary }]}>{brand ? t('Create brand account') : t('Create account')}</Text>
-          </TouchableOpacity>
-          {!brand && onGuest ? (
-            <TouchableOpacity style={[w.next, w.nextWide, s.pillOutline]} onPress={onGuest} activeOpacity={0.85} accessibilityRole="button">
-              <Ionicons name="eye-outline" size={19} color={colors.primary} />
-              <Text style={[w.nextText, { color: colors.text }]}>{t('Look around as guest')}</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity onPress={onChangeRole} style={s.changeRow} hitSlop={8} accessibilityRole="button">
-            <Text style={s.changeText}>
-              {brand ? t('Not a brand?') : t('Not a rider?')} <Text style={s.changeStrong}>{t('Change')}</Text>
-            </Text>
-          </TouchableOpacity>
-        </View>
-      }
-    />
+        ) : null}
+        <TouchableOpacity onPress={onChangeRole} style={s.changeRow} hitSlop={8} accessibilityRole="button">
+          <Text style={s.changeText}>
+            {brand ? t('Not a brand?') : t('Not a rider?')} <Text style={s.changeStrong}>{t('Change')}</Text>
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -548,6 +553,8 @@ const makeStyles = (c) =>
     bigSub: { fontSize: 16, color: c.textMuted, marginTop: 10, marginBottom: 28, lineHeight: 22 },
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
     guestLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+    startBody: { flex: 1, paddingHorizontal: 24, paddingTop: 18, alignItems: 'center' },
+    startSub: { fontSize: 16, lineHeight: 23, color: c.textMuted, textAlign: 'center', marginTop: 8, marginBottom: 16, paddingHorizontal: 8 },
     pillSoft: { backgroundColor: c.primarySoft, shadowOpacity: 0, elevation: 0 },
     pillOutline: { backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, shadowOpacity: 0, elevation: 0 },
     guestBtn: {
