@@ -75,38 +75,74 @@ export function onAlertClick(handler) {
   return () => navigator.serviceWorker.removeEventListener('message', listener);
 }
 
+// Sounds while the dashboard is open. Browsers block sound until the page has been clicked or a key
+// pressed once, so a chime asked for before that plays on the first click/key instead of being lost.
 let audio;
-export function playChime() {
+let pending = null;
+const SOUND_KEY = 'fr_admin_sound';
+const TONES = {
+  enquiry: [784, 988, 1319], // Rising three notes: a website enquiry or chat
+  notice: [880, 1320], // Two notes: any other notification
+};
+
+export const soundOn = () => localStorage.getItem(SOUND_KEY) !== 'off';
+export const setSoundOn = (on) => localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
+
+const context = () => {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  return audio;
+};
+
+const play = (kind) => {
+  const ctx = context();
+  const t = ctx.currentTime + 0.02;
+  (TONES[kind] || TONES.notice).forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const at = t + i * 0.15;
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.3, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.45);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + 0.5);
+  });
+};
+
+export function playChime(kind = 'notice', { force = false } = {}) {
+  if (!force && !soundOn()) return;
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
-    const t = audio.currentTime;
-    [880, 1320].forEach((freq, i) => {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, t + i * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.25, t + i * 0.16 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.4);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t + i * 0.16);
-      osc.stop(t + i * 0.16 + 0.45);
-    });
+    const ctx = context();
+    if (ctx.state === 'running') return play(kind);
+    pending = kind === 'enquiry' || pending === 'enquiry' ? 'enquiry' : kind;
+    ctx.resume().then(() => {
+      if (ctx.state === 'running' && pending) {
+        play(pending);
+        pending = null;
+      }
+    }).catch(() => {});
   } catch (e) {
-    // No sound available; the bell and tab title still show it.
+    // No sound available; the bell, toast and tab title still show it.
   }
 }
 
-// Browsers only allow sound after the page has been clicked once; unlock it on the first click.
 export function unlockChimeOnFirstClick() {
   const unlock = () => {
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      audio.resume();
+      context().resume().then(() => {
+        if (pending) {
+          play(pending);
+          pending = null;
+        }
+      });
     } catch (e) {
       /* ignore */
     }
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
   };
-  window.addEventListener('pointerdown', unlock, { once: true });
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
 }

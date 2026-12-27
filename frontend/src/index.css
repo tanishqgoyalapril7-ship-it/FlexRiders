@@ -1787,3 +1787,18 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .alerts-callout span { display: none; }
   .alerts-callout { padding: 8px; }
 }
+
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #E2E8F0;
+  background: #fff;
+  color: #475569;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sound-toggle:hover { background: #F1F5F9; }

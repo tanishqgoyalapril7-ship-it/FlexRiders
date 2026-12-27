@@ -165,22 +165,29 @@ export default function App() {
     });
   }, [authed]);
 
-  // New website enquiry or chat while the dashboard is open: a chime, a toast, and the count in the tab title.
+  // Sounds: on opening the dashboard with unread notifications, and for every new notification while it's
+  // open (a stronger chime for website enquiries/chats), with a toast and the unread count in the tab title.
   const seenNotifRef = useRef(null);
   useEffect(() => {
     const maxId = notifications.reduce((m, n) => Math.max(m, n.id), 0);
+    const unread = notifications.filter((n) => !n.is_read);
     if (seenNotifRef.current === null) {
-      if (notifications.length) seenNotifRef.current = maxId;
+      if (!notifications.length) return;
+      seenNotifRef.current = maxId;
+      if (unread.length) {
+        playChime(unread.some((n) => n.category === 'ENQUIRY') ? 'enquiry' : 'notice');
+        toast.success(`You have ${unread.length} unread notification${unread.length === 1 ? '' : 's'}.`);
+      }
     } else if (maxId > seenNotifRef.current) {
-      const fresh = notifications.filter((n) => n.id > seenNotifRef.current && n.category === 'ENQUIRY' && !n.is_read);
+      const fresh = unread.filter((n) => n.id > seenNotifRef.current);
       seenNotifRef.current = maxId;
       if (fresh.length) {
-        playChime();
-        toast.success(`${fresh[0].title}: ${fresh[0].message}`);
+        playChime(fresh.some((n) => n.category === 'ENQUIRY') ? 'enquiry' : 'notice');
+        const first = fresh.find((n) => n.category === 'ENQUIRY') || fresh[0];
+        toast.success(`${first.title}: ${first.message}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}`);
       }
     }
-    const unread = notifications.filter((n) => n.category === 'ENQUIRY' && !n.is_read).length;
-    document.title = `${unread ? `(${unread}) ` : ''}FlexRiders — Admin Dashboard`;
+    document.title = `${unread.length ? `(${unread.length}) ` : ''}FlexRiders — Admin Dashboard`;
   }, [notifications]);
 
   // Looking at Enquiries counts as having seen its alerts.

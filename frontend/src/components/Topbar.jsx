@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Search, Bell, LogOut, Menu } from 'lucide-react';
+import { Search, Bell, LogOut, Menu, Volume2, VolumeX } from 'lucide-react';
+import { playChime, setSoundOn, soundOn } from '../services/adminAlerts';
 import AlertsToggle from './AlertsToggle';
 
 export default function Topbar({
@@ -12,6 +13,12 @@ export default function Topbar({
   onViewAllNotifications,
 }) {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [sound, setSound] = useState(soundOn());
+  const toggleSound = () => {
+    setSoundOn(!sound);
+    setSound(!sound);
+    if (!sound) playChime('notice', { force: true });
+  };
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
@@ -71,7 +78,18 @@ export default function Topbar({
                 }}
               >
                 <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Recent Notifications</span>
-                <span style={{ fontSize: '0.75rem', color: '#2563EB', fontWeight: 600 }}>{unreadCount} unread</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: '0.75rem', color: '#2563EB', fontWeight: 600 }}>{unreadCount} unread</span>
+                  <button
+                    className="sound-toggle"
+                    onClick={toggleSound}
+                    title={sound ? 'Sound on: click to mute' : 'Sound off: click to turn on'}
+                    aria-label={sound ? 'Mute notification sound' : 'Turn on notification sound'}
+                  >
+                    {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                    <span>{sound ? 'Sound on' : 'Muted'}</span>
+                  </button>
+                </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '280px', overflowY: 'auto' }}>
                 {notifications.length === 0 ? <div style={{ fontSize: '0.8rem', color: '#94A3B8' }}>No notifications.</div> : null}
