@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { mobileApi } from '../services/api';
-import { useStyles } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
+import { useStyles, useTheme } from '../theme';
 import { useT } from '../i18n';
 import { AuthLayout, Button, Field, LinkText, Segmented } from '../components/ds';
 import { onlyPhone, phoneOrEmail } from '../phone';
@@ -10,12 +11,14 @@ import { onlyPhone, phoneOrEmail } from '../phone';
  * which app opens). Riders can also log in with a one-time code by SMS when the server has an SMS gateway. */
 export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegister, onForgot, onCustomerLogin, brand }) {
   const s = useStyles(makeStyles);
+  const { colors } = useTheme();
   const { t } = useT();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [otpMode, setOtpMode] = useState(Boolean(initialOtpMode));
-  const [otpAvailable, setOtpAvailable] = useState(false);
+  // OTP login shows for riders unless the server says it's switched off (not hidden while the config loads)
+  const [otpAvailable, setOtpAvailable] = useState(!brand);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [voiceOtp, setVoiceOtp] = useState(false);
@@ -26,7 +29,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
     mobileApi
       .getAppConfig()
       .then((c) => {
-        setOtpAvailable(Boolean(c.otp_login));
+        setOtpAvailable(c.otp_login !== false);
         setVoiceOtp(Boolean(c.voice_otp));
       })
       .catch(() => {});
@@ -125,10 +128,16 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
         ) : null}
         {!otpMode ? (
           <TouchableOpacity onPress={() => onForgot(identifier)} style={{ alignSelf: 'flex-end', marginTop: -4, marginBottom: 20 }}>
-            <Text style={s.show}>{t('Forgot Password?')}</Text>
+            <Text style={s.show}>{t('Reset password')}</Text>
           </TouchableOpacity>
         ) : null}
         <Button label={otpMode && !otpSent ? t('Send OTP by SMS') : t('Login')} loading={loading} onPress={otpMode && !otpSent ? () => sendOtp() : login} />
+        {!brand && otpAvailable ? (
+          <TouchableOpacity onPress={switchMode} style={s.otpSwitch} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name={otpMode ? 'lock-closed-outline' : 'phone-portrait-outline'} size={18} color={colors.primary} />
+            <Text style={s.otpSwitchText}>{otpMode ? t('Login with password instead') : t('Forgot password? Login with OTP')}</Text>
+          </TouchableOpacity>
+        ) : null}
         {otpMode ? (
           <View style={s.otpLinks}>
             {otpSent ? (
@@ -151,5 +160,10 @@ const makeStyles = (c) =>
   StyleSheet.create({
     show: { color: c.primary, fontWeight: '700', fontSize: 14 },
     prompt: { textAlign: 'center', fontSize: 14, color: c.textMuted },
+    otpSwitch: {
+      marginTop: 12, height: 52, borderRadius: 26, backgroundColor: c.primarySoft, flexDirection: 'row', alignItems: 'center',
+      justifyContent: 'center', gap: 8,
+    },
+    otpSwitchText: { color: c.primary, fontWeight: '800', fontSize: 15 },
     otpLinks: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 16 },
   });

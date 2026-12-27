@@ -113,7 +113,7 @@ export default function SupportChat({ conversationId, signal, onBack }) {
   const data = [...messages].reverse();
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <View style={styles.pad}>
         <ScreenHeader title="FlexRiders Support" onBack={onBack} />
         <View style={styles.header}>

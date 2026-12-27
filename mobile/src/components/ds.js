@@ -10,7 +10,9 @@ import { useStyles, useTheme } from '../theme';
 export function Screen({ children, scroll = true, footer, style, contentStyle }) {
   const s = useStyles(makeStyles);
   return (
-    <View style={[s.screen, style]}>
+    // The app draws edge-to-edge, so Android no longer shrinks the window for the keyboard: the screen
+    // makes room itself (padding), and the content scrolls, so a field being typed in stays visible.
+    <KeyboardAvoidingView style={[s.screen, style]} behavior="padding">
       {scroll ? (
         <ScrollView contentContainerStyle={[s.content, contentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
@@ -19,7 +21,7 @@ export function Screen({ children, scroll = true, footer, style, contentStyle })
         <View style={[s.content, { flex: 1 }, contentStyle]}>{children}</View>
       )}
       {footer ? <View style={s.footer}>{footer}</View> : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -256,7 +258,8 @@ export function AuthLayout({ title, subtitle, children, footer, onBack, tagline 
   const s = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    // Edge-to-edge on Android too: make room for the keyboard on both platforms (see Screen).
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView style={{ flex: 1, backgroundColor: s.authSheet.backgroundColor }} contentContainerStyle={s.authScroll} keyboardShouldPersistTaps="handled" bounces={false} showsVerticalScrollIndicator={false}>
         <View style={[s.authBand, { paddingTop: insets.top + 24 }]}>
           <View style={s.authRipples}>

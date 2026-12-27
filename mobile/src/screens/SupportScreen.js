@@ -201,7 +201,7 @@ function NewConversation({ initialSubject, onCancel, onCreated }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ScreenHeader title="New conversation" onBack={onCancel} />
         <Text style={styles.label}>How can we help? *</Text>

@@ -45,7 +45,6 @@ export default function ChangeVehicleScreen({ rider, onBack, onSaved }) {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Screen footer={<Button label={newVehicle ? 'Save New Vehicle' : 'Save'} onPress={save} loading={busy} />}>
         <Header onBack={onBack} title="Change Vehicle" />
         <View style={s.note}>
@@ -60,7 +59,6 @@ export default function ChangeVehicleScreen({ rider, onBack, onSaved }) {
           if (a) setFile(a);
         }} />
       </Screen>
-    </KeyboardAvoidingView>
   );
 }
 

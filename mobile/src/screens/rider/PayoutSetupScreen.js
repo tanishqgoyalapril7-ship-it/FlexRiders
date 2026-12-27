@@ -87,7 +87,6 @@ export default function PayoutSetupScreen({ rider, onBack, onSaved }) {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Screen footer={<Button label={t('Save payout details')} onPress={save} loading={saving} />}>
         <Header onBack={onBack} circle={false} />
         <Title sub={t('Needed once, so the payments team can send your earnings safely.')}>{t('Payout details')}</Title>
@@ -112,7 +111,6 @@ export default function PayoutSetupScreen({ rider, onBack, onSaved }) {
           <Text style={s.secureText}>{t('Documents are stored privately. Only the FlexRiders verification team can see them.')}</Text>
         </View>
       </Screen>
-    </KeyboardAvoidingView>
   );
 }
 

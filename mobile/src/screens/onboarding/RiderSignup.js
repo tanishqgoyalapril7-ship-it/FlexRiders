@@ -337,9 +337,7 @@ export default function RiderSignup({ onBack, onLogin, onBrandLogin, onRegistere
 
   const totalSteps = smsAtSignup ? 3 : 2;
   const wrap = (children, footer) => (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Screen footer={footer}>{children}</Screen>
-    </KeyboardAvoidingView>
   );
 
   if (step === 'account') {
