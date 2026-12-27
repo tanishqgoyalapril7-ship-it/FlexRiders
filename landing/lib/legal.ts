@@ -3,7 +3,7 @@
 export const LEGAL = {
   company: "Flex Riders", // Registered business name, e.g. "Flex Riders Private Limited" or the proprietor's firm name
   address: "Gurugram, Haryana, India", // Full registered business address
-  email: "flexridersindia@gmail.com", // A mailbox that is actually read
+  email: "team@flexriders.in", // A mailbox that is actually read
   grievanceOfficer: "Grievance Officer, Flex Riders", // Who handles privacy complaints (a named person can be added)
   jurisdiction: "Gurugram, Haryana",
   // Must match PLATFORM_TERMS_VERSION / PRIVACY_POLICY_VERSION in the backend settings: changing them asks every
