@@ -455,6 +455,7 @@ export function RoleChoiceScreen({ initial, onDone, onBack }) {
  * Riders: Login, Create account, Look around as guest. Brands: Login, Create brand account. */
 export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChangeRole, onBack }) {
   const s = useStyles(makeStyles);
+  const w = useStyles(makeWalkStyles); // Same big rounded buttons as the language and "Who are you?" screens
   const { colors } = useTheme();
   const { t } = useT();
   const brand = role === 'brand';
@@ -476,12 +477,18 @@ export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChan
       }
       footer={
         <View style={{ alignSelf: 'stretch', gap: 14 }}>
-          <Button label={t('Login')} onPress={onLogin} />
-          <Button label={brand ? t('Create brand account') : t('Create account')} tone="secondary" onPress={onSignup} />
+          <TouchableOpacity style={[w.next, w.nextWide]} onPress={onLogin} activeOpacity={0.85} accessibilityRole="button">
+            <Text style={w.nextText}>{t('Login')}</Text>
+            <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity style={[w.next, w.nextWide, s.pillSoft]} onPress={onSignup} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name={brand ? 'business-outline' : 'person-add-outline'} size={19} color={colors.primary} />
+            <Text style={[w.nextText, { color: colors.primary }]}>{brand ? t('Create brand account') : t('Create account')}</Text>
+          </TouchableOpacity>
           {!brand && onGuest ? (
-            <TouchableOpacity onPress={onGuest} style={s.guestBtn} activeOpacity={0.85} accessibilityRole="button">
+            <TouchableOpacity style={[w.next, w.nextWide, s.pillOutline]} onPress={onGuest} activeOpacity={0.85} accessibilityRole="button">
               <Ionicons name="eye-outline" size={19} color={colors.primary} />
-              <Text style={s.guestBtnText}>{t('Look around as guest')}</Text>
+              <Text style={[w.nextText, { color: colors.text }]}>{t('Look around as guest')}</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity onPress={onChangeRole} style={s.changeRow} hitSlop={8} accessibilityRole="button">
@@ -541,6 +548,8 @@ const makeStyles = (c) =>
     bigSub: { fontSize: 16, color: c.textMuted, marginTop: 10, marginBottom: 28, lineHeight: 22 },
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
     guestLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+    pillSoft: { backgroundColor: c.primarySoft, shadowOpacity: 0, elevation: 0 },
+    pillOutline: { backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, shadowOpacity: 0, elevation: 0 },
     guestBtn: {
       height: 54, borderRadius: 16, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
