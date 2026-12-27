@@ -116,3 +116,14 @@ def broadcast_admin_update(campaign, event_type: str, **extra) -> bool:
 def admin_campaign_config() -> Dict:
     """Where the admin dashboard listens for campaign signals (same admin channel, campaign event)."""
     return {**client_config(admin_topic()), "event": "campaigns"}
+
+
+def broadcast_admin_notification(category: str, notification_id: int) -> bool:
+    """A new admin notification: open dashboards refetch their notifications at once (bell, sound, toast).
+    The payload carries only the id and category."""
+    return _send([admin_topic()], {"id": notification_id, "category": category}, "notification")
+
+
+def admin_notification_config() -> Dict:
+    """Where the admin dashboard listens for new-notification signals (admin channel, notification event)."""
+    return {**client_config(admin_topic()), "event": "notification"}

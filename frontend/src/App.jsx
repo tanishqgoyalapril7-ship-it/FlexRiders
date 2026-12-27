@@ -28,7 +28,7 @@ import { ConfirmDialog } from './components/CampaignModals';
 import { AddToCampaignModal, PaymentEditModal, RiderFormModal } from './components/AdminCrud';
 import { DangerDialog, Toaster, toast } from './components/Feedback';
 import { api, getAuthToken } from './services/api';
-import { subscribeCampaignSignals } from './services/realtime';
+import { subscribeCampaignSignals, subscribeSignals } from './services/realtime';
 
 const REFRESH_MS = 15000;
 
@@ -209,6 +209,28 @@ export default function App() {
       if (url.includes('view=enquiries')) setActiveView('enquiries');
     });
   }, []);
+
+  // Notifications in real time: the server signals every new admin notification on a live channel, so the
+  // bell, sound and toast update within a second. A light check every 15 s, also while the tab is in the
+  // background, covers a dropped connection.
+  useEffect(() => {
+    if (!authed) return undefined;
+    const fetchNotifications = () => api.getNotifications().then((list) => list && setNotifications(list)).catch(() => {});
+    let stop = () => {};
+    let cancelled = false;
+    api
+      .getNotificationRealtime()
+      .then((config) => {
+        if (!cancelled) stop = subscribeSignals(config, fetchNotifications);
+      })
+      .catch(() => {});
+    const timer = setInterval(fetchNotifications, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      stop();
+      clearInterval(timer);
+    };
+  }, [authed]);
 
   // Opening a page loads its data straight away.
   useEffect(() => {

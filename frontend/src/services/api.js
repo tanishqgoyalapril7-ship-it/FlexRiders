@@ -201,6 +201,7 @@ export const api = {
   // Notifications
   getNotifications: () => fetchWithAuth('/notifications'),
   getPushConfig: () => fetchWithAuth('/admin/push/config'),
+  getNotificationRealtime: () => fetchWithAuth('/admin/push/realtime'),
   pushSubscribe: (sub) => fetchWithAuth('/admin/push/subscribe', { method: 'POST', body: JSON.stringify(sub) }),
   pushUnsubscribe: (endpoint) => fetchWithAuth('/admin/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
   pushTest: () => fetchWithAuth('/admin/push/test', { method: 'POST' }),

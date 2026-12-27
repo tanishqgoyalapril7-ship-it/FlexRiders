@@ -31,6 +31,13 @@ def push_config(admin: User = Depends(get_current_admin)):
     return {"available": admin_push.available(), "public_key": settings.VAPID_PUBLIC_KEY or None}
 
 
+@router.get("/realtime")
+def notification_realtime(admin: User = Depends(get_current_admin)):
+    """Live channel the dashboard listens on, so new notifications show (and chime) within a second."""
+    from app.services.realtime_service import admin_notification_config
+    return admin_notification_config()
+
+
 @router.post("/subscribe")
 def subscribe(data: SubscriptionIn, request: Request, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
     if not admin_push.available():

@@ -37,6 +37,9 @@ def send_notification(
         db.rollback()  # Another process sent the same one a moment ago
         return None
     db.refresh(notif)
+    if is_admin:
+        from app.services.realtime_service import broadcast_admin_notification
+        broadcast_admin_notification(category, notif.id)  # Open dashboards update and chime straight away
     if is_admin and category in admin_push.PUSH_CATEGORIES:
         url = f"?view=enquiries&id={reference_id}" if category == "ENQUIRY" and reference_id else ""  # Relative to the dashboard
         admin_push.send_to_admins(db, title, message, url=url, tag=f"{category}:{reference_id or notif.id}")
