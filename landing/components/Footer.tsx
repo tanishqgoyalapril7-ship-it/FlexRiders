@@ -45,8 +45,8 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
               </a>
             </li>
             <li>
-              <a href={`mailto:${LEGAL.email}`}>
-                <MailIcon /> {LEGAL.email}
+              <a href="mailto:team@flexriders.in">
+                <MailIcon /> team@flexriders.in
               </a>
             </li>
           </ul>

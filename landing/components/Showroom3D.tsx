@@ -172,15 +172,31 @@ export default function Showroom3D() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.1;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       el.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
       const pmrem = new THREE.PMREMGenerator(renderer);
-      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.85;
+      // Studio reflections: the neutral room plus bright softboxes (overhead, two side strips, a front fill)
+      // so the glossy paint shows long, clean highlights like a showroom photo.
+      const studio = new RoomEnvironment();
+      const softbox = (w: number, h: number, power: number, x: number, y: number, z: number) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(power), side: THREE.DoubleSide })
+        );
+        m.position.set(x, y, z);
+        m.lookAt(0, 1, 0);
+        studio.add(m);
+      };
+      softbox(9, 3, 9, 0, 12, 0);
+      softbox(1.2, 9, 7, -9, 4, 3);
+      softbox(1.2, 9, 7, 9, 4, -3);
+      softbox(6, 2, 3, 0, 3, 11);
+      scene.environment = pmrem.fromScene(studio, 0.02).texture;
+      scene.environmentIntensity = 1;
 
       const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
       const target = new THREE.Vector3(0, 0.62, 0);
@@ -252,6 +268,44 @@ export default function Showroom3D() {
       });
       const loaded: Partial<Record<Kind, { group: T3.Group; anchor: T3.Object3D | null }>> = {};
 
+      /** Showroom finish: painted bodywork gets a clear lacquer coat, rims become polished metal, glass
+       *  stays clear and tyres stay matte rubber. */
+      const gloss = (src: T3.Material): T3.Material => {
+        const std = src as T3.MeshStandardMaterial;
+        if (!std.isMeshStandardMaterial) return src;
+        const name = (std.name || "").toLowerCase();
+        const mat = new THREE.MeshPhysicalMaterial();
+        THREE.MeshStandardMaterial.prototype.copy.call(mat, std);
+        if (/glass/.test(name) || (std as T3.MeshPhysicalMaterial).transmission) {
+          return src;
+        }
+        if (/llanta|tyre|tire|rubber/.test(name)) {
+          mat.roughness = Math.max(0.7, std.roughness);
+          mat.metalness = 0;
+          return mat;
+        }
+        if (/metal|rin|rim|chrome/.test(name)) {
+          mat.metalness = 1;
+          mat.roughness = 0.22;
+          mat.color.lerp(new THREE.Color("#c9ced6"), 0.55);
+          mat.envMapIntensity = 1.3;
+          return mat;
+        }
+        if (!std.roughnessMap && std.roughness >= 0.8) {
+          // Canopy vinyl and seat covers: a soft sheen, not lacquer
+          mat.clearcoat = 0.35;
+          mat.clearcoatRoughness = 0.3;
+          mat.roughness = 0.6;
+          return mat;
+        }
+        mat.clearcoat = 1;
+        mat.clearcoatRoughness = 0.05;
+        mat.roughness = std.roughnessMap ? Math.min(std.roughness, 0.55) : Math.min(std.roughness, 0.35);
+        mat.envMapIntensity = 1.15;
+        mat.specularIntensity = 1;
+        return mat;
+      };
+
       const normalise = (root: T3.Object3D, k: Kind) => {
         const holder = new THREE.Group();
         holder.add(root);
@@ -269,6 +323,8 @@ export default function Showroom3D() {
           if (m.isMesh) {
             m.castShadow = true;
             m.receiveShadow = true;
+            m.material = ([] as T3.Material[]).concat(m.material).map(gloss) as unknown as T3.Material;
+            if (Array.isArray(m.material) && m.material.length === 1) m.material = m.material[0];
           }
         });
         holder.updateMatrixWorld(true);
