@@ -1,89 +1,131 @@
+/* Footer: dark, in the logo's colours. Brand + contact on the left, four link columns on the right,
+   then the team and a bottom bar. */
 .footer {
-  padding-block: 72px 36px;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  padding-block: 72px 28px;
   font-size: 14px;
+  border-top: 1px solid var(--hair-dark);
 }
-.top {
-  display: flex;
-  justify-content: space-between;
-  gap: 48px;
-  flex-wrap: wrap;
+.grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.15fr) 2fr;
+  gap: 56px;
 }
+
 .brand p {
   margin-top: 16px;
-  max-width: 300px;
-  color: var(--muted-strong);
-  line-height: 1.5;
+  max-width: 320px;
+  color: var(--muted);
+  line-height: 1.55;
 }
-.cols {
-  display: flex;
-  gap: clamp(48px, 8vw, 120px);
+.reach {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
 }
-.cols h2 {
-  font-size: 13px;
+.reach a,
+.reach button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #dbe3f0;
+  font-size: 14.5px;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.reach a:hover,
+.reach button:hover {
+  color: var(--accent-bright);
+}
+.reach svg {
+  flex-shrink: 0;
+  color: var(--accent-bright);
+}
+.reach .chat {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--brand-grad);
+  box-shadow: var(--brand-glow);
+  color: #fff;
   font-weight: 600;
-  color: var(--ink);
-  margin-bottom: 14px;
+  margin-bottom: 4px;
+}
+.reach .chat svg {
+  color: #fff;
+}
+.reach .chat:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+.play {
+  margin-top: 22px;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+}
+.cols h2,
+.team h2 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 16px;
 }
 .cols ul {
   display: grid;
-  gap: 10px;
+  gap: 11px;
 }
 .cols a,
 .cols button {
-  color: var(--muted-strong);
-  font-size: 14px;
+  color: #dbe3f0;
+  font-size: 14.5px;
+  text-align: left;
+  line-height: 1.35;
   transition: color 0.2s;
 }
 .cols a:hover,
 .cols button:hover {
-  color: var(--ink);
-}
-.bottom {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-top: 56px;
-  padding-top: 24px;
-  background: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)) no-repeat
-    center top / calc(100% - var(--gutter) * 2) 1px;
-  font-size: 12.5px;
-  color: var(--muted-strong);
-  align-items: center;
+  color: var(--accent-bright);
 }
 
-.founders {
-  margin-top: 28px;
+.team {
+  margin-top: 52px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair-dark);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 40px;
 }
-.founders h2 {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  margin-bottom: 12px;
+.team h2 {
+  margin: 0;
 }
-.founders ul {
+.team ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 28px;
+  gap: 14px 32px;
 }
-.founders li {
+.team li {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.founders li > span:last-child {
+.team li > span:last-child {
   display: grid;
 }
-.founders b {
+.team b {
   font-size: 14px;
   font-weight: 600;
-  color: var(--ink);
+  color: #f4f7fc;
 }
-.founders em {
+.team em {
   font-style: normal;
   font-size: 12.5px;
-  color: var(--muted-strong);
+  color: var(--muted);
 }
 .initials {
   display: grid;
@@ -91,47 +133,42 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--ink);
-  background: var(--paper);
-}
-
-.play {
-  margin-top: 18px;
-}
-
-/* Call / WhatsApp */
-.reach {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin-top: 16px;
-}
-.wa {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: #25d366;
   color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
+  background: var(--brand-grad);
 }
-.wa:hover {
-  background: #1ebe5b;
+
+.bottom {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair-dark);
+  font-size: 12.5px;
+  color: var(--muted);
 }
-.call {
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
+
+/* Tablets: brand on top, the four columns in a row below. */
+@media (max-width: 980px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 44px;
+  }
 }
-.call:hover {
-  text-decoration: underline;
+/* Phones: two link columns per row; leave room for the bottom action bar. */
+@media (max-width: 640px) {
+  .footer {
+    padding-block: 56px calc(96px + env(safe-area-inset-bottom));
+  }
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 20px;
+  }
+  .team {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

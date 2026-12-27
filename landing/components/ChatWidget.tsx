@@ -63,6 +63,10 @@ export default function ChatWidget() {
   useEffect(() => {
     setToken(window.localStorage.getItem(TOKEN_KEY));
     if (new URLSearchParams(window.location.search).get("chat") === "open") setOpen(true);
+    // Other buttons on the site (e.g. "Chat with us" in the footer) open the chat with this event.
+    const show = () => setOpen(true);
+    window.addEventListener("flexriders:open-chat", show);
+    return () => window.removeEventListener("flexriders:open-chat", show);
   }, []);
 
   const refresh = useCallback(async () => {

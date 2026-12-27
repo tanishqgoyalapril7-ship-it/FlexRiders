@@ -10,53 +10,56 @@ import Logo from "./Logo";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 import s from "./Footer.module.css";
 
-/** linkBase "/" on other pages, so the homepage section links (#enquiry, …) point back to the homepage. */
+/** Opens the website chat (ChatWidget listens for this event). */
+const openChat = () => window.dispatchEvent(new Event("flexriders:open-chat"));
+
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((w) => w[0])
+    .join("");
+
+/** linkBase "/" on other pages, so the homepage section links (#faq, …) point back to the homepage. */
 export default function Footer({ linkBase = "" }: { linkBase?: string }) {
   const openContact = useContact();
   return (
-    <footer className={`theme-light ${s.footer}`}>
-      <div className={`container ${s.top}`}>
+    <footer className={`theme-dark ${s.footer}`}>
+      <div className={`container ${s.grid}`}>
         <div className={s.brand}>
-          <Logo height={22} tone="dark" />
-          <p>Bike and auto rickshaw advertising for local brands, run by verified riders and tracked every day.</p>
-          <div className={s.reach}>
-            <a href={site.phone.whatsapp} target="_blank" rel="noopener noreferrer" className={s.wa}>
-              <WhatsAppIcon />
-              WhatsApp us
-            </a>
-            <a href={`tel:${site.phone.tel}`} className={s.call}>
-              Call {site.phone.display}
-            </a>
-          </div>
+          <Logo height={24} tone="light" />
+          <p>Bike and auto rickshaw advertising for local brands, run by verified riders and photo-checked every day.</p>
+          <ul className={s.reach}>
+            <li>
+              <button onClick={openChat} className={s.chat}>
+                <ChatIcon /> Chat with us
+              </button>
+            </li>
+            <li>
+              <a href={site.phone.whatsapp} target="_blank" rel="noopener noreferrer">
+                <WhatsAppIcon size={16} /> WhatsApp
+              </a>
+            </li>
+            <li>
+              <a href={`tel:${site.phone.tel}`}>
+                <PhoneIcon /> {site.phone.display}
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${LEGAL.email}`}>
+                <MailIcon /> {LEGAL.email}
+              </a>
+            </li>
+          </ul>
           <GooglePlayBadge className={s.play} />
-          <div id="founders" className={s.founders} aria-labelledby="founders-title">
-            <h2 id="founders-title">Our team</h2>
-            <ul>
-              {team.map((f) => (
-                <li key={f.name}>
-                  <span className={s.initials} aria-hidden="true">
-                    {f.name
-                      .split(" ")
-                      .map((w) => w[0])
-                      .join("")}
-                  </span>
-                  <span>
-                    <b>{f.name}</b>
-                    <em>{f.role}</em>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
 
         <nav className={s.cols} aria-label="Footer">
           <div>
-            <h2>Product</h2>
+            <h2>Explore</h2>
             <ul>
               {footerProduct.map((l) => (
                 <li key={l.href}>
-                  <a href={`${linkBase}${l.href}`}>{l.label}</a>
+                  <a href={`${linkBase}${l.href}`}>{l.label === "Product" ? "Overview" : l.label}</a>
                 </li>
               ))}
             </ul>
@@ -84,8 +87,13 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
                 <button onClick={() => openContact("support")}>Support</button>
               </li>
               <li>
-                <a href={site.brandUrl}>Brand Login</a>
+                <a href={site.brandUrl}>Brand login</a>
               </li>
+            </ul>
+          </div>
+          <div>
+            <h2>Legal</h2>
+            <ul>
               <li>
                 <Link href="/privacy">Privacy</Link>
               </li>
@@ -102,9 +110,45 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
           </div>
         </nav>
       </div>
+
+      <div id="founders" className={`container ${s.team}`} aria-labelledby="founders-title">
+        <h2 id="founders-title">Our team</h2>
+        <ul>
+          {team.map((f) => (
+            <li key={f.name}>
+              <span className={s.initials} aria-hidden="true">
+                {initials(f.name)}
+              </span>
+              <span>
+                <b>{f.name}</b>
+                <em>{f.role}</em>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className={`container ${s.bottom}`}>
-        <p>© 2026 Flex Riders · Based in {LEGAL.address}</p>
+        <p>© {new Date().getFullYear()} {LEGAL.company}. All rights reserved.</p>
+        <p>Based in {LEGAL.address}</p>
       </div>
     </footer>
   );
 }
+
+const ChatIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+  </svg>
+);
+const PhoneIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+  </svg>
+);
+const MailIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="m22 7-10 6L2 7" />
+  </svg>
+);
