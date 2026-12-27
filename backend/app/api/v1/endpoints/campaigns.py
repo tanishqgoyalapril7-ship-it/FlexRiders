@@ -1987,6 +1987,13 @@ async def submit_daily_proof(
     from app.services.realtime_service import broadcast_admin_update
 
     broadcast_admin_update(assignment.campaign, "photo_submitted")
+    when = {"MORNING": "Morning", "EVENING": "Evening", "NIGHT": "Night"}.get(slot or "", "Campaign")
+    svc.send_notification(
+        db=db, is_admin=True, category="PHOTO", reference_id=str(assignment.campaign.id),
+        title=f"Photo uploaded: {rider.full_name}",
+        message=f"{when} photo for {assignment.campaign.name} is waiting for verification.",
+        dedupe_key=f"PHOTO:{activity.id}:{slot or '-'}:{content_hash[:12]}",
+    )
     counts = svc.photo_counts(activity)
     return {
         "id": activity.id,

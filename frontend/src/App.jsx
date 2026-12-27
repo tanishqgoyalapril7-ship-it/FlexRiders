@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
 import { onAlertClick, playChime, showSystemPopup, unlockChimeOnFirstClick } from './services/adminAlerts';
-import NotificationPopups, { NOTIFICATION_VIEW } from './components/NotificationPopups';
+import NotificationPopups, { viewFor } from './components/NotificationPopups';
 import { DashboardView } from './views/DashboardView';
 import RidersView from './views/RidersView';
 import BrandsView from './views/BrandsView';
@@ -173,7 +173,7 @@ export default function App() {
   const openNotification = (n) => {
     setPopups((list) => list.filter((p) => p.id !== n.id));
     if (typeof n.id === 'number') api.markNotificationRead(n.id).catch(() => {});
-    setActiveView(NOTIFICATION_VIEW[n.category] || 'notifications');
+    setActiveView(viewFor(n));
   };
   const openRef = useRef(openNotification);
   openRef.current = openNotification;

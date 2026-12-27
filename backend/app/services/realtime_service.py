@@ -121,7 +121,7 @@ def admin_campaign_config() -> Dict:
 def broadcast_admin_notification(category: str, notification_id: int) -> bool:
     """A new admin notification: open dashboards refetch their notifications at once (bell, sound, toast).
     The payload carries only the id and category."""
-    return _send([admin_topic()], {"id": notification_id, "category": category}, "notification")
+    return _send([admin_topic()], {"event_type": "notification_created", "id": notification_id, "category": category}, "notification")
 
 
 def admin_notification_config() -> Dict:

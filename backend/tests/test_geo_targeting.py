@@ -284,6 +284,9 @@ def test_brand_request_approval_live_monitoring_and_isolation(client, db_session
     queue = client.get(f"{API}/campaigns/photo-queue", headers=admin_headers).json()
     mine = [p for p in queue["photos"] if p["campaign_id"] == cid]
     assert len(mine) == 2 and mine[0]["campaign_code"] == f"CMP-{cid:06d}"
+    from app.models.all_models import Notification
+    alerts = db_session.query(Notification).filter(Notification.category == "PHOTO", Notification.reference_id == str(cid)).all()
+    assert len(alerts) == 2 and all(n.is_admin_notification and n.title.startswith("Photo uploaded:") for n in alerts)
     assert client.get(f"{API}/customer/campaigns/{cid}/photos", headers=abc).json()["days"] == []  # Pending: hidden
     client.post(f"{API}/campaigns/{cid}/photos/{mine[0]['id']}/approve", headers=admin_headers)
     client.post(f"{API}/campaigns/{cid}/photos/{mine[1]['id']}/reject", json={"reason": "Blurry"}, headers=admin_headers)
@@ -370,7 +373,12 @@ def test_realtime_signals_reach_the_right_audiences(client, db_session, admin_he
     client.post(f"{API}/campaigns/{cid}/photos/{pid}/approve", headers=admin_headers)
     assert brand_topic in last("photo_approved")
     # No personal data in any payload.
-    assert payloads and all(set(p) <= {"campaign_id", "event_type", "timestamp", "assignment_id"} for p in payloads)
+    # Campaign signals carry only ids and times; new-notification signals (admin channel) only an id and kind.
+    campaign_payloads = [p for (_, _, event), p in zip(sent, payloads) if event != "notification"]
+    notice_payloads = [p for (_, _, event), p in zip(sent, payloads) if event == "notification"]
+    assert campaign_payloads and all(set(p) <= {"campaign_id", "event_type", "timestamp", "assignment_id"} for p in campaign_payloads)
+    assert all(set(p) == {"event_type", "id", "category"} for p in notice_payloads)
+    assert all(topics == {admins} for topics, _, event in sent if event == "notification")
 
 
 def test_brand_request_lives_in_requests_until_approved_then_joins_campaigns(client, db_session, admin_headers, brand_id):

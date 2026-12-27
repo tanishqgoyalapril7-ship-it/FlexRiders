@@ -5,7 +5,7 @@ import { Bell, X } from 'lucide-react';
 export const NOTIFICATION_VIEW = {
   ENQUIRY: 'enquiries',
   SUPPORT: 'support',
-  REGISTRATION: 'join-requests',
+  REGISTRATION: 'riders',
   RIDER: 'riders',
   DOCUMENT: 'riders',
   PAYMENT: 'payments',
@@ -13,7 +13,19 @@ export const NOTIFICATION_VIEW = {
   BRAND: 'brands',
   OFFER: 'offers',
   SALES: 'sales',
+  PHOTO: 'photos',
+  ACCOUNT: 'deletion-requests',
 };
+
+/** The page a notification opens: by its title where a category covers several pages, else by category. */
+export function viewFor(n) {
+  const t = n.title || '';
+  if (/^Campaign request:/i.test(t)) return 'join-requests'; // A rider asked to join a campaign
+  if (/^(New Campaign Submitted|Campaign Resubmitted)/i.test(t)) return 'campaign-requests'; // From a brand
+  if (/^Account deletion/i.test(t)) return 'deletion-requests';
+  if (/^New support|^Rider replied in support/i.test(t)) return 'support';
+  return NOTIFICATION_VIEW[n.category] || 'notifications';
+}
 
 const LABEL = {
   ENQUIRY: 'Website enquiry',
@@ -26,6 +38,8 @@ const LABEL = {
   BRAND: 'Brand',
   OFFER: 'Offer',
   SALES: 'Sales',
+  PHOTO: 'Photo upload',
+  ACCOUNT: 'Account',
 };
 
 /** Big pop-up cards (top right) for new notifications. They stay until closed or opened. */
