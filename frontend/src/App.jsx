@@ -172,7 +172,7 @@ export default function App() {
   const [popups, setPopups] = useState([]);
   const openNotification = (n) => {
     setPopups((list) => list.filter((p) => p.id !== n.id));
-    if (typeof n.id === 'number') api.markNotificationRead(n.id).catch(() => {});
+    (n.ids || [n.id]).filter((id) => typeof id === 'number').forEach((id) => api.markNotificationRead(id).catch(() => {}));
     setActiveView(viewFor(n));
   };
   const openRef = useRef(openNotification);
@@ -197,9 +197,39 @@ export default function App() {
       seenNotifRef.current = maxId;
       if (fresh.length) {
         playChime(fresh.some((n) => n.category === 'ENQUIRY') ? 'enquiry' : 'notice');
-        setPopups((list) => [...fresh, ...list.filter((p) => !fresh.some((f) => f.id === p.id))]);
+        // Rider photo uploads come often, so they share one summary card that keeps counting up.
+        const photos = fresh.filter((n) => n.category === 'PHOTO');
+        const others = fresh.filter((n) => n.category !== 'PHOTO');
+        let photoCard = null;
+        setPopups((list) => {
+          const prev = list.find((p) => p.id === 'photo-summary');
+          const rest = list.filter((p) => p.id !== 'photo-summary' && !others.some((f) => f.id === p.id));
+          if (!photos.length) return [...others, ...(prev ? [prev] : []), ...rest];
+          const ids = [...(prev?.ids || []), ...photos.map((n) => n.id)];
+          const names = [...new Set([...photos.map((n) => n.title.replace(/^Photo uploaded:\s*/, '')), ...(prev?.names || [])])];
+          photoCard = {
+            id: 'photo-summary',
+            category: 'PHOTO',
+            ids,
+            names,
+            title: `${ids.length} new photo${ids.length === 1 ? '' : 's'} waiting for verification`,
+            message: `From ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`,
+          };
+          return [...others, photoCard, ...rest];
+        });
         // In another tab or app: the laptop's own pop-up too (needs "Laptop pop-ups" allowed in the bell menu)
-        if (document.visibilityState !== 'visible') fresh.slice(0, 3).forEach((n) => showSystemPopup(n, () => openRef.current(n)));
+        if (document.visibilityState !== 'visible') {
+          others.slice(0, 3).forEach((n) => showSystemPopup(n, () => openRef.current(n)));
+          if (photos.length) {
+            const summary = {
+              id: 'photo-summary',
+              category: 'PHOTO',
+              title: `${photos.length} new photo${photos.length === 1 ? '' : 's'} waiting for verification`,
+              message: photos.map((n) => n.title.replace(/^Photo uploaded:\s*/, '')).slice(0, 3).join(', '),
+            };
+            showSystemPopup(summary, () => openRef.current(photoCard || summary));
+          }
+        }
       }
     }
     document.title = `${unread.length ? `(${unread.length}) ` : ''}FlexRiders — Admin Dashboard`;
