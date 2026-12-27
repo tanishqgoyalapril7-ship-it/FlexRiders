@@ -273,7 +273,9 @@ function RiderApp() {
 
   // Loads the logged-in rider's data. Returns true on success, false when the account
   // has no rider profile yet, and null on other errors (e.g. backend unreachable).
-  const loadData = useCallback(async () => {
+  // `onReady(true)` is called as soon as the profile (and Terms check) are in, before campaigns,
+  // earnings and the rest: login and launch open Home then, and the other data fills in.
+  const loadData = useCallback(async (onReady) => {
     if (!getAuthToken()) return null;
     // Only update state (and re-draw screens) when a response actually changed since the last refresh.
     const changed = (key, data) => {
@@ -282,6 +284,8 @@ function RiderApp() {
       lastData.current[key] = json;
       return true;
     };
+    // The Terms check runs alongside the profile instead of after it (one round trip less)
+    const consentRequest = consentChecked.current ? null : mobileApi.getConsent().catch(() => null);
     try {
       const profile = await mobileApi.getProfile();
       if (changed('profile', profile)) setRider(toRider(profile));
@@ -293,8 +297,8 @@ function RiderApp() {
       }
       return err.status === 404 ? false : null;
     }
-    if (!consentChecked.current) {
-      const status = await mobileApi.getConsent().catch(() => null);
+    if (consentRequest) {
+      const status = await consentRequest;
       if (status) consentChecked.current = true;
       if (status && status.required) {
         setConsent(status);
@@ -302,6 +306,7 @@ function RiderApp() {
         return 'TERMS';
       }
     }
+    if (typeof onReady === 'function') onReady(true); // Screens may call refreshData with their own arguments
     const locationParams = activeLocationRef.current;
     const [paymentData, notificationData, campaignData, earningsData, supportData] = await Promise.all([
       mobileApi.getPaymentHistory().catch(() => null),
@@ -326,16 +331,21 @@ function RiderApp() {
   // Refreshes after a rider action wait for any running refresh, then load fresh data;
   // the background poll simply skips a tick while one is running.
   const refreshing = useRef(null);
-  const refreshData = useCallback(() => {
+  const refreshData = useCallback((onReady) => {
     const run = (refreshing.current || Promise.resolve())
       .catch(() => null)
-      .then(loadData)
+      .then(() => loadData(onReady))
       .finally(() => {
         if (refreshing.current === run) refreshing.current = null;
       });
     refreshing.current = run;
     return run;
   }, [loadData]);
+  // Resolves once the rider can be shown Home (profile and Terms check done); the rest keeps loading.
+  const refreshUntilReady = useCallback(
+    () => new Promise((resolve) => refreshData(resolve).then(resolve, () => resolve(null))),
+    [refreshData]
+  );
   const poll = useCallback(() => {
     if (!refreshing.current) refreshData();
   }, [refreshData]);
@@ -463,7 +473,7 @@ function RiderApp() {
         setScreen('customer-main');
         return;
       }
-      if (token) await refreshData().catch(() => null);
+      if (token) await refreshUntilReady();
     })()
       .then(() => minSplash, () => minSplash)
       .finally(() =>
@@ -476,7 +486,7 @@ function RiderApp() {
         return savedRole.current ? 'splash' : 'intro';
       })
     );
-  }, [refreshData]);
+  }, [refreshUntilReady]);
 
   useEffect(() => {
     if (screen !== 'main') return undefined;
@@ -506,7 +516,7 @@ function RiderApp() {
       setScreen('change-password');
       return;
     }
-    const result = await refreshData();
+    const result = await refreshUntilReady();
     if (result === 'CHANGE_PASSWORD' || result === 'TERMS') return;
     if (result === false) {
       Alert.alert('Complete your registration', 'This number is not registered as a rider yet. Please complete the registration form.');

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import or_, desc
 from app.core.database import get_db
 from app.models.all_models import Rider, RiderDocument, RiderBrandAssignment, User, RiderStatus
@@ -73,7 +73,12 @@ def get_all_riders(
     if company and company != "ALL":
         query = query.filter(Rider.current_company.ilike(f"%{company}%"))
 
-    riders = query.order_by(desc(Rider.id)).offset(skip).limit(limit).all()
+    # Brand assignments (and their brands) load in 2 batched queries instead of one query per rider:
+    # this list is refreshed on every admin page.
+    riders = (
+        query.options(selectinload(Rider.brand_assignments).selectinload(RiderBrandAssignment.brand))
+        .order_by(desc(Rider.id)).offset(skip).limit(limit).all()
+    )
 
     result = []
     for r in riders:
