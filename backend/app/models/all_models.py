@@ -426,8 +426,26 @@ class BrandEnquiry(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     handled_by_email = Column(String(120), nullable=True)
+    # Website chat: the visitor's browser keeps a random token; only its SHA-256 is stored here.
+    chat_token_hash = Column(String(64), nullable=True, index=True)
+    last_message_at = Column(DateTime, nullable=True)
+    admin_last_read_id = Column(Integer, default=0, nullable=False)  # Highest chat message id an admin has read
 
     brand = relationship("Brand")
+
+
+class EnquiryMessage(Base):
+    """One message in a website chat (visitor ↔ FlexRiders team), answered from the admin dashboard."""
+
+    __tablename__ = "enquiry_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    enquiry_id = Column(Integer, ForeignKey("brand_enquiries.id"), nullable=False, index=True)
+    sender_type = Column(String(10), nullable=False)  # VISITOR or ADMIN
+    sender_name = Column(String(120), nullable=True)  # Snapshot, e.g. "FlexRiders team"
+    body = Column(Text, nullable=False)
+    emailed = Column(Boolean, default=False, nullable=False)  # An admin reply also sent to the visitor's email
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
 
 

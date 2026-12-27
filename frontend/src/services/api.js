@@ -443,6 +443,8 @@ export const api = {
     return fetchWithAuth(`/admin/enquiries${query ? `?${query}` : ''}`);
   },
   updateEnquiry: (id, changes) => fetchWithAuth(`/admin/enquiries/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
+  getEnquiryChat: (id) => fetchWithAuth(`/admin/enquiries/${id}/messages`),
+  replyEnquiryChat: (id, body) => fetchWithAuth(`/admin/enquiries/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
   convertEnquiry: (id, brandId) => fetchWithAuth(`/admin/enquiries/${id}/convert`, { method: 'POST', body: JSON.stringify({ brand_id: brandId || null }) }),
 
   // Support chat (admin inbox)

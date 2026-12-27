@@ -1,0 +1,299 @@
+/* Website chat: floating button + panel (light card on any page). Same spot as the old WhatsApp button. */
+.fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 96;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand-grad);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: var(--brand-glow), 0 10px 26px -8px rgba(0, 0, 0, 0.45);
+  transition: transform 0.25s var(--ease-out);
+}
+.fab:hover {
+  transform: scale(1.06);
+}
+.x {
+  font-size: 30px;
+  line-height: 1;
+}
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.panel {
+  position: fixed;
+  right: 20px;
+  bottom: 90px;
+  z-index: 96;
+  width: min(370px, calc(100vw - 32px));
+  max-height: min(600px, calc(100dvh - 120px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--hair-light);
+  box-shadow: 0 24px 60px -18px rgba(4, 7, 14, 0.45);
+  animation: rise 0.25s var(--ease-out);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--brand-grad);
+  color: #fff;
+}
+.head strong {
+  display: block;
+  font-size: 16px;
+}
+.head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  opacity: 0.88;
+}
+.close {
+  border: 0;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.thread {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--paper);
+  min-height: 220px;
+}
+.bubble {
+  max-width: 82%;
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.bubble b {
+  display: block;
+  font-size: 11.5px;
+  margin-bottom: 2px;
+  color: var(--accent);
+}
+.bubble time {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  opacity: 0.65;
+}
+.mine {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.theirs {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid var(--hair-light);
+  border-bottom-left-radius: 4px;
+}
+.note {
+  align-self: center;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted-strong);
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--hair-light);
+}
+.composer textarea {
+  flex: 1;
+  resize: none;
+  border: 1px solid var(--hair-light);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  max-height: 110px;
+  color: var(--ink);
+  background: #fff;
+}
+.composer button,
+.primary {
+  border: 0;
+  border-radius: 12px;
+  padding: 0 16px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.composer button:disabled,
+.primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 14px 12px;
+  font-size: 12px;
+}
+.foot button,
+.foot a,
+.wa {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--muted-strong);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  text-decoration: none;
+}
+.foot a:hover,
+.foot button:hover,
+.wa:hover {
+  color: var(--accent);
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  overflow-y: auto;
+}
+.lead {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  color: var(--muted-strong);
+}
+.start input,
+.start textarea {
+  border: 1px solid var(--hair-light);
+  border-radius: 12px;
+  padding: 11px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: #fff;
+}
+.start textarea {
+  resize: vertical;
+}
+.start input:focus,
+.start textarea:focus,
+.composer textarea:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.kinds button {
+  border: 1px solid var(--hair-light);
+  border-radius: 10px;
+  padding: 8px 0;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kinds .kindOn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.primary {
+  height: 46px;
+  font-size: 15px;
+}
+.wa {
+  align-self: center;
+}
+.error {
+  margin: 0 14px 8px;
+  font-size: 12.5px;
+  color: #c0262d;
+}
+.start .error {
+  margin: 0;
+}
+.hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Phones: sit above the bottom "Promote Your Brand / Join as Rider" bar; the panel fills the width. */
+@media (max-width: 760px) {
+  .fab {
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+  }
+  .panel {
+    right: 16px;
+    left: 16px;
+    width: auto;
+    bottom: calc(146px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 180px);
+  }
+}

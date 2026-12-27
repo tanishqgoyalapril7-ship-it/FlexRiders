@@ -167,6 +167,12 @@ class Settings(BaseSettings):
     # and email at registration stays optional. The key is a server secret (Vercel env), never in an app.
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = "FlexRiders <noreply@flexriders.in>"
+    # Rider sign-up stays mobile + password: an email (verified by code) is only demanded when this is on,
+    # even with RESEND_API_KEY set (the key is also used for website chat replies and password reset emails).
+    EMAIL_REQUIRED_AT_SIGNUP: bool = False
+    # Website chat: new visitor messages are also emailed here (optional), and replies link back to the site.
+    CHAT_ALERT_EMAIL: str = ""
+    WEBSITE_URL: str = "https://flexriders.in"
     SUPABASE_PUBLISHABLE_KEY: str = ""  # sb_publishable_... (public by design; for Realtime in the apps)
     STORAGE_BUCKET: str = "uploads"
     # Shared secret for POST /api/v1/internal/cron/slot-reminders (called every minute by Supabase pg_cron).

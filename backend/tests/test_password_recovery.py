@@ -59,7 +59,8 @@ def _login(client, phone, password):
 
 # --------------------------------------------------------------------------- registration email
 
-def test_registration_email_is_verified_when_sending_is_on(client, db_session, outbox):
+def test_registration_email_is_verified_when_sending_is_on(client, db_session, outbox, monkeypatch):
+    monkeypatch.setattr(settings, "EMAIL_REQUIRED_AT_SIGNUP", True)  # Off by default: sign-up is mobile + password
     email = f"{uuid.uuid4().hex[:8]}@Example.com"
     base = {"accept_terms": True, "full_name": "Reg", "mobile_number": _phone(), "password": "regPass123", "vehicle_category": "CYCLE", "selfie": SELFIE}
     assert client.post(f"{API}/auth/register", json=base).status_code == 422  # Email required

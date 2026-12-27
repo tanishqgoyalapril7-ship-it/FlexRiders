@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import type { ReactNode } from "react";
 import Providers from "@/components/Providers";
-import WhatsAppButton from "@/components/WhatsAppButton";
+import ChatWidget from "@/components/ChatWidget";
 import { LEGAL } from "@/lib/legal";
 import { founders, site, team } from "@/lib/site";
 import "./globals.css";
@@ -61,7 +61,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en-IN" className={inter.variable}>
       <body>
         <Providers>{children}</Providers>
-        <WhatsAppButton />
+        <ChatWidget />
         {/* Organization details for search engines (who runs Flex Riders). */}
         <script
           type="application/ld+json"

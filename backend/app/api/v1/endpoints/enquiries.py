@@ -138,6 +138,7 @@ def _dict(e: BrandEnquiry) -> dict:
         "status": e.status, "status_label": EnquiryStatus.LABELS.get(e.status, e.status), "notes": e.notes,
         "brand": {"id": e.brand.id, "name": e.brand.name} if e.brand else None,
         "created_at": e.created_at, "updated_at": e.updated_at, "handled_by": e.handled_by_email,
+        "chat": bool(e.chat_token_hash), "last_message_at": e.last_message_at,
     }
 
 
@@ -161,8 +162,20 @@ def list_enquiries(status: Optional[str] = None, kind: Optional[str] = None, sea
         query = query.filter(or_(BrandEnquiry.name.ilike(term), BrandEnquiry.company_name.ilike(term), BrandEnquiry.phone.ilike(term),
                                  BrandEnquiry.email.ilike(term), BrandEnquiry.city.ilike(term)))
     counts = dict(db.query(BrandEnquiry.status, func.count(BrandEnquiry.id)).group_by(BrandEnquiry.status).all())
+    # Latest activity first: a chat with a new message moves to the top.
+    rows = query.order_by(func.coalesce(BrandEnquiry.last_message_at, BrandEnquiry.created_at).desc()).limit(500).all()
+    # Unread website-chat messages per enquiry, in one query.
+    from app.models.all_models import EnquiryMessage
+
+    unread = dict(
+        db.query(EnquiryMessage.enquiry_id, func.count(EnquiryMessage.id))
+        .join(BrandEnquiry, BrandEnquiry.id == EnquiryMessage.enquiry_id)
+        .filter(EnquiryMessage.sender_type == "VISITOR", EnquiryMessage.id > BrandEnquiry.admin_last_read_id,
+                EnquiryMessage.enquiry_id.in_([e.id for e in rows] or [0]))
+        .group_by(EnquiryMessage.enquiry_id).all()
+    )
     return {
-        "enquiries": [_dict(e) for e in query.order_by(BrandEnquiry.created_at.desc()).limit(500).all()],
+        "enquiries": [{**_dict(e), "unread": unread.get(e.id, 0)} for e in rows],
         "counts": {s: counts.get(s, 0) for s in EnquiryStatus.ALL},
     }
 

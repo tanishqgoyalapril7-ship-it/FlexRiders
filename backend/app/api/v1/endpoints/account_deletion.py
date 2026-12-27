@@ -53,8 +53,8 @@ def app_config():
 
     return {
         "selfie_required": bool(settings.REQUIRE_DRIVER_SELFIE),
-        # Once email sending is set up, registration requires an email confirmed with a code.
-        "email_required": email_service.delivery_available(),
+        # Registration asks for a code-confirmed email only when that is switched on (mobile + password by default).
+        "email_required": email_service.delivery_available() and bool(settings.EMAIL_REQUIRED_AT_SIGNUP),
         # Once the SMS gateway is set up, registration verifies the mobile number with an SMS code.
         "phone_verification": sms_service.configured(),
         # The login/reset code can also come as a phone call (the app then shows "Get code by call").

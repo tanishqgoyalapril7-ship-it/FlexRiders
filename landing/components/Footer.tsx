@@ -7,7 +7,7 @@ import { footerProduct, site, team } from "@/lib/site";
 import { useContact } from "./Contact";
 import GooglePlayBadge from "./GooglePlayBadge";
 import Logo from "./Logo";
-import { WhatsAppIcon } from "./WhatsAppButton";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import s from "./Footer.module.css";
 
 /** linkBase "/" on other pages, so the homepage section links (#enquiry, …) point back to the homepage. */
@@ -95,6 +95,9 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
               <li>
                 <Link href="/delete-account">Delete account</Link>
               </li>
+              <li>
+                <Link href="/credits">Credits</Link>
+              </li>
             </ul>
           </div>
         </nav>
@@ -102,25 +105,6 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
       <div className={`container ${s.bottom}`}>
         <p>© 2026 Flex Riders · Based in {LEGAL.address}</p>
       </div>
-      <p className={`container ${s.credits}`}>
-        3D models (compressed; ad panel and clothing print added, pose changed):{" "}
-        <a href="https://sketchfab.com/3d-models/tuk-tuk-rikshaw-0bdfdf97a0f248008806840f7188367c" target="_blank" rel="noopener noreferrer">
-          Tuk Tuk Rikshaw
-        </a>{" "}
-        by alnmathew,{" "}
-        <a href="https://sketchfab.com/3d-models/125cc-naked-motorcycle-c8c2a4c00c464c99969b1fc7503b14d2" target="_blank" rel="noopener noreferrer">
-          125cc Naked Motorcycle
-        </a>{" "}
-        by drydoctoregg and{" "}
-        <a href="https://sketchfab.com/3d-models/3d-person-798ed33384a640779139afad49e02294" target="_blank" rel="noopener noreferrer">
-          3D person
-        </a>{" "}
-        by leandroluca404, licensed under{" "}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
-          CC BY 4.0
-        </a>
-        .
-      </p>
     </footer>
   );
 }

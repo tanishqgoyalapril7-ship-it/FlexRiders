@@ -36,7 +36,7 @@ app/            layout (SEO metadata, fonts, structured data), homepage, service
                 /delete-account, robots.txt, sitemap.xml, icons
 components/     Navbar, Footer, Logo, MagneticButton, Reveal, SmoothScroll, Contact dialog and EnquiryForm,
                 Devices (Phone, Browser, StatusPill),
-                ServicePage, LegalPage, LiveStrip, WhatsAppButton, MobileActionBar (phone-only sticky CTA)
+                ServicePage, LegalPage, LiveStrip, ChatWidget (website chat, answered in the admin Enquiries), WhatsAppIcon, MobileActionBar (phone-only sticky CTA)
 sections/       Homepage, in order: Hero, Snapshot, ForBrands, HowItWorks, RiderApp, Trust, Proof, FAQ,
                 FinalCTA (enquiry form). Proof renders only when lib/proof.ts has real stats or testimonials.
 lib/            site config and nav (site.ts), legal details (legal.ts), service pages (services.ts),

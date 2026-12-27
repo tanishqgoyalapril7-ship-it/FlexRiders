@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Inbox, Phone, Mail, Search, Briefcase } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Inbox, Phone, Mail, Search, Briefcase, MessageCircle, Send } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from '../components/Feedback';
 import { EmptyState } from '../components/CampaignShared';
@@ -20,7 +20,7 @@ const when = (value) =>
       })
     : '';
 
-/** Leads from the website's enquiry forms. Only admins can see them. */
+/** Leads from the website: the enquiry forms and the website chat (answered here). Only admins can see them. */
 export default function EnquiriesView({ brands = [], onChanged }) {
   const [status, setStatus] = useState('NEW');
   const [kind, setKind] = useState('ALL');
@@ -38,7 +38,12 @@ export default function EnquiriesView({ brands = [], onChanged }) {
   );
   useEffect(() => {
     const t = setTimeout(load, 250);
-    return () => clearTimeout(t);
+    // New website-chat messages show without reloading (paused while the tab is hidden)
+    const id = setInterval(() => document.visibilityState === 'visible' && load(), 15000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(id);
+    };
   }, [load]);
 
   const rows = data ? data.enquiries : [];
@@ -85,7 +90,7 @@ export default function EnquiriesView({ brands = [], onChanged }) {
               <button key={e.id} className={`support-item ${e.id === selectedId ? 'selected' : ''}`} onClick={() => setSelectedId(e.id)}>
                 <div className="support-item-top">
                   <strong>{e.company_name || e.name}</strong>
-                  <span className="support-item-time">{when(e.created_at)}</span>
+                  <span className="support-item-time">{when(e.last_message_at || e.created_at)}</span>
                 </div>
                 <div className="support-item-subject">
                   {KINDS[e.kind]} · {e.name} · {e.phone}
@@ -94,6 +99,12 @@ export default function EnquiriesView({ brands = [], onChanged }) {
                 <div className="support-item-meta">
                   <span className={`status-pill ${PILL[e.status] || ''}`}>{e.status_label}</span>
                   {e.vehicle_interest_label ? <span className="support-chip">{e.vehicle_interest_label}</span> : null}
+                  {e.chat ? (
+                    <span className="support-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <MessageCircle size={12} /> Chat
+                    </span>
+                  ) : null}
+                  {e.unread ? <span className="status-pill pill-pending">{e.unread} new</span> : null}
                 </div>
               </button>
             ))}
@@ -188,6 +199,7 @@ function Detail({ enquiry: e, brands, onSaved }) {
       </div>
 
       <div className="chat-messages" style={{ background: '#fff' }}>
+        {e.chat ? <ChatThread enquiry={e} onSent={onSaved} /> : null}
         <table className="data-table">
           <tbody>
             {rows.map(([label, value]) => (
@@ -246,6 +258,91 @@ function Detail({ enquiry: e, brands, onSaved }) {
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** The website chat with this visitor: their messages and the team's replies. A reply shows in their chat on
+ * the website and is also emailed to them when they left an email (and email sending is set up). */
+function ChatThread({ enquiry: e, onSent }) {
+  const [thread, setThread] = useState(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const bottomRef = useRef(null);
+
+  const load = useCallback(() => api.getEnquiryChat(e.id).then(setThread).catch((err) => toast.error(err.message)), [e.id]);
+  useEffect(() => {
+    load();
+    const id = setInterval(() => document.visibilityState === 'visible' && load(), 10000);
+    return () => clearInterval(id);
+  }, [load]);
+  const count = thread ? thread.messages.length : 0;
+  useEffect(() => {
+    if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'nearest' });
+  }, [count]);
+
+  const send = async (ev) => {
+    ev.preventDefault();
+    const body = draft.trim();
+    if (!body || sending) return;
+    setSending(true);
+    try {
+      const m = await api.replyEnquiryChat(e.id, body);
+      setDraft('');
+      toast.success(m.emailed ? 'Reply sent, and emailed to them.' : 'Reply sent. They see it in the chat on the website.');
+      await load();
+      if (onSent) onSent();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="card" style={{ marginBottom: 16, background: '#F8FAFC' }}>
+      <div className="card-title-text" style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+        <MessageCircle size={16} /> Website chat
+      </div>
+      <p style={{ fontSize: '0.8rem', color: '#64748B', marginBottom: 10 }}>
+        {thread && thread.can_email
+          ? 'Your reply shows in their chat on the website and is also emailed to them.'
+          : e.email
+          ? 'Your reply shows in their chat on the website. (Email replies start once email sending is set up.)'
+          : 'Your reply shows in their chat on the website. They left no email, so call them if they are not online.'}
+      </p>
+      <div style={{ maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 8, padding: '4px 2px' }}>
+        {!thread ? <div style={{ color: '#94A3B8' }}>Loading…</div> : null}
+        {thread
+          ? thread.messages.map((m) => (
+              <div key={m.id} className={`chat-bubble ${m.from === 'ADMIN' ? 'mine' : 'theirs'}`}>
+                <div className="chat-bubble-name">{m.from === 'ADMIN' ? m.name || 'FlexRiders team' : m.name || e.name}</div>
+                <div className="chat-bubble-body">{m.body}</div>
+                <div className="chat-bubble-time">
+                  {when(m.created_at)}
+                  {m.emailed ? ' · emailed' : ''}
+                </div>
+              </div>
+            ))
+          : null}
+        <div ref={bottomRef} />
+      </div>
+      <form className="chat-input" onSubmit={send} style={{ marginTop: 10 }}>
+        <textarea
+          className="form-input"
+          rows={2}
+          value={draft}
+          maxLength={2000}
+          placeholder="Type a reply…"
+          onChange={(ev) => setDraft(ev.target.value)}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Enter' && !ev.shiftKey) send(ev);
+          }}
+        />
+        <button type="submit" className="btn-primary" disabled={sending || !draft.trim()}>
+          <Send size={15} /> {sending ? 'Sending…' : 'Send'}
+        </button>
+      </form>
     </div>
   );
 }

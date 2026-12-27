@@ -10,6 +10,7 @@ from app.models.all_models import (
     RiderStatus,
 )
 from app.schemas.all_schemas import RiderRegistrationRequest
+from app.core.config import settings
 from app.core.security import get_password_hash, UserRole
 from app.services.notification_service import send_notification
 from app.services.audit_service import log_admin_action
@@ -98,13 +99,13 @@ def register_new_rider(db: Session, reg: RiderRegistrationRequest) -> Rider:
     if reg.vehicle_number and db.query(Rider.id).filter(Rider.vehicle_number == reg.vehicle_number).first():
         raise HTTPException(status_code=400, detail=f"Vehicle {reg.vehicle_number} is already registered to another rider.")
 
-    # Email: unique; required and verified by code once email sending is set up (RESEND_API_KEY).
+    # Email: unique; required and verified by code only when EMAIL_REQUIRED_AT_SIGNUP is on (and email works).
     from app.services import email_service as mail
 
     if reg.email and db.query(User.id).filter(User.email == reg.email).first():
         raise HTTPException(status_code=400, detail="This email is already used by another account.")
     email_verified = False
-    if mail.delivery_available():
+    if mail.delivery_available() and settings.EMAIL_REQUIRED_AT_SIGNUP:
         if not reg.email:
             raise HTTPException(status_code=422, detail="Enter your email address. It's used to reset your password if you forget it.")
         if db.query(User.id).filter(User.phone == reg.mobile_number).first():
