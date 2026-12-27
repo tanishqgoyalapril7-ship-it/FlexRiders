@@ -37,6 +37,7 @@ const HI = {
   "Guest mode": "गेस्ट मोड",
   "Welcome back": "फिर से स्वागत है",
   "Log in with your password, or get a one-time code on your phone.": "पासवर्ड से लॉग इन करें, या अपने फ़ोन पर एक बार का कोड पाएँ।",
+  "Sign in to manage your brand campaigns, with your password or a one-time code on your phone.": "अपने ब्रांड कैंपेन संभालने के लिए साइन इन करें, पासवर्ड से या अपने फ़ोन पर एक बार के कोड से।",
   "OTP on phone": "फ़ोन पर OTP",
   "Send OTP by SMS": "SMS से OTP भेजें",
   "Login with password instead": "पासवर्ड से लॉग इन करें",

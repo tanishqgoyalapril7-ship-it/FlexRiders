@@ -99,8 +99,10 @@ def send_otp(request: OTPRequest, http: Request, db: Session = Depends(get_db)):
         from app.api.v1.endpoints.password import _client
 
         phone = sms.ten_digits(request.phone)
-        user = db.query(User).filter(User.phone.like(f"%{phone}"), User.role == UserRole.RIDER, User.is_active == True).first() if phone else None  # noqa: E712
-        reply = {"success": True, "message": "If this number has a rider account, a code is on its way by SMS."}
+        # Riders and brands can log in with a code (never admins).
+        user = db.query(User).filter(User.phone.like(f"%{phone}"), User.role.in_([UserRole.RIDER, UserRole.CUSTOMER]),
+                                     User.is_active == True).first() if phone else None  # noqa: E712
+        reply = {"success": True, "message": "If this number has a FlexRiders account, a code is on its way by SMS."}
         if not user:
             return reply  # Same answer: login can't be used to find accounts
         key = _client(http)
@@ -150,7 +152,8 @@ def verify_otp(request: OTPVerifyRequest, db: Session = Depends(get_db)):
 
     rider = db.query(Rider).filter(Rider.user_id == user.id).first()
     rider_sr_id = rider.rider_id if rider else None
-    user_name = rider.full_name if rider else user.phone
+    brand = db.query(Brand).filter(Brand.id == user.brand_id).first() if user.brand_id else None
+    user_name = brand.contact_person or brand.name if brand else (rider.full_name if rider else user.phone)
 
     token = create_access_token(
         subject=user.id,
@@ -165,6 +168,8 @@ def verify_otp(request: OTPVerifyRequest, db: Session = Depends(get_db)):
         role=user.role,
         user_id=user.id,
         rider_id=rider_sr_id,
+        brand_id=user.brand_id,
+        brand_name=brand.name if brand else None,
         name=user_name,
     )
 

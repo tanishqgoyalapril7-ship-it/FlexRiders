@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardView } from '../components/ds';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../services/api';
 import { useStyles, useTheme } from '../theme';
@@ -113,7 +114,7 @@ export default function SupportChat({ conversationId, signal, onBack }) {
   const data = [...messages].reverse();
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    <KeyboardView style={styles.screen}>
       <View style={styles.pad}>
         <ScreenHeader title="FlexRiders Support" onBack={onBack} />
         <View style={styles.header}>
@@ -180,7 +181,7 @@ export default function SupportChat({ conversationId, signal, onBack }) {
           </TouchableOpacity>
         </View>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

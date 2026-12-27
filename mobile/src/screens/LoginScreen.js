@@ -8,7 +8,7 @@ import { AuthLayout, Button, Field, LinkText, Segmented } from '../components/ds
 import { onlyPhone, phoneOrEmail } from '../phone';
 
 /** "Welcome Back": email or mobile + password (one login for riders and brands; the account's role decides
- * which app opens). Riders can also log in with a one-time code by SMS when the server has an SMS gateway. */
+ * which app opens). Riders and brands can also log in with a one-time code by SMS or call. */
 export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegister, onForgot, onCustomerLogin, brand }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -17,15 +17,14 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [otpMode, setOtpMode] = useState(Boolean(initialOtpMode));
-  // OTP login shows for riders unless the server says it's switched off (not hidden while the config loads)
-  const [otpAvailable, setOtpAvailable] = useState(!brand);
+  // OTP login shows for riders and brands unless the server says it's switched off (not hidden while the config loads)
+  const [otpAvailable, setOtpAvailable] = useState(true);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [voiceOtp, setVoiceOtp] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (brand) return;
     mobileApi
       .getAppConfig()
       .then((c) => {
@@ -33,7 +32,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
         setVoiceOtp(Boolean(c.voice_otp));
       })
       .catch(() => {});
-  }, [brand]);
+  }, []);
 
   const switchMode = () => {
     setOtpMode(!otpMode);
@@ -51,7 +50,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
       setOtpSent(true);
       Alert.alert(
         call ? 'Calling you' : 'OTP sent',
-        `${call ? "If this is a registered rider number, you'll get a call now that reads out your login code." : "If this is a registered rider number, you'll get an SMS with a login code."}${res && res.otp_hint ? `\n\nTest code: ${res.otp_hint}` : ''}`
+        `${call ? "If this number has a FlexRiders account, you'll get a call now that reads out your login code." : "If this number has a FlexRiders account, you'll get an SMS with a login code."}${res && res.otp_hint ? `\n\nTest code: ${res.otp_hint}` : ''}`
       );
     } catch (err) {
       Alert.alert('Error', err.message || 'Could not send OTP');
@@ -78,7 +77,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
     <AuthLayout
       onBack={onBack}
       title={t('Welcome back')}
-      subtitle={brand ? 'Sign in to manage your brand campaigns.' : t('Log in with your password, or get a one-time code on your phone.')}
+      subtitle={brand ? t('Sign in to manage your brand campaigns, with your password or a one-time code on your phone.') : t('Log in with your password, or get a one-time code on your phone.')}
       footer={
         <View style={{ alignItems: 'center', gap: 12 }}>
           <Text style={s.prompt}>
@@ -92,7 +91,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
         </View>
       }
     >
-        {!brand && (otpAvailable || otpMode) ? (
+        {otpAvailable || otpMode ? (
           <View style={{ marginBottom: 18 }}>
             <Segmented options={[['password', t('Password')], ['otp', t('OTP on phone')]]} value={otpMode ? 'otp' : 'password'} onChange={(k) => (k === 'otp') !== otpMode && switchMode()} />
           </View>
@@ -132,7 +131,7 @@ export default function LoginScreen({ initialOtpMode, onBack, onLoggedIn, onRegi
           </TouchableOpacity>
         ) : null}
         <Button label={otpMode && !otpSent ? t('Send OTP by SMS') : t('Login')} loading={loading} onPress={otpMode && !otpSent ? () => sendOtp() : login} />
-        {!brand && otpAvailable ? (
+        {otpAvailable ? (
           <TouchableOpacity onPress={switchMode} style={s.otpSwitch} activeOpacity={0.85} accessibilityRole="button">
             <Ionicons name={otpMode ? 'lock-closed-outline' : 'phone-portrait-outline'} size={18} color={colors.primary} />
             <Text style={s.otpSwitchText}>{otpMode ? t('Login with password instead') : t('Forgot password? Login with OTP')}</Text>

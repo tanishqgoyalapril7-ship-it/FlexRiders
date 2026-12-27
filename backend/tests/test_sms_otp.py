@@ -359,3 +359,32 @@ def test_code_by_phone_call(client, db_session, gateway, monkeypatch):
     res = client.post(f"{API}/auth/password/forgot", json={"identifier": "9410000051", "channel": "call"})
     assert res.status_code == 200 and calls, (res.text, calls)
     assert "/VOICE/9410000051/" in calls[-1]  # 2Factor voice takes the plain 10-digit number (no 91)
+
+
+def test_brands_can_log_in_with_an_sms_code_but_admins_cannot(client, db_session, gateway):
+    ip = {"x-forwarded-for": "198.51.100.77"}  # Own address: earlier tests used up the shared one's limits
+    client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000077"}, headers=ip)
+    proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000077", "code": code_in(gateway[-1])}).json()["phone_proof"]
+    signup = client.post(f"{API}/customer/auth/signup", json={
+        "full_name": "Otp Brand Owner", "company_name": "Otp Brand Co", "mobile_number": "9410000077",
+        "email": "otp-brand@example.com", "password": "BrandPass123", "accept_terms": True, "phone_proof": proof,
+    })
+    assert signup.status_code == 200, signup.text
+    n = len(gateway)
+    assert client.post(f"{API}/auth/otp/send", json={"phone": "9410000077"}, headers=ip).status_code == 200
+    assert len(gateway) == n + 1  # The brand's number gets a code
+    login = client.post(f"{API}/auth/otp/verify", json={"phone": "9410000077", "otp": code_in(gateway[-1])})
+    assert login.status_code == 200, login.text
+    body = login.json()
+    assert body["role"] == "CUSTOMER" and body["brand_id"] and body["brand_name"] == "Otp Brand Co"
+    # The token works for the brand app.
+    assert client.get(f"{API}/customer/campaigns", headers={"Authorization": f"Bearer {body['access_token']}"}).status_code == 200
+
+    # Admin numbers never get a login code.
+    from app.core.security import UserRole, get_password_hash
+    from app.models.all_models import User
+    db_session.add(User(phone="9410000088", email="otp-admin@admin.test", hashed_password=get_password_hash("adminPass123"), role=UserRole.SUPER_ADMIN))
+    db_session.commit()
+    n = len(gateway)
+    assert client.post(f"{API}/auth/otp/send", json={"phone": "9410000088"}, headers=ip).status_code == 200
+    assert len(gateway) == n

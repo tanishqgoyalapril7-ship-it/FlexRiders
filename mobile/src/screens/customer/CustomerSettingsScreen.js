@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
-import { Badge, Button, Field, Header, Section } from '../../components/ds';
+import { Badge, Button, Field, Header, Section, KeyboardView } from '../../components/ds';
 import { getInitials } from '../../utils';
 import { onlyPhone } from '../../phone';
 
@@ -38,7 +38,7 @@ function EditCompany({ profile, onClose, onSaved }) {
   };
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
           <Header title="Company Details" onBack={onClose} />
           <Field label="Contact person" value={form.full_name} onChangeText={set('full_name')} />
@@ -48,7 +48,7 @@ function EditCompany({ profile, onClose, onSaved }) {
           <Field label="Company address" right="OPTIONAL" value={form.company_address} onChangeText={set('company_address')} multiline />
           <Button label="Save" onPress={save} loading={saving} style={{ marginTop: 8 }} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardView>
     </Modal>
   );
 }

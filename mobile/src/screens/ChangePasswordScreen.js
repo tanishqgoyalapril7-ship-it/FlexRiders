@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { mobileApi } from '../services/api';
 import { useStyles } from '../theme';
 import { OutlineButton, PrimaryButton } from '../components/ui';
 import { PasswordField } from '../components/formFields';
-import { Header } from '../components/ds';
+import { Header, KeyboardView } from '../components/ds';
 
 /** Required after an admin password reset: the rider replaces the temporary password before anything else. */
 export default function ChangePasswordScreen({ onChanged, onLogout }) {
@@ -31,7 +31,7 @@ export default function ChangePasswordScreen({ onChanged, onLogout }) {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+    <KeyboardView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.padded} keyboardShouldPersistTaps="handled">
         <Header onBack={onLogout} circle={false} />
         <Text style={styles.title}>Set a new password</Text>
@@ -44,7 +44,7 @@ export default function ChangePasswordScreen({ onChanged, onLogout }) {
         <PrimaryButton label="Save New Password" loading={loading} onPress={save} style={{ marginTop: 8 }} />
         <OutlineButton label="Log out" onPress={onLogout} style={{ marginTop: 12 }} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

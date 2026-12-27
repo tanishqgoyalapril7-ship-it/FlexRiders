@@ -107,7 +107,7 @@ function UploadBox({ file, onPick, hint }) {
 
 /** Vehicle type grid, model suggestions, number and proof upload: used at sign-up and when a rider changes
  * vehicle in settings. value: { vehicle_category, vehicle_type, vehicle_number }; onChange(patch). */
-export function VehicleFields({ value, onChange, file, onPickFile, proofRequired = true, showModel = true }) {
+export function VehicleFields({ value, onChange, file, onPickFile, proofRequired = true, proofOptional = false, showModel = true }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = useT();
@@ -151,10 +151,11 @@ export function VehicleFields({ value, onChange, file, onPickFile, proofRequired
         placeholder="e.g. HR26DK8337"
         hint="You can skip this if your vehicle has no number plate."
       />
-      {proofRequired ? (
+      {proofRequired || proofOptional ? (
         <>
           <Text style={s.label}>
             {value.vehicle_category === 'E_BIKE' ? 'Purchase Bill / Rental Proof' : noRc ? 'Proof of Ownership / Purchase Bill' : 'Vehicle RC'}
+            {proofOptional && !proofRequired ? ' (optional)' : ''}
           </Text>
           <UploadBox
             file={file}

@@ -8,8 +8,8 @@ import { vehicleProofDocType } from '../../components/formFields';
 import { isValidVehicleNumber, normalizeVehicleNumber } from '../../data/suggestions';
 import { VehicleFields, pickDocument } from '../onboarding/RiderSignup';
 
-/** Settings → My Vehicle → Change. A different type or number is a new vehicle: its proof is uploaded here
- * and verified by the operations team. Not allowed mid-campaign (the server explains why). */
+/** Settings → My Vehicle → Change. A different type or number is a new vehicle: its proof can be uploaded here
+ * (optional, also later from My Vehicle) and is verified by the operations team. Not allowed mid-campaign (the server explains why). */
 export default function ChangeVehicleScreen({ rider, onBack, onSaved }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -23,11 +23,10 @@ export default function ChangeVehicleScreen({ rider, onBack, onSaved }) {
     if (!f.vehicle_category) return Alert.alert('Vehicle', 'Select your vehicle type.');
     if (f.vehicle_number.trim() && !isValidVehicleNumber(f.vehicle_number))
       return Alert.alert('Number plate', 'Check the number plate, e.g. HR26DK8337, or leave it empty.');
-    if (newVehicle && !file) return Alert.alert('Vehicle proof', 'Upload a photo of the RC or purchase bill for your new vehicle.');
     setBusy(true);
     try {
       await mobileApi.changeVehicle({ vehicle_category: f.vehicle_category, vehicle_type: f.vehicle_type.trim() || null, vehicle_number: number || null });
-      if (newVehicle) {
+      if (newVehicle && file) {
         try {
           await mobileApi.uploadDocument(vehicleProofDocType(f.vehicle_category), file);
         } catch (err) {
@@ -35,7 +34,14 @@ export default function ChangeVehicleScreen({ rider, onBack, onSaved }) {
           return onSaved();
         }
       }
-      Alert.alert('Vehicle updated', newVehicle ? 'Your new vehicle proof has been sent to the operations team for verification.' : 'Your vehicle details were saved.');
+      Alert.alert(
+        'Vehicle updated',
+        !newVehicle
+          ? 'Your vehicle details were saved.'
+          : file
+          ? 'Your new vehicle proof has been sent to the operations team for verification.'
+          : 'Your new vehicle was saved. You can upload its RC or purchase bill later from My Vehicle.'
+      );
       onSaved();
     } catch (err) {
       Alert.alert('Could not change vehicle', err.message);
@@ -50,11 +56,11 @@ export default function ChangeVehicleScreen({ rider, onBack, onSaved }) {
         <View style={s.note}>
           <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
           <Text style={s.noteText}>
-            Your vehicle type decides which campaigns you can join. A new vehicle needs its RC or purchase bill, which the operations team verifies.
+            Your vehicle type decides which campaigns you can join. You can add its RC or purchase bill now or later; the operations team verifies it.
             You can't switch vehicle during a campaign or while a join request is waiting.
           </Text>
         </View>
-        <VehicleFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} file={file} proofRequired={newVehicle} onPickFile={async () => {
+        <VehicleFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} file={file} proofRequired={false} proofOptional={newVehicle} onPickFile={async () => {
           const a = await pickDocument();
           if (a) setFile(a);
         }} />

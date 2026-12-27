@@ -3,7 +3,6 @@ import { DatePickerField, TimePickerField, parseDate, toISODate } from '../../co
 import {
   Alert,
   Image,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,7 +17,7 @@ import { mobileApi } from '../../services/api';
 import TargetAreaField from '../../components/TargetAreaField';
 import { useStyles, useTheme } from '../../theme';
 import { Card } from '../../components/ui';
-import { Button, Header } from '../../components/ds';
+import { Button, Header, KeyboardView } from '../../components/ds';
 import CampaignPlanner from '../../components/CampaignPlanner';
 import { shrinkDocument } from '../onboarding/RiderSignup';
 import { computeDurationDays, computeEndDate, formatINR } from '../../utils';
@@ -362,7 +361,7 @@ export default function CustomerCreateWizardScreen({
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+    <KeyboardView style={styles.screen}>
       <View style={styles.headerWrap}>
         <Header
           title={initialCampaign ? 'Edit Campaign' : 'Create Campaign'}
@@ -762,7 +761,7 @@ export default function CustomerCreateWizardScreen({
           </View>
         )}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

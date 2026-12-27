@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
 import { Card, OutlineButton, PrimaryButton, ScreenHeader, SectionHeader, StatusBadge } from '../components/ui';
 import { AutocompleteField, DateOfBirthField, FieldLabel, VehicleCategoryField, ageOn, vehicleCategoryLabel } from '../components/formFields';
 import ConfirmSheet from '../components/ConfirmSheet';
-import { Badge, Button, Header, IconChip, Section } from '../components/ds';
+import { Badge, Button, Header, IconChip, Section, KeyboardView } from '../components/ds';
 import { useT } from '../i18n';
 import { VEHICLE_MODELS } from '../data/suggestions';
 import { mobileApi } from '../services/api';
@@ -76,7 +76,7 @@ function EditProfileModal({ rider, visible, onClose, onSaved }) {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={[styles.screen, { paddingTop: 12 }]}>
+      <KeyboardView style={[styles.screen, { paddingTop: 12 }]}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <ScreenHeader title="Edit Profile" onBack={onClose} />
           <DateOfBirthField label="Date of Birth" value={form.dob} onChange={set('dob')} />
@@ -110,7 +110,7 @@ function EditProfileModal({ rider, visible, onClose, onSaved }) {
           {error ? <Text style={{ color: colors.danger, marginTop: 12 }}>{error}</Text> : null}
           <PrimaryButton label="Save Changes" onPress={save} loading={saving} style={{ marginTop: 20 }} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardView>
     </Modal>
   );
 }

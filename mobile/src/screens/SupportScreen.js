@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardView } from '../components/ds';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../services/api';
 import { subscribeSignals } from '../services/realtime';
@@ -201,7 +202,7 @@ function NewConversation({ initialSubject, onCancel, onCreated }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+    <KeyboardView style={{ flex: 1 }}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ScreenHeader title="New conversation" onBack={onCancel} />
         <Text style={styles.label}>How can we help? *</Text>
@@ -230,7 +231,7 @@ function NewConversation({ initialSubject, onCancel, onCreated }) {
         />
         <PrimaryButton label="Send to Support" loading={busy} onPress={submit} style={{ marginTop: 16 }} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 

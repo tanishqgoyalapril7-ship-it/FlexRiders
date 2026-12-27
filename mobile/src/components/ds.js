@@ -7,12 +7,31 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStyles, useTheme } from '../theme';
 
+/** Keyboard offset for KeyboardAvoidingView. The app sits in a SafeAreaView that starts below the status
+ *  bar, and KeyboardAvoidingView measures itself from there while the keyboard's position is from the
+ *  top of the screen, so without this the room it makes is short by the status bar (the field typed in
+ *  ends up half under the keyboard). */
+export function useKeyboardOffset() {
+  return useSafeAreaInsets().top;
+}
+
+/** KeyboardAvoidingView with the app's settings: padding (the app is edge-to-edge, so Android doesn't
+ *  resize the window for the keyboard) and the status-bar offset above. Use it for any screen with typing. */
+export function KeyboardView({ style, children }) {
+  const keyboardOffset = useKeyboardOffset();
+  return (
+    <KeyboardAvoidingView style={style} behavior="padding" keyboardVerticalOffset={keyboardOffset}>
+      {children}
+    </KeyboardAvoidingView>
+  );
+}
+
 export function Screen({ children, scroll = true, footer, style, contentStyle }) {
   const s = useStyles(makeStyles);
   return (
     // The app draws edge-to-edge, so Android no longer shrinks the window for the keyboard: the screen
     // makes room itself (padding), and the content scrolls, so a field being typed in stays visible.
-    <KeyboardAvoidingView style={[s.screen, style]} behavior="padding">
+    <KeyboardView style={[s.screen, style]}>
       {scroll ? (
         <ScrollView contentContainerStyle={[s.content, contentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
@@ -21,7 +40,7 @@ export function Screen({ children, scroll = true, footer, style, contentStyle })
         <View style={[s.content, { flex: 1 }, contentStyle]}>{children}</View>
       )}
       {footer ? <View style={s.footer}>{footer}</View> : null}
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 
@@ -259,7 +278,7 @@ export function AuthLayout({ title, subtitle, children, footer, onBack, tagline 
   const insets = useSafeAreaInsets();
   return (
     // Edge-to-edge on Android too: make room for the keyboard on both platforms (see Screen).
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+    <KeyboardView style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1, backgroundColor: s.authSheet.backgroundColor }} contentContainerStyle={s.authScroll} keyboardShouldPersistTaps="handled" bounces={false} showsVerticalScrollIndicator={false}>
         <View style={[s.authBand, { paddingTop: insets.top + 24 }]}>
           <View style={s.authRipples}>
@@ -284,7 +303,7 @@ export function AuthLayout({ title, subtitle, children, footer, onBack, tagline 
           {footer ? <View style={s.authFooter}>{footer}</View> : null}
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 
