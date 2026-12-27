@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getAuthRole, getAuthToken, loadStoredToken, mobileApi, setAuthToken } from './src/services/api';
 import { ThemeProvider, useStyles, useTheme } from './src/theme';
 import { formatDate, formatDateTime, notificationStyle } from './src/utils';
-import { BootSplash, LanguageScreen, LocationPrompt, RoleScreen, Walkthrough } from './src/screens/onboarding/Onboarding';
+import { BootSplash, BRAND_SLIDES, LanguageScreen, LocationPrompt, RIDER_SLIDES, RoleChoiceScreen, StartScreen, Walkthrough } from './src/screens/onboarding/Onboarding';
 import RiderSignup from './src/screens/onboarding/RiderSignup';
 import TshirtScreen from './src/screens/rider/TshirtScreen';
 import { vehicleCategoryLabel } from './src/components/formFields';
@@ -75,6 +75,7 @@ const EMPTY_RIDER = {
 const LOCATION_EXPLAINED_KEY = 'flexriders.locationExplained';
 // Set once anyone has logged in or signed up on this phone. Until then (a fresh install) the app opens on Sign Up.
 const KNOWN_DEVICE_KEY = 'flexriders.knownDevice';
+const ROLE_KEY = 'flexriders.startRole'; // 'rider' | 'brand': chosen on "Who are you?", decides the start screen
 
 const TABS = [
   { key: 'home', label: 'Home', icon: 'home' },
@@ -171,7 +172,15 @@ function RiderApp() {
   const { colors } = useTheme();
   const [screen, setScreen] = useState('loading');
   const { t: translate, chosen: languageChosen } = useT();
-  const [introStep, setIntroStep] = useState('walk');
+  // Signed-out flow: lang -> role ("Who are you?") -> walk (that role's walkthrough) -> splash (that role's start screen)
+  const [introStep, setIntroStep] = useState('role');
+  const [startRole, setStartRole] = useState(null);
+  const savedRole = useRef(null);
+  const chooseRole = (r) => {
+    setStartRole(r);
+    savedRole.current = r;
+    AsyncStorage.setItem(ROLE_KEY, r).catch(() => {});
+  };
   const [knownDevice, setKnownDevice] = useState(false);
   const [registerFrom, setRegisterFrom] = useState('login'); // Where Back leaves the sign-up screen
   useEffect(() => {
@@ -185,7 +194,7 @@ function RiderApp() {
     setRegisterFrom(from);
     setScreen('register');
   };
-  // After the walkthrough: the start screen (Login, Sign Up, Continue as Guest, brand login).
+  // After the walkthrough: the start screen for the chosen role.
   const finishIntro = () => setScreen('splash');
   // First launch: the language step comes before the walkthrough.
   useEffect(() => {
@@ -243,6 +252,11 @@ function RiderApp() {
     // Stop location sharing and upload the last points while still signed in.
     await stopRoute().catch(() => {});
     await clearPhotoReminders();
+    // The start screen after logout matches the account that was signed in
+    const wasBrand = getAuthRole() === 'CUSTOMER';
+    setStartRole(wasBrand ? 'brand' : 'rider');
+    savedRole.current = wasBrand ? 'brand' : 'rider';
+    AsyncStorage.setItem(ROLE_KEY, savedRole.current).catch(() => {});
     setAuthToken('', '');
     consentChecked.current = false;
     setConsent(null);
@@ -438,6 +452,11 @@ function RiderApp() {
       // A fix from a previous session isn't current: location is read fresh on the main screen.
       const token = await loadStoredToken();
       const role = getAuthRole();
+      const remembered = await AsyncStorage.getItem(ROLE_KEY).catch(() => null);
+      if (remembered === 'rider' || remembered === 'brand') {
+        savedRole.current = remembered;
+        setStartRole(remembered);
+      }
       if (token) markKnownDevice(); // Users updating the app while logged in never see the first-install flow
       if (token && role === 'CUSTOMER') {
         await minSplash;
@@ -453,7 +472,8 @@ function RiderApp() {
         if (getAuthToken()) {
           return getAuthRole() === 'CUSTOMER' ? 'customer-main' : 'main';
         }
-        return 'intro'; // Walkthrough (plus language until one is chosen), then the Rider/Brand choice
+        // Signed out: straight to the start screen once a role was chosen; otherwise language / role / walkthrough
+        return savedRole.current ? 'splash' : 'intro';
       })
     );
   }, [refreshData]);
@@ -584,7 +604,11 @@ function RiderApp() {
         setScreen('intro');
         return true;
       }
-      if (screen === 'intro' && introStep === 'walk' && languageChosen === false) {
+      if (screen === 'intro' && introStep === 'walk') {
+        setIntroStep('role');
+        return true;
+      }
+      if (screen === 'intro' && introStep === 'role') {
         setIntroStep('lang');
         return true;
       }
@@ -758,21 +782,47 @@ function RiderApp() {
 
       {screen === 'loading' && <BootSplash />}
 
-      {screen === 'intro' && (introStep === 'walk' ? <Walkthrough onDone={finishIntro} /> : <LanguageScreen onDone={() => setIntroStep('walk')} />)}
+      {screen === 'intro' && introStep === 'lang' && <LanguageScreen onDone={() => setIntroStep('role')} />}
+      {screen === 'intro' && introStep === 'role' && (
+        <RoleChoiceScreen
+          initial={startRole}
+          onBack={() => setIntroStep('lang')}
+          onDone={(r) => {
+            chooseRole(r);
+            setIntroStep('walk');
+          }}
+        />
+      )}
+      {screen === 'intro' && introStep === 'walk' && (
+        <Walkthrough
+          key={startRole || 'rider'}
+          slides={startRole === 'brand' ? BRAND_SLIDES : RIDER_SLIDES}
+          footnote={startRole === 'brand' ? 'Advertise with FlexRiders' : 'Join the FlexRiders community'}
+          onDone={finishIntro}
+        />
+      )}
 
       {isSplash && (
-        <RoleScreen
+        <StartScreen
+          role={startRole || 'rider'}
           onBack={() => {
             setIntroStep('walk');
             setScreen('intro');
           }}
-          onRiderLogin={() => {
-            setLoginWithOtp(false);
-            setScreen('login');
+          onChangeRole={() => {
+            setIntroStep('role');
+            setScreen('intro');
           }}
-          onRiderSignup={() => openSignup('splash')}
+          onLogin={
+            startRole === 'brand'
+              ? () => setScreen('customer-login')
+              : () => {
+                  setLoginWithOtp(false);
+                  setScreen('login');
+                }
+          }
+          onSignup={startRole === 'brand' ? () => setScreen('customer-signup') : () => openSignup('splash')}
           onGuest={() => setScreen('guest')}
-          onBrand={() => setScreen('customer-login')}
         />
       )}
 

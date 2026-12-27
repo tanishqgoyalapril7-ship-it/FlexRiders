@@ -38,10 +38,44 @@ export default function GuestScreen({ onBack, onSignup, onLogin }) {
   }, [load]);
 
   const openCampaign = (c) =>
-    Alert.alert(c.name, t('Create a free rider account to see the daily pay and join this campaign.'), [
-      { text: t('Not now'), style: 'cancel' },
-      { text: t('Sign up'), onPress: onSignup },
-    ]);
+    Alert.alert(
+      c.name,
+      c.running
+        ? t('This campaign is already running. Create a free rider account to join the next campaigns in your area.')
+        : t('Create a free rider account to see the daily pay and join this campaign.'),
+      [
+        { text: t('Not now'), style: 'cancel' },
+        { text: t('Sign up'), onPress: onSignup },
+      ]
+    );
+  // Upcoming campaigns can be joined after sign-up; running ones show what's live right now.
+  const upcoming = (campaigns || []).filter((c) => !c.running);
+  const running = (campaigns || []).filter((c) => c.running);
+
+  const renderCard = (c) => (
+    <Card key={c.id} style={s.card} onPress={() => openCampaign(c)}>
+      <View style={s.cardTop}>
+        <Text style={s.cardTitle} numberOfLines={2}>{c.name}</Text>
+        <Badge label={c.running ? t('Running now') : c.status_label} tone={c.running ? 'success' : 'primary'} />
+      </View>
+      <Text style={s.brand}>{c.brand || t('Brand campaign')}</Text>
+      {[
+        ['location-outline', c.location_area || t('Area shared after you join')],
+        ['calendar-outline', formatDateRange(c.start_date, c.end_date)],
+        ['bicycle-outline', c.eligible_vehicles],
+        ['people-outline', `${c.riders.joined} / ${c.riders.required} ${t('riders joined')}`],
+      ].map(([icon, text]) => (
+        <View key={icon} style={s.metaRow}>
+          <Ionicons name={icon} size={15} color={colors.textMuted} />
+          <Text style={s.meta}>{text}</Text>
+        </View>
+      ))}
+      <View style={s.lockRow}>
+        <Ionicons name={c.running ? 'radio-outline' : 'lock-closed-outline'} size={14} color={colors.primary} />
+        <Text style={s.lockText}>{c.running ? t('Live now. Sign up to join the next ones') : t('Sign up to see the daily pay and join')}</Text>
+      </View>
+    </Card>
+  );
 
   return (
     <View style={s.screen}>
@@ -55,36 +89,20 @@ export default function GuestScreen({ onBack, onSignup, onLogin }) {
           <Text style={s.bannerText}>{t('You can look around without an account. Sign up when you want to join a campaign.')}</Text>
         </View>
 
-        <Text style={s.section}>{t('Campaigns open now')}</Text>
         {campaigns == null && !error ? <ActivityIndicator color={colors.primary} style={{ marginVertical: 24 }} /> : null}
         {error ? <Empty icon="cloud-offline-outline" title={t('Could not load campaigns')} text={error} /> : null}
         {campaigns && campaigns.length === 0 ? (
-          <Empty icon="calendar-outline" title={t('No campaigns open right now')} text={t("Sign up and we'll let you know when a campaign opens near you.")} />
+          <Empty icon="calendar-outline" title={t('No campaigns right now')} text={t("Sign up and we'll let you know when a campaign opens near you.")} />
         ) : null}
-        {(campaigns || []).map((c) => (
-          <Card key={c.id} style={s.card} onPress={() => openCampaign(c)}>
-            <View style={s.cardTop}>
-              <Text style={s.cardTitle} numberOfLines={2}>{c.name}</Text>
-              <Badge label={c.status_label} tone="primary" />
-            </View>
-            <Text style={s.brand}>{c.brand || t('Brand campaign')}</Text>
-            {[
-              ['location-outline', c.location_area || t('Area shared after you join')],
-              ['calendar-outline', formatDateRange(c.start_date, c.end_date)],
-              ['bicycle-outline', c.eligible_vehicles],
-              ['people-outline', `${c.riders.joined} / ${c.riders.required} ${t('riders joined')}`],
-            ].map(([icon, text]) => (
-              <View key={icon} style={s.metaRow}>
-                <Ionicons name={icon} size={15} color={colors.textMuted} />
-                <Text style={s.meta}>{text}</Text>
-              </View>
-            ))}
-            <View style={s.lockRow}>
-              <Ionicons name="lock-closed-outline" size={14} color={colors.primary} />
-              <Text style={s.lockText}>{t('Sign up to see the daily pay and join')}</Text>
-            </View>
-          </Card>
-        ))}
+        {upcoming.length ? <Text style={s.section}>{t('Open to join')}</Text> : null}
+        {upcoming.map(renderCard)}
+        {running.length ? (
+          <View style={[s.liveHead, upcoming.length ? { marginTop: 10 } : null]}>
+            <View style={s.liveDot} />
+            <Text style={[s.section, { marginBottom: 0 }]}>{t('Running now')}</Text>
+          </View>
+        ) : null}
+        {running.map(renderCard)}
 
         <Text style={[s.section, { marginTop: 18 }]}>{t('How it works')}</Text>
         {STEPS.map(([icon, title, text], i) => (
@@ -113,6 +131,8 @@ const makeStyles = (c) =>
     content: { padding: 20, paddingBottom: 32 },
     banner: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: c.primarySoft, borderRadius: 14, padding: 14, marginBottom: 20 },
     bannerText: { flex: 1, fontSize: 13, color: c.text, lineHeight: 19 },
+    liveHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+    liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.success },
     section: { fontSize: 13, fontWeight: '800', letterSpacing: 0.8, color: c.textMuted, textTransform: 'uppercase', marginBottom: 12 },
     card: { padding: 16, marginBottom: 12 },
     cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },

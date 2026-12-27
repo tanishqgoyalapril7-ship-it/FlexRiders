@@ -1001,18 +1001,35 @@ def campaign_matching(
     return {"geo": _geo_dict(db, campaign), "riders": rows}
 
 
+GUEST_UPCOMING_MAX = 20  # Guest list: upcoming campaigns (joinable after sign-up), soonest first
+GUEST_RUNNING_MAX = 20  # ...then campaigns running now, newest first
+
+
 @public_router.get("")
 def open_campaigns_for_guests(db: Session = Depends(get_db)):
-    """Guest mode in the rider app: campaigns riders can see right now, with public fields only (no rates,
-    no exact location, no riders). A brand's name and image appear only once an admin approved public use."""
-    rows = (db.query(Campaign).filter(Campaign.status != CampaignStatus.DRAFT, Campaign.visibility == CampaignVisibility.PUBLIC)
-            .order_by(Campaign.start_date.asc()).limit(60).all())
-    out = []
-    for c in rows:
-        if svc.rider_visibility(c):
+    """Guest mode in the rider app: published campaigns with public fields only (no rates, no exact location,
+    no riders). Upcoming ones (riders can join) come first, then the ones running now, so guests always see
+    real activity; "running" says which is which. A brand's name and image appear only once an admin
+    approved public use."""
+    # Finished campaigns are left out in the query itself, so old ones can never crowd current ones out.
+    base = db.query(Campaign).filter(
+        Campaign.visibility == CampaignVisibility.PUBLIC,
+        Campaign.status.notin_([CampaignStatus.DRAFT, CampaignStatus.COMPLETED, CampaignStatus.CANCELLED]),
+    )
+    today = svc.today_ist()
+    soon = base.filter(Campaign.start_date >= today).order_by(Campaign.start_date.asc(), Campaign.id.desc()).limit(GUEST_UPCOMING_MAX * 2).all()
+    started = base.filter(Campaign.start_date <= today).order_by(Campaign.start_date.desc(), Campaign.id.desc()).limit(GUEST_RUNNING_MAX * 3).all()
+    upcoming, running, seen = [], [], set()
+    for c in soon + started:
+        if c.id in seen:
             continue
+        seen.add(c.id)
+        hidden = svc.rider_visibility(c)
+        if hidden and not hidden.startswith("Started"):
+            continue  # paused, completed, cancelled or ended
+        bucket = running if hidden else upcoming
         public_brand = bool(c.brand and c.brand.public_assets_approved)
-        out.append({
+        bucket.append({
             "id": c.id,
             "name": c.name,
             "brand": c.brand.name if public_brand else None,
@@ -1024,10 +1041,9 @@ def open_campaigns_for_guests(db: Session = Depends(get_db)):
             "status_label": svc.lifecycle(c)["label"],
             "eligible_vehicles": _vehicle_label(c),
             "riders": {"joined": svc.slots_used(db, c.id), "required": c.total_slots},
+            "running": bool(hidden),
         })
-        if len(out) >= 30:
-            break
-    return {"campaigns": out}
+    return {"campaigns": upcoming[:GUEST_UPCOMING_MAX] + running[:GUEST_RUNNING_MAX]}
 
 
 @public_router.get("/{slug}")

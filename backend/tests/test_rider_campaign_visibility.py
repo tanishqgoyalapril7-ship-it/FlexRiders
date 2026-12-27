@@ -115,3 +115,24 @@ def test_visibility_rules_for_dates_status_and_rider_state(client, db_session):
     # The admin's "who can see this" check gives the same reason.
     check = client.get(f"{API}/campaigns/{started['id']}/rider-visibility", headers=admin).json()
     assert check["visible_to_riders"] is False and check["hidden_reason"].startswith("Started")
+
+
+def test_guest_list_shows_upcoming_then_running_campaigns(client, db_session, monkeypatch):
+    """Guests see real activity: upcoming campaigns (joinable after sign-up) first, then ones running now.
+    Drafts never show, and neither do pay rates."""
+    from app.api.v1.endpoints import campaigns as ep
+    monkeypatch.setattr(ep, "GUEST_UPCOMING_MAX", 1000)  # Other tests leave many campaigns in the shared database
+    monkeypatch.setattr(ep, "GUEST_RUNNING_MAX", 1000)
+    admin, _ = make_admin(client, db_session)
+    brand = client.post(f"{API}/brands", json={"name": f"Guest Brand {uuid.uuid4().hex[:5]}"}, headers=admin).json()
+    upcoming = _campaign(client, admin, brand["id"], start_offset=3, visibility="PUBLIC")
+    running = _campaign(client, admin, brand["id"], start_offset=-2, visibility="PUBLIC")
+    draft = _campaign(client, admin, brand["id"], start_offset=3)
+    listed = client.get(f"{API}/public/campaigns").json()["campaigns"]
+    by_id = {c["id"]: c for c in listed}
+    assert by_id[upcoming["id"]]["running"] is False
+    assert by_id[running["id"]]["running"] is True
+    assert draft["id"] not in by_id
+    order = [c["id"] for c in listed]
+    assert order.index(upcoming["id"]) < order.index(running["id"])
+    assert all("daily_rate" not in c for c in listed)

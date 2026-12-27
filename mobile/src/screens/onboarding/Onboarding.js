@@ -65,7 +65,7 @@ const boot = StyleSheet.create({
 // Walkthrough: three slides with a two-tone heading, an illustration and paging dots. Moving between slides
 // is driven by the scroll position, so the illustration slides and fades with the finger and the active dot
 // stretches smoothly. The illustrations show FlexRiders' own gear and app; no third-party brand logos.
-const SLIDES = [
+export const RIDER_SLIDES = [
   {
     image: require('../../../assets/onboarding/slide1.jpg'),
     ratio: 829 / 783,
@@ -82,6 +82,28 @@ const SLIDES = [
     wallet: require('../../../assets/onboarding/slide3.jpg'),
     title: ['Track Your', 'Earnings', ''],
     text: 'See every approved day, your payouts and referral rewards in one place.',
+  },
+];
+
+// Brand walkthrough. The art is FlexRiders' own 3D auto render and app-style cards; no sample figures.
+export const BRAND_SLIDES = [
+  {
+    image: require('../../../assets/onboarding/brand1.jpg'),
+    ratio: 828 / 742,
+    title: ['Put Your Brand', 'On the Road', ''],
+    text: 'Your brand on bikes and autos that move through the areas you choose.',
+  },
+  {
+    image: require('../../../assets/onboarding/brand2.jpg'),
+    ratio: 828 / 742,
+    title: ['Choose Your', 'Area & Riders', ''],
+    text: 'Pick where, how many riders and for how many days. Our team reviews it before launch.',
+  },
+  {
+    image: require('../../../assets/onboarding/brand3.jpg'),
+    ratio: 828 / 742,
+    title: ['Track', 'Every Day', ''],
+    text: 'Morning, evening and night photos from every rider, checked by our team.',
   },
 ];
 
@@ -122,7 +144,7 @@ function EarningsArt({ width, height }) {
   return (
     // The panel's own card is covered by this one, which lists real features (no sample amounts).
     <View style={[s.walletWrap, { width, height }]}>
-      <Image source={SLIDES[2].wallet} style={s.wallet} resizeMode="cover" />
+      <Image source={RIDER_SLIDES[2].wallet} style={s.wallet} resizeMode="cover" />
       <View style={s.earnCard}>
         <Text style={[s.earnLabel, small && { fontSize: 15 }]}>{t('Your earnings')}</Text>
         <View style={s.earnRule} />
@@ -137,7 +159,7 @@ function EarningsArt({ width, height }) {
   );
 }
 
-export function Walkthrough({ onDone, initialIndex = 0 }) {
+export function Walkthrough({ onDone, initialIndex = 0, slides = RIDER_SLIDES, footnote = 'Join the FlexRiders community' }) {
   const s = useStyles(makeWalkStyles);
   const { t } = useT();
   const width = Dimensions.get('window').width;
@@ -149,7 +171,7 @@ export function Walkthrough({ onDone, initialIndex = 0 }) {
     pager.current.scrollTo({ x: i * width, animated: true });
     setIndex(i);
   };
-  const last = index === SLIDES.length - 1;
+  const last = index === slides.length - 1;
   return (
     <View style={s.screen}>
       <View style={s.blobTop} pointerEvents="none" />
@@ -167,7 +189,7 @@ export function Walkthrough({ onDone, initialIndex = 0 }) {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], { useNativeDriver: true })}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
       >
-        {SLIDES.map((slide, i) => {
+        {slides.map((slide, i) => {
           const range = [(i - 1) * width, i * width, (i + 1) * width];
           const fade = x.interpolate({ inputRange: range, outputRange: [0, 1, 0], extrapolate: 'clamp' });
           const shift = x.interpolate({ inputRange: range, outputRange: [width * 0.35, 0, -width * 0.35], extrapolate: 'clamp' });
@@ -202,7 +224,7 @@ export function Walkthrough({ onDone, initialIndex = 0 }) {
       </Animated.ScrollView>
       <View style={s.footer}>
         <View style={s.dots}>
-          {SLIDES.map((slide, i) => {
+          {slides.map((slide, i) => {
             const range = [(i - 1) * width, i * width, (i + 1) * width];
             const grow = x.interpolate({ inputRange: range, outputRange: [1, 3, 1], extrapolate: 'clamp' });
             const glow = x.interpolate({ inputRange: range, outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' });
@@ -215,7 +237,7 @@ export function Walkthrough({ onDone, initialIndex = 0 }) {
               <Text style={s.nextText}>{t('Get Started')}</Text>
               <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
             </TouchableOpacity>
-            <Text style={s.community}>{t('Join the FlexRiders community')}</Text>
+            <Text style={s.community}>{t(footnote)}</Text>
           </>
         ) : (
           <View style={s.navRow}>
@@ -364,53 +386,112 @@ export function LanguageScreen({ onDone, onBack }) {
   );
 }
 
-/** Start screen: rider login is the main action, sign-up is next to it, and brands get a smaller link. */
-export function RoleScreen({ onRiderLogin, onRiderSignup, onGuest, onBrand, onBack }) {
+const ROLES = [
+  { key: 'rider', icon: 'bicycle', title: "I'm a Rider", hi: 'मैं राइडर हूँ', text: 'Earn money on the rides you already take' },
+  { key: 'brand', icon: 'megaphone-outline', title: "I'm a Brand", hi: 'मैं ब्रांड हूँ', text: 'Advertise on bikes and autos in your area' },
+];
+
+/** "Who are you?": after the language, before the walkthrough. Two big cards; the choice decides which
+ * walkthrough and start screen follow, and is remembered for next time. */
+export function RoleChoiceScreen({ initial, onDone, onBack }) {
+  const s = useStyles(makeWalkStyles);
+  const r = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const { t, lang } = useT();
+  const [choice, setChoice] = useState(initial || 'rider');
+  return (
+    <View style={s.screen}>
+      <View style={s.blobTop} pointerEvents="none" />
+      <View style={s.blobBottom} pointerEvents="none" />
+      {onBack ? (
+        <TouchableOpacity onPress={onBack} style={s.langBack} hitSlop={10} accessibilityLabel={t('Back')}>
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+      ) : null}
+      <Wordmark />
+      <View style={s.langBody}>
+        <Text style={s.langTitle}>{t('Who are you?')}</Text>
+        {lang !== 'hi' ? <Text style={s.langTitleHi}>आप कौन हैं?</Text> : null}
+        <View style={{ gap: 16, marginTop: 28, alignSelf: 'stretch' }}>
+          {ROLES.map((role) => {
+            const on = choice === role.key;
+            return (
+              <TouchableOpacity
+                key={role.key}
+                style={[r.roleCard, on && r.roleCardOn]}
+                onPress={() => setChoice(role.key)}
+                activeOpacity={0.85}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+              >
+                <View style={[r.roleIcon, on && r.roleIconOn]}>
+                  <Ionicons name={role.icon} size={34} color={on ? '#FFFFFF' : colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={r.roleTitle}>{t(role.title)}</Text>
+                  {lang !== 'hi' ? <Text style={r.roleHi}>{role.hi}</Text> : null}
+                  <Text style={r.roleText}>{t(role.text)}</Text>
+                </View>
+                <View style={[s.langRadio, on && s.langRadioOn, { alignSelf: 'flex-start' }]}>
+                  {on ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={s.langHint}>{t('You can switch later.')}</Text>
+      </View>
+      <View style={s.footer}>
+        <TouchableOpacity style={[s.next, s.nextWide]} onPress={() => onDone(choice)} activeOpacity={0.85} accessibilityRole="button">
+          <Text style={s.nextText}>{t('Continue')}</Text>
+          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+/** Start screen after the walkthrough, one per role: a few big buttons and nothing else.
+ * Riders: Login, Create account, Look around as guest. Brands: Login, Create brand account. */
+export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChangeRole, onBack }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = useT();
-  const perks = [
-    ['megaphone-outline', t('Carry brand campaigns on the rides you already take')],
-    ['calendar-outline', t('Earn for every approved day')],
-    ['wallet-outline', t('Withdraw your earnings to UPI')],
-  ];
+  const brand = role === 'brand';
   return (
     <AuthLayout
       onBack={onBack}
-      title={t('Ride with FlexRiders')}
-      subtitle={t('Ride daily, carry brand campaigns and earn for every approved day.')}
+      tagline={brand ? t('Advertise on the move.') : t('Ride. Advertise. Earn.')}
+      title={brand ? t('Welcome, brand') : t('Welcome, rider')}
+      subtitle={
+        brand
+          ? t('Login to your campaigns, or create a brand account to start one.')
+          : t('Login, or create your free account in about 2 minutes.')
+      }
+      top={
+        <View style={s.roleBadge}>
+          <Ionicons name={brand ? 'megaphone-outline' : 'bicycle'} size={15} color={colors.primary} />
+          <Text style={s.roleBadgeText}>{brand ? t('Brand') : t('Rider')}</Text>
+        </View>
+      }
       footer={
-        <View style={{ alignSelf: 'stretch', gap: 12 }}>
-          <Button label={t('Login as Rider')} icon="bicycle-outline" onPress={onRiderLogin} />
-          <Button label={t('New rider? Sign Up')} tone="secondary" onPress={onRiderSignup} />
-          {onGuest ? (
-            <TouchableOpacity onPress={onGuest} style={s.guestLink} hitSlop={8} accessibilityRole="button">
-              <Ionicons name="eye-outline" size={17} color={colors.primary} />
-              <Text style={s.guestText}>{t('Continue as Guest')}</Text>
+        <View style={{ alignSelf: 'stretch', gap: 14 }}>
+          <Button label={t('Login')} onPress={onLogin} />
+          <Button label={brand ? t('Create brand account') : t('Create account')} tone="secondary" onPress={onSignup} />
+          {!brand && onGuest ? (
+            <TouchableOpacity onPress={onGuest} style={s.guestBtn} activeOpacity={0.85} accessibilityRole="button">
+              <Ionicons name="eye-outline" size={19} color={colors.primary} />
+              <Text style={s.guestBtnText}>{t('Look around as guest')}</Text>
             </TouchableOpacity>
           ) : null}
-          <View style={s.orRow}>
-            <View style={s.orLine} />
-            <Text style={s.orText}>{t('Are you a brand?')}</Text>
-            <View style={s.orLine} />
-          </View>
-          <TouchableOpacity onPress={onBrand} style={s.brandBtn} activeOpacity={0.85} accessibilityRole="button">
-            <Ionicons name="megaphone-outline" size={17} color={colors.text} />
-            <Text style={s.brandBtnText}>{t('Login as Brand')}</Text>
+          <TouchableOpacity onPress={onChangeRole} style={s.changeRow} hitSlop={8} accessibilityRole="button">
+            <Text style={s.changeText}>
+              {brand ? t('Not a brand?') : t('Not a rider?')} <Text style={s.changeStrong}>{t('Change')}</Text>
+            </Text>
           </TouchableOpacity>
         </View>
       }
-    >
-      <View style={s.perkCard}>
-        {perks.map(([icon, text], i) => (
-          <View key={icon} style={[s.perkRow, i > 0 && s.perkDivider]}>
-            <IconChip icon={icon} size={40} />
-            <Text style={s.perk}>{text}</Text>
-            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-          </View>
-        ))}
-      </View>
-    </AuthLayout>
+    />
   );
 }
 
@@ -460,6 +541,30 @@ const makeStyles = (c) =>
     bigSub: { fontSize: 16, color: c.textMuted, marginTop: 10, marginBottom: 28, lineHeight: 22 },
     notNow: { color: c.textMuted, fontSize: 16, fontWeight: '700' },
     guestLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+    guestBtn: {
+      height: 54, borderRadius: 16, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    },
+    guestBtnText: { fontSize: 16.5, fontWeight: '800', color: c.text },
+    changeRow: { alignItems: 'center', paddingVertical: 4 },
+    changeText: { fontSize: 14.5, color: c.textMuted },
+    changeStrong: { color: c.primary, fontWeight: '800' },
+    roleBadge: {
+      alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6,
+      borderRadius: 999, backgroundColor: c.primarySoft, marginBottom: 10,
+    },
+    roleBadgeText: { fontSize: 13.5, fontWeight: '800', color: c.primary },
+    roleCard: {
+      flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: c.surface,
+      borderWidth: 2, borderColor: c.border,
+      shadowColor: c.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 14, elevation: 2,
+    },
+    roleCardOn: { borderColor: c.primary, backgroundColor: c.primaryFaint },
+    roleIcon: { width: 64, height: 64, borderRadius: 18, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
+    roleIconOn: { backgroundColor: c.primary },
+    roleTitle: { fontSize: 19, fontWeight: '800', color: c.text },
+    roleHi: { fontSize: 14, fontWeight: '700', color: c.textMuted, marginTop: 1 },
+    roleText: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 19 },
     guestText: { fontSize: 15, fontWeight: '700', color: c.primary },
     perk: { flex: 1, fontSize: 14.5, fontWeight: '600', color: c.text, lineHeight: 20 },
     perkCard: { backgroundColor: c.primaryFaint, borderRadius: 20, paddingHorizontal: 16, borderWidth: 1, borderColor: c.border },
