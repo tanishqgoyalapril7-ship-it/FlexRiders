@@ -24,6 +24,14 @@ def uploads_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
 
 
+@pytest.fixture
+def location_match(monkeypatch):
+    """Rider-route matching is off by default; these tests keep it working for when it's turned on."""
+    from app.services import offer_service
+
+    monkeypatch.setattr(offer_service, "RIDER_LOCATION_MATCH", True)
+
+
 def photo(seed=None, size=(960, 720), fmt="JPEG") -> bytes:
     """A unique 'camera photo': random blocks, so its perceptual hash differs from every other test's."""
     rnd = random.Random(seed if seed is not None else uuid.uuid4().int)
@@ -75,7 +83,7 @@ def test_offer_settings_and_public_list(client, db_session):
     assert not [o for o in client.get(PUB).json()["offers"] if o["id"] == saved["id"]]  # Switched off: hidden
 
 
-def test_guest_submission_token_and_rider_match(client, db_session):
+def test_guest_submission_token_and_rider_match(client, db_session, location_match):
     admin, cid, [(rider, rider_headers)] = _setup(client, db_session)
     offer = client.put(f"{ADM}/campaigns/{cid}", json=offer_body(), headers=admin).json()["offer"]
     walk = _walk(28.40, n=5, minutes_ago=10)
@@ -122,7 +130,7 @@ def _flags(db_session, public_id):
     return {f["code"] for f in json.loads(sub.flags or "[]")}, sub
 
 
-def test_automatic_checks_flag_but_never_decide(client, db_session):
+def test_automatic_checks_flag_but_never_decide(client, db_session, location_match):
     original = photo(seed=4242)
     first = submit(client, content=original, latitude=28.6, longitude=77.2).json()["submission_id"]
     codes, _ = _flags(db_session, first)
@@ -180,7 +188,7 @@ def _db_id(db_session, public_id):
     return db_session.query(OfferSubmission).filter(OfferSubmission.public_id == public_id).one().id
 
 
-def test_admin_review_approve_and_guest_sees_voucher(client, db_session):
+def test_admin_review_approve_and_guest_sees_voucher(client, db_session, location_match):
     admin, cid, [(rider, rider_headers)] = _setup(client, db_session)
     client.put(f"{ADM}/campaigns/{cid}", json=offer_body(validity_days=15), headers=admin)
     walk = _walk(28.41, n=4, minutes_ago=8)
@@ -375,3 +383,42 @@ def test_simultaneous_redemption_succeeds_once(client, db_session):
     finally:
         first.close()
         second.close()
+
+
+def test_brand_sees_only_its_approved_customer_photos(client, db_session):
+    from app.models.campaign_models import Campaign
+
+    admin, cid, _ = _setup(client, db_session)
+    _, other_cid, _ = _setup(client, db_session)
+    for c in (cid, other_cid):
+        client.put(f"{ADM}/campaigns/{c}", json=offer_body(), headers=admin)
+    db_session.expire_all()
+    brand_a = _brand_login(client, db_session, db_session.get(Campaign, cid).brand_id)
+
+    pending = submit(client).json()  # Not approved yet: never shown to a brand
+    _approved_voucher(client, db_session, admin, cid, name="Priya Nair", phone="9876512399")
+    _approved_voucher(client, db_session, admin, other_cid)
+
+    data = client.get(f"{API}/customer/vouchers/photos", headers=brand_a).json()
+    assert data["total"] == 1
+    p = data["photos"][0]
+    assert p["campaign_id"] == cid and p["customer"] == "Priya" and p["voucher_status"] == "ACTIVE"
+    assert "9876512399" not in str(data) and "latitude" not in p and pending["submission_id"] not in str(data)
+    assert client.get(f"{API}/customer/vouchers/photos?campaign_id={other_cid}", headers=brand_a).json()["total"] == 0
+
+    img = client.get(f"{API}{p['photo_url']}", headers=brand_a)
+    assert img.status_code == 200 and img.headers["content-type"].startswith("image/jpeg")
+    # Another brand's photo, a pending one, and no login all look like a missing photo.
+    other_id = _db_id(db_session, pending["submission_id"])
+    assert client.get(f"{API}/customer/vouchers/photos/{other_id}/image", headers=brand_a).status_code == 404
+    assert client.get(f"{API}{p['photo_url']}").status_code == 401
+
+
+
+def test_location_is_not_used_or_stored_while_matching_is_off(client, db_session):
+    admin, cid, _ = _setup(client, db_session)
+    sent = submit(client, latitude="28.4595", longitude="77.0266", accuracy_m="15").json()
+    db_session.expire_all()
+    sub = db_session.query(OfferSubmission).filter(OfferSubmission.public_id == sent["submission_id"]).one()
+    assert sub.latitude is None and sub.longitude is None and sub.accuracy_m is None
+    assert sub.suggested_rider_id is None and sub.flags is None  # No "no rider nearby" or "no location" flag

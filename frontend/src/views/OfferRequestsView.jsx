@@ -289,9 +289,7 @@ function OfferReview({ id, onClose, onDecided }) {
                     <MapPin size={14} /> {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
                     {item.accuracy_m ? ` (±${Math.round(item.accuracy_m)} m)` : ''}
                   </a>
-                ) : (
-                  <div style={{ color: '#B45309', marginTop: 4 }}>No location shared</div>
-                )}
+                ) : null}
                 {item.brand_hint ? <div style={{ marginTop: 4 }}>Customer says they saw: <strong>{item.brand_hint.brand_name}</strong></div> : null}
               </section>
 
@@ -335,17 +333,19 @@ function OfferReview({ id, onClose, onDecided }) {
                   {item.campaign_choices.length === 0 ? (
                     <div style={{ color: '#B45309' }}>No campaign has its Redeem Offer switched on, so nothing can be approved yet.</div>
                   ) : null}
-                  <label className="form-group">
-                    <span className="form-label">Rider in the photo (optional)</span>
-                    <select className="form-input" value={riderId} onChange={(e) => setRiderId(e.target.value)}>
-                      <option value="">Not sure</option>
-                      {riders.map((n) => (
-                        <option key={`${n.rider.id}-${n.campaign?.id}`} value={n.rider.id}>
-                          {n.rider.name} ({n.rider.code}) · {n.distance_m} m away
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {riders.length ? (
+                    <label className="form-group">
+                      <span className="form-label">Rider in the photo (optional)</span>
+                      <select className="form-input" value={riderId} onChange={(e) => setRiderId(e.target.value)}>
+                        <option value="">Not sure</option>
+                        {riders.map((n) => (
+                          <option key={`${n.rider.id}-${n.campaign?.id}`} value={n.rider.id}>
+                            {n.rider.name} ({n.rider.code}) · {n.distance_m} m away
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                   {error ? <div className="form-error">{error}</div> : null}
                   <div className="request-actions">
                     <button className="btn-primary" disabled={busy} onClick={approve}>

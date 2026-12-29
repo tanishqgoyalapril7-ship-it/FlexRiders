@@ -393,7 +393,7 @@ const ROLES = [
 
 /** "Who are you?": after the language, before the walkthrough. Two big cards; the choice decides which
  * walkthrough and start screen follow, and is remembered for next time. */
-export function RoleChoiceScreen({ initial, onDone, onBack }) {
+export function RoleChoiceScreen({ initial, onDone, onBack, onRedeem }) {
   const s = useStyles(makeWalkStyles);
   const r = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -438,6 +438,18 @@ export function RoleChoiceScreen({ initial, onDone, onBack }) {
               </TouchableOpacity>
             );
           })}
+          {onRedeem ? (
+            <TouchableOpacity style={r.redeemCard} onPress={onRedeem} activeOpacity={0.85} accessibilityRole="button">
+              <View style={r.redeemIcon}>
+                <Ionicons name="ticket" size={30} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={r.redeemTitle}>{t('Redeem Offer')}</Text>
+                <Text style={r.roleText}>{t('Spotted a FlexRiders ad? Get a discount')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
+          ) : null}
         </View>
         <Text style={s.langHint}>{t('You can switch later.')}</Text>
       </View>
@@ -454,7 +466,7 @@ export function RoleChoiceScreen({ initial, onDone, onBack }) {
 /** Start screen after the walkthrough, one per role. Same page as the language and "Who are you?" screens:
  * logo on top, the role's picture in the middle, and the same big buttons at the bottom.
  * Riders: Login, Create account, Look around as guest. Brands: Login, Create brand account. */
-export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChangeRole, onBack }) {
+export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChangeRole, onBack, onRedeem }) {
   const s = useStyles(makeStyles);
   const w = useStyles(makeWalkStyles);
   const { colors } = useTheme();
@@ -502,6 +514,13 @@ export function StartScreen({ role = 'rider', onLogin, onSignup, onGuest, onChan
             {brand ? t('Not a brand?') : t('Not a rider?')} <Text style={s.changeStrong}>{t('Change')}</Text>
           </Text>
         </TouchableOpacity>
+        {onRedeem ? (
+          <TouchableOpacity onPress={onRedeem} style={[s.changeRow, { marginTop: -4 }]} hitSlop={8} accessibilityRole="button">
+            <Text style={s.changeText}>
+              <Ionicons name="ticket-outline" size={14} color="#5B3BE8" /> {t('Spotted a FlexRiders ad?')} <Text style={[s.changeStrong, { color: '#5B3BE8' }]}>{t('Redeem Offer')}</Text>
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
@@ -579,6 +598,9 @@ const makeStyles = (c) =>
     roleIcon: { width: 64, height: 64, borderRadius: 18, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
     roleIconOn: { backgroundColor: c.primary },
     roleTitle: { fontSize: 19, fontWeight: '800', color: c.text },
+    redeemCard: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+    redeemIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: '#6D4AFF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] },
+    redeemTitle: { fontSize: 18, fontWeight: '800', color: '#5B3BE8' },
     roleHi: { fontSize: 14, fontWeight: '700', color: c.textMuted, marginTop: 1 },
     roleText: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 19 },
     guestText: { fontSize: 15, fontWeight: '700', color: c.primary },

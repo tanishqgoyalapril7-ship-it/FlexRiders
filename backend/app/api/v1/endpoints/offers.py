@@ -89,6 +89,8 @@ async def submit(
         latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180)
     ):
         latitude = longitude = accuracy_m = None  # Ignore a half or impossible location rather than fail
+    if not svc.RIDER_LOCATION_MATCH:
+        latitude = longitude = accuracy_m = None  # Location matching is off: don't keep the customer's location
     hint = None
     if offer_id:
         hint = db.get(CampaignOffer, offer_id)
@@ -571,6 +573,54 @@ def brand_redeem(data: RedeemIn, db: Session = Depends(get_db), customer: User =
     log_admin_action(db, customer, "VOUCHER_REDEEMED", "VOUCHER", voucher.code,
                      f"Redeemed by brand #{customer.brand_id}{' at ' + voucher.redeemed_outlet if voucher.redeemed_outlet else ''}")
     return _brand_voucher(voucher, datetime.utcnow())
+
+
+def _brand_photo(sub: OfferSubmission, now: datetime) -> dict:
+    """An approved customer photo, as its brand sees it: first name only, no mobile number, no location."""
+    voucher: Optional[Voucher] = sub.voucher
+    return {
+        "id": sub.id,
+        "submission_id": sub.public_id,
+        "campaign_id": sub.campaign_id,
+        "campaign_name": voucher.campaign.name if voucher and voucher.campaign else None,
+        "customer": (sub.guest_name or "").split(" ")[0] or "Customer",
+        "captured_at": sub.received_at.isoformat() + "Z",
+        "approved_at": sub.reviewed_at.isoformat() + "Z" if sub.reviewed_at else None,
+        "voucher_status": svc.voucher_status(voucher, now) if voucher else None,
+        "photo_url": f"/customer/vouchers/photos/{sub.id}/image",
+    }
+
+
+def _brand_photos_query(db: Session, brand_id: int):
+    return (
+        db.query(OfferSubmission)
+        .join(Campaign, Campaign.id == OfferSubmission.campaign_id)
+        .filter(Campaign.brand_id == brand_id, OfferSubmission.status == SubmissionStatus.APPROVED)
+    )
+
+
+@brand_router.get("/photos")
+def brand_photos(
+    campaign_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    customer: User = Depends(get_current_customer),
+):
+    """Customer photos of this brand's campaigns that the FlexRiders team approved (like riders' photos)."""
+    query = _brand_photos_query(db, customer.brand_id)
+    if campaign_id:
+        query = query.filter(OfferSubmission.campaign_id == campaign_id)
+    now = datetime.utcnow()
+    rows = query.order_by(OfferSubmission.received_at.desc()).limit(300).all()
+    return {"total": len(rows), "photos": [_brand_photo(s, now) for s in rows]}
+
+
+@brand_router.get("/photos/{id}/image")
+def brand_photo_image(id: int, db: Session = Depends(get_db), customer: User = Depends(get_current_customer)):
+    """The date-stamped copy. Another brand's (or an unapproved) photo looks exactly like a missing one."""
+    sub = _brand_photos_query(db, customer.brand_id).filter(OfferSubmission.id == id).first()
+    if not sub:
+        raise HTTPException(status_code=404, detail="Photo not found.")
+    return _image(sub.stamped_path or sub.photo_path)
 
 
 # =========================================================================== admin: cancel a voucher

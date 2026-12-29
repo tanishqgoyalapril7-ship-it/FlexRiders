@@ -36,6 +36,7 @@ import { subscribeSignals } from './src/services/realtime';
 import CustomerApp from './src/screens/customer/CustomerApp';
 import CustomerSignupScreen from './src/screens/customer/CustomerSignupScreen';
 import GuestScreen from './src/screens/GuestScreen';
+import OfferScreen from './src/screens/OfferScreen';
 import PayoutSetupScreen from './src/screens/rider/PayoutSetupScreen';
 
 // Background refresh while the app is open. Rider actions (join, upload, payout…) refresh right away, so this only
@@ -175,6 +176,15 @@ function RiderApp() {
   // Signed-out flow: lang -> role ("Who are you?") -> walk (that role's walkthrough) -> splash (that role's start screen)
   const [introStep, setIntroStep] = useState('role');
   const [startRole, setStartRole] = useState(null);
+  const [offerFrom, setOfferFrom] = useState('splash'); // Where Redeem Offer was opened from: 'intro' or 'splash'
+  const leaveOffer = () => {
+    if (offerFrom === 'intro') {
+      setIntroStep('role');
+      setScreen('intro');
+    } else {
+      setScreen('splash');
+    }
+  };
   const savedRole = useRef(null);
   const chooseRole = (r) => {
     setStartRole(r);
@@ -633,6 +643,10 @@ function RiderApp() {
         setScreen('splash');
         return true;
       }
+      if (screen === 'offer') {
+        leaveOffer();
+        return true;
+      }
       if (screen === 'customer-main') {
         return false;
       }
@@ -646,7 +660,7 @@ function RiderApp() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
     return () => sub.remove();
-  }, [screen, tab, notificationsBack, introStep]);
+  }, [screen, tab, notificationsBack, introStep, offerFrom]);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -797,6 +811,10 @@ function RiderApp() {
         <RoleChoiceScreen
           initial={startRole}
           onBack={() => setIntroStep('lang')}
+          onRedeem={() => {
+            setOfferFrom('intro');
+            setScreen('offer');
+          }}
           onDone={(r) => {
             chooseRole(r);
             setIntroStep('walk');
@@ -833,6 +851,10 @@ function RiderApp() {
           }
           onSignup={startRole === 'brand' ? () => setScreen('customer-signup') : () => openSignup('splash')}
           onGuest={() => setScreen('guest')}
+          onRedeem={() => {
+            setOfferFrom('splash');
+            setScreen('offer');
+          }}
         />
       )}
 
@@ -938,6 +960,10 @@ function RiderApp() {
       )}
 
       {screen === 'post-areas' && <WorkingAreasScreen onSaved={() => setScreen('post-location')} />}
+
+      {screen === 'offer' && (
+        <OfferScreen onBack={leaveOffer} />
+      )}
 
       {screen === 'guest' && (
         <GuestScreen onBack={() => setScreen('splash')} onSignup={() => openSignup('guest')} onLogin={() => { setLoginWithOtp(false); setScreen('login'); }} />

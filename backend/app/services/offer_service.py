@@ -32,6 +32,10 @@ from app.models.offer_models import (
 from app.services.geo_service import IST, bounding_box, haversine_km
 
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
+# Matching a customer's photo location with riders' recorded routes (suggested rider/campaign, "no rider
+# nearby" flag). Off for now: location is neither collected nor stored. Turn on once rider tracking makes
+# the match reliable; the code, columns and tests are kept for that.
+RIDER_LOCATION_MATCH = False
 MIN_PHOTO_SIDE = 480  # px: smaller than this is a thumbnail or screenshot crop, not a camera photo
 PER_NUMBER_PER_DAY = 5
 PER_ADDRESS_PER_HOUR = 15
@@ -287,7 +291,9 @@ def run_checks(db: Session, sub: OfferSubmission) -> None:
         sub.duplicate_of_id = duplicate.id
         text = "Same photo as" if kind == "DUPLICATE_EXACT" else "Looks very similar to"
         flags.append({"code": kind, "text": f"{text} request {duplicate.public_id}."})
-    if sub.latitude is None or sub.longitude is None:
+    if not RIDER_LOCATION_MATCH:
+        pass
+    elif sub.latitude is None or sub.longitude is None:
         flags.append({"code": "NO_LOCATION", "text": "No location was shared, so riders nearby couldn't be checked."})
     else:
         matches = nearby_riders(db, sub.latitude, sub.longitude, sub.received_at)

@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
+import CustomerOffersScreen from './CustomerOffersScreen';
 import CustomerHomeScreen from './CustomerHomeScreen';
 import CustomerCampaignsScreen from './CustomerCampaignsScreen';
 import CustomerCreateWizardScreen from './CustomerCreateWizardScreen';
@@ -205,6 +206,8 @@ export default function CustomerApp({ onLogout }) {
             onProfileChanged={loadData}
           />
         );
+      case 'offers':
+        return <CustomerOffersScreen onBack={() => setTab('home')} />;
       case 'notifications':
         return (
           <CustomerNotificationsScreen
@@ -233,12 +236,13 @@ export default function CustomerApp({ onLogout }) {
               setTab('campaigns');
             }}
             onOpenCampaign={openCampaign}
+            onOpenOffers={() => setTab('offers')}
           />
         );
     }
   };
 
-  const isFullscreenView = ['create', 'campaign-detail', 'notifications'].includes(tab);
+  const isFullscreenView = ['create', 'campaign-detail', 'notifications', 'offers'].includes(tab);
 
   return (
     // The app shell (App.js) already pads the top inset; the tab bar pads the bottom one.

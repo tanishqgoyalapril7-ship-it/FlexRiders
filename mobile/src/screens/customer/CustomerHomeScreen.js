@@ -41,6 +41,7 @@ export default function CustomerHomeScreen({
   unreadCount = 0,
   onOpenNotifications,
   onOpenProfile,
+  onOpenOffers,
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -120,6 +121,19 @@ export default function CustomerHomeScreen({
         </View>
       </TouchableOpacity>
 
+      {onOpenOffers ? (
+        <TouchableOpacity style={styles.offers} activeOpacity={0.88} onPress={onOpenOffers} accessibilityRole="button">
+          <View style={styles.offersIcon}>
+            <Ionicons name="ticket" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.offersTitle}>Customer offers</Text>
+            <Text style={styles.offersSub}>Customer photos of your ads, vouchers and redeem</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+      ) : null}
+
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Overview</Text>
         <TouchableOpacity style={styles.period} onPress={() => setPeriod(period === 'MONTH' ? 'ALL' : 'MONTH')} hitSlop={8}>
@@ -192,6 +206,10 @@ const makeStyles = (c) =>
     glow: { position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.12)' },
     plus: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     createTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '800' },
+    offers: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.border, padding: 14, marginTop: 14 },
+    offersIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: '#6D4AFF', alignItems: 'center', justifyContent: 'center' },
+    offersTitle: { fontSize: 16, fontWeight: '800', color: c.text },
+    offersSub: { fontSize: 12, color: c.textMuted, marginTop: 2 },
     createSub: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 3 },
     megaphone: { transform: [{ rotate: '-18deg' }], opacity: 0.95 },
     sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 },

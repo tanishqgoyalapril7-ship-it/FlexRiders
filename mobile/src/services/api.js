@@ -160,11 +160,12 @@ export const getAuthToken = () => authToken;
  *  { uri, name, type } file parts ("Unsupported FormDataPart implementation"), so files are sent with
  *  React Native's XMLHttpRequest, which reads the file from its uri. Resolves with the JSON reply; rejects
  *  with a readable message (tooLarge for 413, fallback when the server gives no detail). */
-const uploadForm = (path, form, { fallback, tooLarge, timeoutMs = 60000 }) =>
+const uploadForm = (path, form, { fallback, tooLarge, timeoutMs = 60000, headers = null }) =>
   new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_BASE_URL}${path}`);
-    xhr.setRequestHeader('Authorization', `Bearer ${authToken}`);
+    if (headers) Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    else xhr.setRequestHeader('Authorization', `Bearer ${authToken}`);
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.timeout = timeoutMs; // Photo uploads can be slow on mobile data
     xhr.onload = () => {
@@ -438,8 +439,74 @@ export const mobileApi = {
   // Monitoring the brand's own campaigns (the server refuses other brands' campaigns).
   getCustomerCampaignRiders: (id) => authedGet(`/customer/campaigns/${id}/riders`),
   getCustomerCampaignPhotoDays: (id) => authedGet(`/customer/campaigns/${id}/photos`),
+  // Redeem Offer, brand side: customer photos the FlexRiders team approved, and the brand's vouchers.
+  getBrandOfferPhotos: (campaignId) => authedGet(`/customer/vouchers/photos${campaignId ? `?campaign_id=${campaignId}` : ''}`),
+  brandOfferPhotoSource: (photoUrl) => ({ uri: `${API_BASE_URL}${photoUrl}`, headers: { Authorization: `Bearer ${authToken}` } }),
+  getBrandVouchers: (params = '') => authedGet(`/customer/vouchers${params ? '?' + params : ''}`),
+  verifyBrandVoucher: (code) => authedPost('/customer/vouchers/verify', { code }),
+  redeemBrandVoucher: (code, outlet, billAmount) =>
+    authedPost('/customer/vouchers/redeem', { code, outlet: outlet || null, bill_amount: billAmount ? Number(billAmount) : null }),
   getCustomerCampaignPhotos: (id, date) => authedGet(`/customer/campaigns/${id}/photos?date=${date}`),
   getCustomerCampaignMap: (id, date) => authedGet(`/customer/campaigns/${id}/map${date ? `?date=${date}` : ''}`),
   getCustomerRealtime: () => authedGet('/customer/realtime'),
   getGeoDefaults: () => authedGet('/geo/defaults'),
+};
+
+// ---------------------------------------------------------------- Redeem Offer (customers, no login)
+// A customer photographs a FlexRiders rider or auto carrying an ad. The FlexRiders team matches it to the
+// campaign and approves it; the voucher then shows here. The phone keeps a private claim token (never the
+// mobile number) to find its own requests again.
+const OFFER_TOKEN_KEY = 'flexriders.offerToken';
+const OFFER_NAME_KEY = 'flexriders.offerGuest';
+
+const offerGet = async (path, token) => {
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: token ? { 'X-Offer-Token': token } : {} });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(formatError(data, 'Something went wrong. Please try again.'));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+};
+
+export const offerApi = {
+  getToken: () => AsyncStorage.getItem(OFFER_TOKEN_KEY).catch(() => null),
+  // Name and mobile from the last request, to fill the form next time (kept on this phone only).
+  getSavedGuest: async () => {
+    try {
+      return JSON.parse((await AsyncStorage.getItem(OFFER_NAME_KEY)) || 'null');
+    } catch {
+      return null;
+    }
+  },
+  listOffers: () => offerGet('/public/offers'),
+  myRequests: async () => {
+    const token = await AsyncStorage.getItem(OFFER_TOKEN_KEY).catch(() => null);
+    if (!token) return { requests: [] };
+    return offerGet('/public/offers/my', token);
+  },
+  myPhotoSource: (token, submissionId) => ({
+    uri: `${API_BASE_URL}/public/offers/my/${encodeURIComponent(submissionId)}/photo`,
+    headers: { 'X-Offer-Token': token },
+  }),
+  submit: async ({ photo, name, phone, offerId, capturedAt }) => {
+    const token = await AsyncStorage.getItem(OFFER_TOKEN_KEY).catch(() => null);
+    const form = new FormData();
+    form.append('photo', { uri: photo.uri, name: 'offer.jpg', type: 'image/jpeg' });
+    form.append('name', name.trim());
+    form.append('phone', phone.replace(/\D/g, '').slice(-10));
+    form.append('consent', 'true');
+    if (offerId) form.append('offer_id', String(offerId));
+    if (capturedAt) form.append('captured_at', capturedAt);
+    form.append('device_info', `FlexRiders app ${Platform.OS}`);
+    const data = await uploadForm('/public/offers/submissions', form, {
+      fallback: 'Could not send your photo. Please try again.',
+      tooLarge: 'This photo is too large. Please take it again.',
+      headers: token ? { 'X-Offer-Token': token } : {},
+    });
+    if (data.claim_token) await AsyncStorage.setItem(OFFER_TOKEN_KEY, data.claim_token).catch(() => {});
+    await AsyncStorage.setItem(OFFER_NAME_KEY, JSON.stringify({ name: name.trim(), phone })).catch(() => {});
+    return data;
+  },
 };
