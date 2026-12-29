@@ -4,7 +4,7 @@ import { api } from '../services/api';
 import { toast } from './Feedback';
 
 const EMPTY = {
-  enabled: false,
+  enabled: true, // A new offer starts switched on; untick to prepare it without showing it
   title: '',
   description: '',
   discount_type: 'PERCENT',
@@ -64,7 +64,8 @@ export function OfferPanel({ campaign }) {
         settlement_notes: form.settlement_notes || null,
       });
       setIssued(offer.vouchers_issued);
-      toast.success(offer.enabled ? 'Offer saved and switched on.' : 'Offer saved (switched off).');
+      if (offer.enabled) toast.success('Offer saved and switched on. Customers can now claim it in the app.');
+      else toast.info('Offer saved but switched OFF: customers can’t see it and requests can’t be approved. Turn on “Offer is on” to start it.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -94,8 +95,21 @@ export function OfferPanel({ campaign }) {
           offer. Each request is checked by an admin in <strong>Offer Requests</strong>; approved ones become a one-time voucher the brand
           redeems at its outlet. <strong>The discount is given and paid for by the brand.</strong>
         </p>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-          <input type="checkbox" checked={!!form.enabled} onChange={set('enabled')} disabled={ended} /> Offer is on
+        <label
+          style={{
+            display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 10, cursor: ended ? 'default' : 'pointer',
+            border: `2px solid ${form.enabled ? '#16A34A' : '#F59E0B'}`, background: form.enabled ? '#F0FDF4' : '#FFFBEB',
+          }}
+        >
+          <input type="checkbox" checked={!!form.enabled} onChange={set('enabled')} disabled={ended} style={{ width: 20, height: 20 }} />
+          <span>
+            <strong style={{ color: form.enabled ? '#15803D' : '#B45309' }}>{form.enabled ? 'Offer is ON' : 'Offer is OFF'}</strong>
+            <span style={{ display: 'block', fontSize: '0.8rem', color: '#475569' }}>
+              {form.enabled
+                ? 'Shown in the app; requests for this campaign can be approved. Save to apply.'
+                : 'Hidden from customers, and requests can’t be approved. Tick this box, then Save offer.'}
+            </span>
+          </span>
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
           {field('Offer title', <input className="form-input" required maxLength={120} value={form.title} onChange={set('title')} placeholder="10% off your bill" />)}

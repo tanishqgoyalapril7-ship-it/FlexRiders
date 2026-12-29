@@ -331,7 +331,7 @@ function OfferReview({ id, onClose, onDecided }) {
                     </select>
                   </label>
                   {item.campaign_choices.length === 0 ? (
-                    <div style={{ color: '#B45309' }}>No campaign has its Redeem Offer switched on, so nothing can be approved yet.</div>
+                    <div style={{ color: '#B45309' }}>No campaign has its Redeem Offer switched on, so nothing can be approved yet. Open the campaign, tick “Offer is on” in Redeem Offer, and click Save offer.</div>
                   ) : null}
                   {riders.length ? (
                     <label className="form-group">
