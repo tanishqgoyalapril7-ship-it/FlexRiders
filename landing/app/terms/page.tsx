@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
+import ModelCredits from "@/components/ModelCredits";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -92,6 +93,9 @@ export default function TermsPage() {
         <br />
         Email: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
       </p>
+
+      <h2 id="credits" style={h2}>11. 3D model credits</h2>
+      <ModelCredits />
     </LegalPage>
   );
 }

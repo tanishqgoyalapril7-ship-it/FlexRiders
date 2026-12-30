@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LEGAL } from "@/lib/legal";
 import { SERVICES } from "@/lib/services";
-import { footerProduct, site, team } from "@/lib/site";
+import { footerProduct, site } from "@/lib/site";
 import { useContact } from "./Contact";
 import GooglePlayBadge from "./GooglePlayBadge";
 import Logo from "./Logo";
@@ -12,12 +12,6 @@ import s from "./Footer.module.css";
 
 /** Opens the website chat (ChatWidget listens for this event). */
 const openChat = () => window.dispatchEvent(new Event("flexriders:open-chat"));
-
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .map((w) => w[0])
-    .join("");
 
 /** linkBase "/" on other pages, so the homepage section links (#faq, …) point back to the homepage. */
 export default function Footer({ linkBase = "" }: { linkBase?: string }) {
@@ -90,16 +84,13 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
             <h2>Company</h2>
             <ul>
               <li>
-                <a href={`${linkBase}#top`}>About</a>
+                <a href={`${linkBase}#about`}>About us</a>
               </li>
               <li>
                 <button onClick={() => openContact("talk")}>Contact</button>
               </li>
               <li>
                 <button onClick={() => openContact("support")}>Support</button>
-              </li>
-              <li>
-                <a href={site.brandUrl}>Brand login</a>
               </li>
             </ul>
           </div>
@@ -115,29 +106,9 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
               <li>
                 <Link href="/delete-account">Delete account</Link>
               </li>
-              <li>
-                <Link href="/credits">Credits</Link>
-              </li>
             </ul>
           </div>
         </nav>
-      </div>
-
-      <div id="founders" className={`container ${s.team}`} aria-labelledby="founders-title">
-        <h2 id="founders-title">Our team</h2>
-        <ul>
-          {team.map((f) => (
-            <li key={f.name}>
-              <span className={s.initials} aria-hidden="true">
-                {initials(f.name)}
-              </span>
-              <span>
-                <b>{f.name}</b>
-                <em>{f.role}</em>
-              </span>
-            </li>
-          ))}
-        </ul>
       </div>
 
       <div className={`container ${s.bottom}`}>

@@ -10,6 +10,7 @@ import ForBrands from "@/sections/ForBrands";
 import ForCustomers from "@/sections/ForCustomers";
 import Trust from "@/sections/Trust";
 import Proof from "@/sections/Proof";
+import AboutUs from "@/sections/AboutUs";
 import FAQ from "@/sections/FAQ";
 import FinalCTA from "@/sections/FinalCTA";
 
@@ -30,6 +31,7 @@ export default function Home() {
         <ForCustomers />
         <Trust />
         <Proof />
+        <AboutUs />
         <FAQ />
         <FinalCTA />
       </main>

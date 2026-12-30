@@ -3,10 +3,8 @@
 import Image from "next/image";
 import bikeRender from "@/public/images/render/bike.webp";
 import autoRender from "@/public/images/render/auto.webp";
-import { IconArrowRight } from "@/components/Icons";
 import MagneticButton from "@/components/MagneticButton";
 import { Reveal, RevealHeading } from "@/components/Reveal";
-import { site } from "@/lib/site";
 import s from "./ForBrands.module.css";
 
 const checklist = [
@@ -64,9 +62,6 @@ export default function ForBrands() {
             <MagneticButton href="#enquiry" arrow>
               Start a Campaign
             </MagneticButton>
-            <a className={s.login} href={site.brandUrl}>
-              Brand login <IconArrowRight size={14} />
-            </a>
           </div>
         </div>
 

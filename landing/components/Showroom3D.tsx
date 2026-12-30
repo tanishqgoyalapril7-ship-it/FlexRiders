@@ -4,7 +4,7 @@
  * Hero 3D showroom: an auto rickshaw (with a FlexRiders rear ad panel) or a bike on a turntable. It turns
  * slowly by itself, follows a drag, and turns a little further as the page scrolls. three.js is loaded only
  * after the page has painted, rendering pauses while the hero is off screen or the tab is hidden, and a photo
- * is shown instead where WebGL isn't available. Models: CC BY 4.0 (credited in the footer), compressed for
+ * is shown instead where WebGL isn't available. Models: CC BY 4.0 (credited at the end of the Terms page and at /credits), compressed for
  * the web (meshopt geometry, WebP textures).
  */
 import { useEffect, useRef, useState } from "react";

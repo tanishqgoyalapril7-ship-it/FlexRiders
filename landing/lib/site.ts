@@ -32,10 +32,11 @@ export const navLinks: NavLink[] = [
   { label: "For Riders", href: "#riders" },
   { label: "For Customers", href: "#customers" },
   { label: "How It Works", href: "#how-it-works" },
+  { label: "About", href: "#about" },
 ];
 
 export const footerProduct: NavLink[] = [
-  ...navLinks,
+  ...navLinks.filter((l) => l.href !== "#about"), // "About us" sits under Company
   { label: "Trust & Operations", href: "#operations" },
   { label: "FAQ", href: "#faq" },
 ];
@@ -46,5 +47,5 @@ export const founders = [
   { name: "Tanishq Goyal", role: "Co-founder & CTO" },
 ];
 
-/** Everyone shown under "Our team" in the footer: the founders, then the rest of the leadership. */
+/** Everyone shown under "Meet the Minds" in About Us: the founders, then the rest of the leadership. */
 export const team = [...founders, { name: "Altaf", role: "COO" }];

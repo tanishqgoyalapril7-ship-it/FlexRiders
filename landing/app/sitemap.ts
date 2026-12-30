@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: site.url, lastModified, changeFrequency: "weekly", priority: 1 },
     ...SERVICES.map((sv) => ({ url: `${site.url}/${sv.slug}`, lastModified, changeFrequency: "monthly" as const, priority: 0.8 })),
-    ...["/privacy", "/terms", "/delete-account", "/credits"].map((p) => ({
+    ...["/privacy", "/terms", "/delete-account"].map((p) => ({
       url: `${site.url}${p}`,
       lastModified,
       changeFrequency: "monthly" as const,
