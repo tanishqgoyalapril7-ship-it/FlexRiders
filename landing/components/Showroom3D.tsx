@@ -13,9 +13,10 @@ import s from "./Showroom3D.module.css";
 
 type Kind = "auto" | "bike";
 
-const MODELS: Record<Kind, { url: string; length: number; flip: boolean; label: string }> = {
-  auto: { url: "/models/auto.glb", length: 2.75, flip: false, label: "Auto rickshaw" },
-  bike: { url: "/models/bike.glb", length: 2.6, flip: true, label: "Bike" },
+// sink: the auto model has a stray part at ground level, so its wheels sit this far above the floor; lowered to fix.
+const MODELS: Record<Kind, { url: string; length: number; flip: boolean; label: string; sink: number }> = {
+  auto: { url: "/models/auto.glb", length: 2.75, flip: false, label: "Auto rickshaw", sink: 0.405 },
+  bike: { url: "/models/bike.glb", length: 2.6, flip: true, label: "Bike", sink: 0 },
 
 };
 
@@ -31,12 +32,13 @@ function webglAvailable() {
 }
 
 /** Panel colours a visitor can try (gradient from, to). */
+/** Brand accents a visitor can try: the flex stripes and second line (from, to), and the jacket print. */
 const PANEL_COLORS = [
-  { name: "Blue", from: "#0048b8", to: "#20a0f8" },
-  { name: "Red", from: "#a50e16", to: "#f04438" },
-  { name: "Black", from: "#0b0b0c", to: "#3a3b3f" },
-  { name: "Green", from: "#0a5c33", to: "#1fb45a" },
-  { name: "Orange", from: "#b93a06", to: "#fb923c" },
+  { name: "Blue", from: "#0058c8", to: "#1e88ff", print: "#e2b34f" },
+  { name: "Red", from: "#b3121b", to: "#f04438", print: "#f04438" },
+  { name: "White", from: "#9aa3b2", to: "#ffffff", print: "#ffffff" },
+  { name: "Green", from: "#0a7a3f", to: "#22c55e", print: "#22c55e" },
+  { name: "Orange", from: "#c2410c", to: "#fb923c", print: "#fb923c" },
 ] as const;
 type Brand = { name: string; color: number };
 
@@ -59,85 +61,150 @@ function fitName(g: CanvasRenderingContext2D, name: string, maxW: number, maxH: 
   return best;
 }
 
-/** The printed rear panel: what a brand's flex looks like on the vehicle. Redrawn as a visitor types. */
-function drawPanel(c: HTMLCanvasElement, mark: HTMLImageElement | null, brand: Brand) {
+const FONT = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+
+/** Diagonal accent stripes across one corner of the flex (like a printed banner). dir 1: top-left, -1: bottom-right. */
+function stripes(g: CanvasRenderingContext2D, w: number, h: number, dir: 1 | -1, from: string, to: string) {
+  const bands: [number, number, string][] = [
+    [120, 200, to],
+    [228, 258, from],
+    [282, 298, to],
+  ];
+  for (const [a, b, c] of bands) {
+    const pts = [[a, 0], [b, 0], [0, b], [0, a]].map(([x, y]) => (dir === 1 ? [x, y] : [w - x, h - y]));
+    g.fillStyle = c;
+    g.beginPath();
+    pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  }
+}
+
+/** The printed rear flex: dark banner, accent corner stripes, the brand name and eyelets (only the brand, no FlexRiders logo). */
+function drawPanel(c: HTMLCanvasElement, brand: Brand) {
   c.width = 1600;
   c.height = 900;
   const g = c.getContext("2d")!;
   const col = PANEL_COLORS[brand.color] ?? PANEL_COLORS[0];
   const bg = g.createLinearGradient(0, 0, 1600, 900);
-  bg.addColorStop(0, col.from);
-  bg.addColorStop(1, col.to);
+  bg.addColorStop(0, "#06090f");
+  bg.addColorStop(1, "#111a2c");
   g.fillStyle = bg;
   g.fillRect(0, 0, 1600, 900);
-  g.globalAlpha = 0.12;
-  g.fillStyle = "#ffffff";
-  g.beginPath();
-  g.arc(1420, 120, 420, 0, Math.PI * 2);
-  g.fill();
-  g.globalAlpha = 1;
-  g.fillStyle = "#ffffff";
+  stripes(g, 1600, 900, 1, col.from, col.to);
+  stripes(g, 1600, 900, -1, col.from, col.to);
+
   g.textBaseline = "alphabetic";
-  const name = brand.name.trim().toUpperCase();
+  const name = brand.name.trim();
+  let lines: string[];
+  let size: number;
   if (!name) {
-    g.font = "800 230px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-    g.fillText("YOUR", 110, 380);
-    g.fillText("BRAND", 110, 600);
-    g.font = "700 92px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-    g.fillStyle = "rgba(255,255,255,0.86)";
-    g.fillText("HERE", 120, 735);
+    lines = ["Your", "Brand"];
+    size = 250;
   } else {
-    const { lines, size } = fitName(g, name, 1380, 560);
-    g.font = `800 ${size}px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
-    const lh = size * 1.02;
-    const top = 420 - (lh * lines.length) / 2 + size * 0.78;
-    lines.forEach((l, i) => g.fillText(l, 110, top + i * lh));
+    ({ lines, size } = fitName(g, name, 1150, 520));
   }
-  if (mark) g.drawImage(mark, 1240, 640, 230, 230 * (mark.height / mark.width || 1));
-  g.strokeStyle = "rgba(255,255,255,0.9)";
-  g.lineWidth = 14;
-  g.strokeRect(30, 30, 1540, 840);
+  g.font = `800 ${size}px ${FONT}`;
+  const lh = size * 1.0;
+  const top = 470 - (lh * lines.length) / 2 + size * 0.8;
+  lines.forEach((l, i) => {
+    g.fillStyle = i === 0 && lines.length > 1 ? "#ffffff" : lines.length > 1 ? col.to : "#ffffff";
+    g.fillText(l, 170, top + i * lh);
+  });
+  // Brush underline in the accent colour
+  const lastW = g.measureText(lines[lines.length - 1]).width;
+  const uy = Math.min(820, top + (lines.length - 1) * lh + size * 0.2);
+  g.strokeStyle = col.to;
+  g.lineCap = "round";
+  g.lineWidth = 16;
+  g.beginPath();
+  g.moveTo(150, uy + 18);
+  g.quadraticCurveTo(170 + lastW * 0.5, uy - 14, 190 + lastW * 1.02, uy + 2);
+  g.stroke();
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(230, uy + 38);
+  g.quadraticCurveTo(170 + lastW * 0.55, uy + 14, 150 + lastW * 0.95, uy + 24);
+  g.stroke();
+
+  // Eyelets
+  for (const [x, y] of [[40, 40], [1560, 40], [40, 860], [1560, 860], [800, 40], [800, 860]]) {
+    g.fillStyle = "#c9ced6";
+    g.beginPath();
+    g.arc(x, y, 16, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#1a1f29";
+    g.beginPath();
+    g.arc(x, y, 8, 0, Math.PI * 2);
+    g.fill();
+  }
   return c;
 }
 
-/** Prepared once per rider: the hoodie's own shading (folds), and the print layer on its chest and back. */
+/** Prepared once per rider: the jacket's own shading (folds), and the print layers on its chest and back. */
 type Shirt = {
   canvas: HTMLCanvasElement;
   shade: Float32Array; // 0..1 per pixel, from the original texture
   w: number;
   h: number;
-  print: HTMLCanvasElement;
+  print: HTMLCanvasElement; // chest: brand name on one side, round badge on the other
+  back: HTMLCanvasElement; // back: the brand name, large
 };
 
-/** Repaints the rider's hoodie in the brand colour and prints the brand name on the chest and back layer. */
+/** Repaints the rider's top as a black winter jacket and prints the brand on the chest and back. */
 function paintShirt(sh: Shirt, brand: Brand) {
   const g = sh.canvas.getContext("2d")!;
   const col = PANEL_COLORS[brand.color] ?? PANEL_COLORS[0];
-  const [r1, g1, b1] = [1, 3, 5].map((i) => parseInt(col.to.slice(i, i + 2), 16));
-  const [r0, g0, b0] = [1, 3, 5].map((i) => parseInt(col.from.slice(i, i + 2), 16));
   const img = g.createImageData(sh.w, sh.h);
   const d = img.data;
   for (let i = 0, p = 0; i < sh.shade.length; i++, p += 4) {
     const k = sh.shade[i];
-    // Mix of the two brand tones by the fabric's shading keeps the folds
-    d[p] = r0 + (r1 - r0) * k;
-    d[p + 1] = g0 + (g1 - g0) * k;
-    d[p + 2] = b0 + (b1 - b0) * k;
+    // Near-black fabric; the original shading keeps the folds visible
+    d[p] = 6 + 30 * k;
+    d[p + 1] = 7 + 32 * k;
+    d[p + 2] = 10 + 38 * k;
     d[p + 3] = 255;
   }
   g.putImageData(img, 0, 0);
 
+  const name = brand.name.trim() || "Your Brand";
+  // Chest: name on the left, badge on the right
   const pc = sh.print;
   const q = pc.getContext("2d")!;
   q.clearRect(0, 0, pc.width, pc.height);
-  const name = brand.name.trim().toUpperCase() || "YOUR BRAND";
-  const { lines, size } = fitName(q, name, pc.width * 0.92, pc.height * 0.9);
-  q.font = `800 ${size}px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
-  q.fillStyle = "rgba(255,255,255,0.96)";
   q.textAlign = "center";
   q.textBaseline = "middle";
-  const lh = size * 1.02;
-  lines.forEach((l, i) => q.fillText(l, pc.width / 2, pc.height / 2 + (i - (lines.length - 1) / 2) * lh));
+  const chest = fitName(q, name, 440, 300);
+  q.font = `italic 800 ${chest.size}px ${FONT}`;
+  q.fillStyle = col.print;
+  chest.lines.forEach((l, i) => q.fillText(l, 260, 360 + (i - (chest.lines.length - 1) / 2) * chest.size * 1.02));
+  q.beginPath();
+  q.arc(770, 360, 160, 0, Math.PI * 2);
+  q.fillStyle = "#11151d";
+  q.fill();
+  q.lineWidth = 16;
+  q.strokeStyle = col.print;
+  q.stroke();
+  q.lineWidth = 3;
+  q.beginPath();
+  q.arc(770, 360, 132, 0, Math.PI * 2);
+  q.stroke();
+  // Badge: the brand's initials (the jacket carries only the brand)
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "B";
+  q.fillStyle = col.print;
+  q.font = `800 ${initials.length > 1 ? 120 : 150}px ${FONT}`;
+  q.fillText(initials, 770, 368);
+
+  // Back: the brand name, large
+  const bc = sh.back;
+  const b = bc.getContext("2d")!;
+  b.clearRect(0, 0, bc.width, bc.height);
+  b.textAlign = "center";
+  b.textBaseline = "middle";
+  const big = fitName(b, name.toUpperCase(), bc.width * 0.9, bc.height * 0.8);
+  b.font = `800 ${big.size}px ${FONT}`;
+  b.fillStyle = col.print;
+  big.lines.forEach((l, i) => b.fillText(l, bc.width / 2, bc.height / 2 + (i - (big.lines.length - 1) / 2) * big.size * 1.02));
 }
 
 export default function Showroom3D() {
@@ -260,12 +327,6 @@ export default function Showroom3D() {
       let shirtTex: T3.CanvasTexture | null = null;
       let printTex: T3.CanvasTexture | null = null;
       let brandNow: Brand = brandRef.current;
-      const mark = await new Promise<HTMLImageElement | null>((resolve) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = "/images/fr-mark-light.png";
-      });
       const loaded: Partial<Record<Kind, { group: T3.Group; anchor: T3.Object3D | null }>> = {};
 
       /** Showroom finish: painted bodywork gets a clear lacquer coat, rims become polished metal, glass
@@ -317,7 +378,7 @@ export default function Showroom3D() {
         root.updateMatrixWorld(true);
         box = new THREE.Box3().setFromObject(root);
         const c = box.getCenter(new THREE.Vector3());
-        root.position.set(-c.x, -box.min.y, -c.z);
+        root.position.set(-c.x, -box.min.y - MODELS[k].sink, -c.z);
         root.traverse((o) => {
           const m = o as T3.Mesh;
           if (m.isMesh) {
@@ -337,7 +398,7 @@ export default function Showroom3D() {
         const size = box.getSize(new THREE.Vector3());
         const width = size.x * 0.8;
         const height = width / 1.78;
-        const y = size.y * 0.62;
+        const y = box.min.y + size.y * 0.62;
         const meshes: T3.Object3D[] = [];
         holder.traverse((o) => (o as T3.Mesh).isMesh && meshes.push(o));
         const ray = new THREE.Raycaster();
@@ -349,7 +410,7 @@ export default function Showroom3D() {
             if (h) rear = Math.min(rear, h.point.z);
           }
         }
-        const tex = new THREE.CanvasTexture(drawPanel(panelCanvas, mark, brandNow));
+        const tex = new THREE.CanvasTexture(drawPanel(panelCanvas, brandNow));
         panelTex = tex;
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -433,7 +494,10 @@ export default function Showroom3D() {
             const print = document.createElement("canvas");
             print.width = 1024;
             print.height = 760;
-            shirt = { canvas: c, shade, w, h, print };
+            const backPrint = document.createElement("canvas");
+            backPrint.width = 1024;
+            backPrint.height = 760;
+            shirt = { canvas: c, shade, w, h, print, back: backPrint };
             paintShirt(shirt, brandNow);
             if (Number.isFinite(front) && Number.isFinite(back)) {
               // A thin curved layer just over the fabric, front and back
@@ -658,7 +722,7 @@ export default function Showroom3D() {
         brand: (b) => {
           brandNow = b;
           if (panelTex) {
-            drawPanel(panelCanvas, mark, b);
+            drawPanel(panelCanvas, b);
             panelTex.needsUpdate = true;
           }
           if (shirt && shirtTex) {
