@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { mobileApi } from '../../services/api';
+import { API_BASE_URL, getAuthToken, mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { Badge, Button, Card, Empty, Field, Header, KeyboardView, Segmented } from '../../components/ds';
 
@@ -23,6 +23,41 @@ const when = (iso) => {
     return iso.slice(0, 16).replace('T', ' ');
   }
 };
+
+// Customer photos are private, so the request needs the brand's login. Android (new architecture) can drop
+// <Image source={{ headers }}>, which leaves the tile empty, so fetch the photo ourselves and show it as data.
+function PrivatePhoto({ url, style, resizeMode }) {
+  const [uri, setUri] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setUri(null);
+    setFailed(false);
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}${url}`, { headers: { Authorization: `Bearer ${getAuthToken()}` } });
+        if (!res.ok) throw new Error(String(res.status));
+        const blob = await res.blob();
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        if (alive) setUri(data);
+      } catch {
+        if (alive) setFailed(true);
+      }
+    })();
+    return () => { alive = false; };
+  }, [url]);
+  if (uri) return <Image source={{ uri }} style={style} resizeMode={resizeMode} />;
+  return (
+    <View style={[style, { alignItems: 'center', justifyContent: 'center' }]}>
+      {failed ? <Ionicons name="image-outline" size={28} color="#94a3b8" /> : <ActivityIndicator color="#94a3b8" />}
+    </View>
+  );
+}
 
 export default function CustomerOffersScreen({ onBack, campaignId = null }) {
   const s = useStyles(makeStyles);
@@ -154,7 +189,7 @@ export default function CustomerOffersScreen({ onBack, campaignId = null }) {
             <View style={s.grid}>
               {photos.map((p) => (
                 <TouchableOpacity key={p.id} style={s.tile} onPress={() => setOpen(p)} activeOpacity={0.85}>
-                  <Image source={mobileApi.brandOfferPhotoSource(p.photo_url)} style={s.tileImg} />
+                  <PrivatePhoto url={p.photo_url} style={s.tileImg} />
                   <View style={s.tileFoot}>
                     <Text style={s.tileName} numberOfLines={1}>{p.customer}</Text>
                     <Text style={s.tileWhen} numberOfLines={1}>{when(p.captured_at)}</Text>
@@ -222,7 +257,7 @@ export default function CustomerOffersScreen({ onBack, campaignId = null }) {
         <TouchableOpacity style={s.viewer} activeOpacity={1} onPress={() => setOpen(null)}>
           {open ? (
             <>
-              <Image source={mobileApi.brandOfferPhotoSource(open.photo_url)} style={s.viewerImg} resizeMode="contain" />
+              <PrivatePhoto url={open.photo_url} style={s.viewerImg} resizeMode="contain" />
               <Text style={s.viewerText}>
                 {open.customer} · {open.campaign_name} · {when(open.captured_at)}
               </Text>

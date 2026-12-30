@@ -550,11 +550,74 @@ const fmtStamp = (iso) => (iso ? `${fmtDate(iso)}, ${fmtTime(iso)}` : '–');
 
 /** Redeem Offer vouchers for this brand: customers who photographed its riders and were approved by
  *  FlexRiders. Outlet staff check a code here and mark it redeemed (once; the server enforces it). */
+/** A private customer photo: fetched with the brand's login (the image URL alone shows nothing). */
+function PrivateImage({ url, token, alt }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let objectUrl = '';
+    let live = true;
+    fetch(`${API}${url}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (blob && live) {
+          objectUrl = URL.createObjectURL(blob);
+          setSrc(objectUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, token]);
+  return src ? (
+    <a href={src} target="_blank" rel="noreferrer">
+      <img src={src} alt={alt} />
+    </a>
+  ) : (
+    <div style={{ aspectRatio: '1', background: '#EEF2F7', borderRadius: 8 }} />
+  );
+}
+
+/** Customer photos of this brand's ads that FlexRiders approved (first name only, like riders' photos). */
+function CustomerPhotos({ token, onSignedOut, version }) {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    brandGet('/customer/vouchers/photos', token)
+      .then(setData)
+      .catch((err) => (err instanceof SignedOut ? onSignedOut() : setData({ photos: [] })));
+  }, [token, onSignedOut, version]);
+  return (
+    <section className="pub-section">
+      <h2>Customer photos</h2>
+      {!data ? (
+        <p className="pub-muted">Loading photos…</p>
+      ) : !data.photos.length ? (
+        <p className="pub-muted">When customers photograph your ad on a FlexRiders rider or auto and our team approves it, the photo shows here.</p>
+      ) : (
+        <div className="pub-photos">
+          {data.photos.map((p) => (
+            <figure key={p.id}>
+              <PrivateImage url={p.photo_url} token={token} alt={`${p.customer} · ${p.campaign_name || ''}`} />
+              <figcaption>
+                {p.customer} · {fmtStamp(p.captured_at)}
+                {p.voucher_status ? ` · ${VOUCHER_LABEL[p.voucher_status] || p.voucher_status}` : ''}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function VouchersView({ token, onSignedOut }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
+  const [version, setVersion] = useState(0);
   const load = useCallback(() => {
+    setVersion((v) => v + 1);
     brandGet(`/customer/vouchers?status=${filter}`, token)
       .then(setData)
       .catch((err) => (err instanceof SignedOut ? onSignedOut() : setError(err.message)));
@@ -575,6 +638,8 @@ function VouchersView({ token, onSignedOut }) {
       </p>
 
       <RedeemBox token={token} onSignedOut={onSignedOut} onRedeemed={load} />
+
+      <CustomerPhotos token={token} onSignedOut={onSignedOut} version={version} />
 
       {error ? <p className="bp-error">{error}</p> : null}
       {!data ? (
