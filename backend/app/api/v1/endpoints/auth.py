@@ -19,7 +19,9 @@ def login(request: LoginRequest, http: Request, db: Session = Depends(get_db)):
     from app.api.v1.endpoints.password import _client
     from app.services import login_guard
 
-    ident = request.phone.strip()
+    ident = (request.phone or request.email or "").strip()
+    if not ident:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter your mobile number or email.")
     client = _client(http)
     if login_guard.blocked(db, ident, client):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,

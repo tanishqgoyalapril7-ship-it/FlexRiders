@@ -281,3 +281,20 @@ def test_brand_support_reaches_admin_inbox_and_only_its_own_brand(client, db_ses
     assert client.post(f"{B}/conversations", json={"subject": "x", "message": "y", "campaign_id": 999999}, headers=bh).status_code == 400
     _, rh = _rider(client)
     assert client.get(f"{B}/conversations", headers=rh).status_code in (400, 403)
+
+
+def test_brand_can_log_in_with_email_sent_as_email_field(client, db_session):
+    """The brand app and brand website send {"email": ...}; it used to fail with 422."""
+    from app.core.security import get_password_hash
+    from app.models.all_models import Brand, User
+
+    brand = Brand(name="Email Login Brand")
+    db_session.add(brand)
+    db_session.commit()
+    email = f"brand{uuid.uuid4().hex[:8]}@example.com"
+    db_session.add(User(email=email, phone="+919" + str(uuid.uuid4().int)[:9], hashed_password=get_password_hash("brandPass1"), role="CUSTOMER", brand_id=brand.id))
+    db_session.commit()
+    ok = client.post(f"{API}/auth/login", json={"email": email.upper(), "password": "brandPass1", "role_requested": "CUSTOMER"})
+    assert ok.status_code == 200, ok.text
+    assert client.post(f"{API}/auth/login", json={"email": email, "password": "wrong"}).status_code == 401
+    assert client.post(f"{API}/auth/login", json={"password": "brandPass1"}).status_code == 400

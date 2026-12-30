@@ -28,7 +28,8 @@ class TokenPayload(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    phone: str
+    phone: Optional[str] = None  # Mobile number, or an email address (older clients send it here)
+    email: Optional[str] = None  # The brand app and brand website send email logins in this field
     password: Optional[str] = None
     role_requested: Optional[str] = None  # ADMIN, RIDER
 
