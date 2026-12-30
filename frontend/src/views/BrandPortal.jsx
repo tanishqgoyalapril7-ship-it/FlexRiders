@@ -2,7 +2,7 @@ import logoDark from '../assets/fr-mark-dark.png';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowLeft, CalendarDays, Camera, Hash, IndianRupee, LogOut, MapPin, Ticket, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Camera, Hash, IndianRupee, LifeBuoy, LogOut, MapPin, Send, Ticket, Users } from 'lucide-react';
 import { subscribeSignals } from '../services/realtime';
 import { phoneOrEmail } from '../phone';
 
@@ -82,6 +82,7 @@ export default function BrandPortal() {
   }, []);
   const campaignId = Number((path.match(/^\/brand\/campaign\/(\d+)/) || [])[1]) || null;
   const vouchers = /^\/brand\/vouchers\/?$/.test(path);
+  const support = /^\/brand\/support\/?$/.test(path);
 
   return (
     <div className="pub-page">
@@ -101,6 +102,8 @@ export default function BrandPortal() {
             setToken(t);
           }}
         />
+      ) : support ? (
+        <SupportPage token={token} onSignedOut={logout} />
       ) : vouchers ? (
         <VouchersView token={token} onSignedOut={logout} />
       ) : campaignId ? (
@@ -200,6 +203,9 @@ function CampaignList({ token, onSignedOut }) {
         <h1 className="pub-title" style={{ flex: 1 }}>Your campaigns</h1>
         <button className="bp-link" onClick={() => go('/brand/vouchers')}>
           <Ticket size={15} /> Vouchers
+        </button>
+        <button className="bp-link" onClick={() => go('/brand/support')}>
+          <LifeBuoy size={15} /> Help & Support
         </button>
       </div>
       {!rows.length ? <p className="pub-muted">No campaigns yet. Create one in the FlexRiders brand app.</p> : null}
@@ -825,5 +831,283 @@ function RedeemBox({ token, onSignedOut, onRedeemed }) {
         </div>
       ) : null}
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ Help & Support
+// The same chat as the brand app: conversations land in the FlexRiders admin dashboard (Support), and
+// replies arrive here live.
+const SUPPORT = '/customer/support';
+const SUPPORT_LABEL = { WAITING_FOR_ADMIN: 'Waiting for support', WAITING_FOR_RIDER: 'Support replied', OPEN: 'Open', RESOLVED: 'Resolved', CLOSED: 'Closed' };
+const SUPPORT_TONE = { WAITING_FOR_ADMIN: 'bp-pill-wait', WAITING_FOR_RIDER: 'pub-pill-open', OPEN: 'pub-pill-open', RESOLVED: 'pub-pill-live' };
+const SUPPORT_TOPICS = ['Campaign & Riders', 'Billing & Invoices', 'Offers & Vouchers', 'Account & Login', 'Website & Technical Issues'];
+
+function SupportPage({ token, onSignedOut }) {
+  const [rows, setRows] = useState(null);
+  const [openId, setOpenId] = useState(null);
+  const [composing, setComposing] = useState(null); // { subject } while writing a new conversation
+  const [tick, setTick] = useState(0); // Bumped by a realtime signal so the open chat refetches
+  const [error, setError] = useState('');
+  const fail = useCallback((err) => (err instanceof SignedOut ? onSignedOut() : setError(err.message)), [onSignedOut]);
+  const load = useCallback(() => {
+    brandGet(`${SUPPORT}/conversations`, token).then((res) => setRows(res.conversations)).catch(fail);
+  }, [token, fail]);
+  useEffect(load, [load]);
+
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    let stop = () => {};
+    let cancelled = false;
+    brandGet(`${SUPPORT}/realtime`, token)
+      .then((config) => {
+        if (!cancelled) stop = subscribeSignals(config, () => {
+          loadRef.current();
+          setTick((n) => n + 1);
+        });
+      })
+      .catch(() => {});
+    const onFocus = () => loadRef.current();
+    window.addEventListener('focus', onFocus);
+    const slow = setInterval(() => document.visibilityState === 'visible' && loadRef.current(), 60000);
+    return () => {
+      cancelled = true;
+      stop();
+      window.removeEventListener('focus', onFocus);
+      clearInterval(slow);
+    };
+  }, [token]);
+
+  const back = () => {
+    setOpenId(null);
+    setComposing(null);
+    setError('');
+    load();
+  };
+
+  if (openId) return <SupportThread id={openId} token={token} tick={tick} onBack={back} onSignedOut={onSignedOut} />;
+  if (composing)
+    return (
+      <NewSupportConversation
+        token={token}
+        initialSubject={composing.subject}
+        onBack={back}
+        onSignedOut={onSignedOut}
+        onCreated={(c) => {
+          setComposing(null);
+          setOpenId(c.id);
+        }}
+      />
+    );
+
+  return (
+    <main className="pub-card">
+      <button className="bp-link" onClick={() => go('/brand')}>
+        <ArrowLeft size={15} /> All campaigns
+      </button>
+      <h1 className="pub-title">Help & Support</h1>
+      <p className="pub-muted">Message the FlexRiders team. Replies appear here and in the FlexRiders brand app.</p>
+      <button className="pub-cta bp-submit" style={{ alignSelf: 'flex-start' }} onClick={() => setComposing({ subject: '' })}>
+        Start a new conversation
+      </button>
+      {error ? <p className="bp-error">{error}</p> : null}
+
+      <section className="pub-section">
+        <h2>Your conversations</h2>
+        {!rows ? (
+          <p className="pub-muted">Loading…</p>
+        ) : !rows.length ? (
+          <p className="pub-muted">No conversations yet. Start one and our team will reply here.</p>
+        ) : (
+          <div className="bp-list">
+            {rows.map((c) => (
+              <button key={c.id} className="bp-row" onClick={() => setOpenId(c.id)}>
+                <span className="bp-row-main">
+                  <strong>{c.subject}</strong>
+                  {c.campaign_name ? <span className="pub-muted bp-row-meta">Campaign: {c.campaign_name}</span> : null}
+                  <span className="pub-muted bp-row-meta">{c.last_message_preview}</span>
+                  <span className="pub-muted bp-row-meta">{fmtStamp(c.last_message_at || c.updated_at)}</span>
+                </span>
+                {c.unread ? <span className="pub-pill pub-pill-live">{c.unread} new</span> : null}
+                <span className={`pub-pill ${SUPPORT_TONE[c.status] || ''}`}>{SUPPORT_LABEL[c.status] || c.status_label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="pub-section">
+        <h2>Common topics</h2>
+        <div className="bp-chips" style={{ flexWrap: 'wrap' }}>
+          {SUPPORT_TOPICS.map((topic) => (
+            <button key={topic} onClick={() => setComposing({ subject: topic })}>
+              {topic}
+            </button>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function NewSupportConversation({ token, initialSubject, onBack, onCreated, onSignedOut }) {
+  const [subject, setSubject] = useState(initialSubject || '');
+  const [message, setMessage] = useState('');
+  const [campaignId, setCampaignId] = useState('');
+  const [campaigns, setCampaigns] = useState([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    brandGet(`${SUPPORT}/campaign-options`, token).then(setCampaigns).catch(() => {});
+  }, [token]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!subject.trim() || !message.trim()) return setError('Please enter a subject and your message.');
+    setBusy(true);
+    setError('');
+    try {
+      onCreated(await brandPost(`${SUPPORT}/conversations`, token, { subject: subject.trim(), message: message.trim(), campaign_id: campaignId ? Number(campaignId) : null }));
+    } catch (err) {
+      if (err instanceof SignedOut) onSignedOut();
+      else setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="pub-card">
+      <button className="bp-link" onClick={onBack}>
+        <ArrowLeft size={15} /> Help & Support
+      </button>
+      <h1 className="pub-title">New conversation</h1>
+      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <label className="bp-label">
+          How can we help?
+          <input className="bp-input" value={subject} maxLength={150} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" />
+        </label>
+        {campaigns.length ? (
+          <label className="bp-label">
+            Related campaign (optional)
+            <select className="bp-input" value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
+              <option value="">None</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className="bp-label">
+          Message
+          <textarea className="bp-input" rows={5} value={message} maxLength={2000} onChange={(e) => setMessage(e.target.value)} placeholder="Describe your question or problem" />
+        </label>
+        {error ? <p className="bp-error">{error}</p> : null}
+        <button className="pub-cta bp-submit" type="submit" disabled={busy} style={{ alignSelf: 'flex-start' }}>
+          {busy ? 'Sending…' : 'Send to Support'}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function SupportThread({ id, token, tick, onBack, onSignedOut }) {
+  const [conv, setConv] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const bottomRef = useRef(null);
+
+  const refresh = useCallback(() => {
+    brandGet(`${SUPPORT}/conversations/${id}/messages?limit=100`, token)
+      .then((res) => {
+        setConv(res.conversation);
+        setMessages(res.messages);
+        if (res.conversation.unread) brandPost(`${SUPPORT}/conversations/${id}/read`, token, {}).catch(() => {});
+      })
+      .catch((err) => (err instanceof SignedOut ? onSignedOut() : setError(err.message)));
+  }, [id, token, onSignedOut]);
+  useEffect(refresh, [refresh, tick]);
+  useEffect(() => {
+    if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'nearest' });
+  }, [messages.length]);
+
+  const closed = conv && conv.status === 'CLOSED';
+  const send = async (e) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || closed) return;
+    setSending(true);
+    setError('');
+    try {
+      const res = await brandPost(`${SUPPORT}/conversations/${id}/messages`, token, { message: text });
+      setDraft('');
+      setConv(res.conversation);
+      setMessages((prev) => [...prev, res.message]);
+    } catch (err) {
+      if (err instanceof SignedOut) onSignedOut();
+      else setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <main className="pub-card">
+      <button className="bp-link" onClick={onBack}>
+        <ArrowLeft size={15} /> Help & Support
+      </button>
+      {!conv ? (
+        <p className="pub-muted">{error || 'Loading…'}</p>
+      ) : (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 className="pub-title" style={{ flex: 1 }}>{conv.subject}</h1>
+            <span className={`pub-pill ${SUPPORT_TONE[conv.status] || ''}`}>{SUPPORT_LABEL[conv.status] || conv.status_label}</span>
+          </div>
+          {conv.campaign_name ? <p className="pub-muted" style={{ margin: 0 }}>Campaign: {conv.campaign_name}</p> : null}
+          <div className="chat-messages" style={{ borderRadius: 12, border: '1px solid #E2E8F0', maxHeight: '55vh' }}>
+            {messages.map((m) =>
+              m.sender_type === 'SYSTEM' ? (
+                <div key={m.id} className="chat-system">
+                  {m.body} · {fmtStamp(m.created_at)}
+                </div>
+              ) : (
+                <div key={m.id} className={`chat-bubble ${m.sender_type === 'ADMIN' ? 'theirs' : 'mine'}`}>
+                  {m.sender_type === 'ADMIN' ? <div className="chat-bubble-name">{m.sender_name || 'FlexRiders Support'}</div> : null}
+                  <div className="chat-bubble-body">{m.body}</div>
+                  <div className="chat-bubble-time">
+                    {fmtStamp(m.created_at)}
+                    {m.sender_type !== 'ADMIN' ? (m.id <= conv.other_side_read_id ? ' · Seen' : ' · Sent') : ''}
+                  </div>
+                </div>
+              )
+            )}
+            <div ref={bottomRef} />
+          </div>
+          {error ? <p className="bp-error">{error}</p> : null}
+          <form onSubmit={send} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+            <textarea
+              className="bp-input"
+              style={{ flex: 1, resize: 'none' }}
+              rows={2}
+              value={draft}
+              maxLength={2000}
+              disabled={closed}
+              placeholder={closed ? 'This conversation is closed. Start a new one if you still need help.' : 'Type a message…'}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) send(e);
+              }}
+            />
+            <button className="pub-cta bp-submit" type="submit" disabled={closed || sending || !draft.trim()}>
+              <Send size={15} /> Send
+            </button>
+          </form>
+        </>
+      )}
+    </main>
   );
 }
