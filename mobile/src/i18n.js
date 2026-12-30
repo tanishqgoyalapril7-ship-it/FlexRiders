@@ -99,8 +99,8 @@ const HI = {
   'Browse high-paying local brand advertisements. Choose routes that match your daily commute and start earning instantly.':
     'अच्छी कमाई वाले स्थानीय ब्रांड विज्ञापन देखें। अपने रोज़ के रास्ते से मेल खाने वाले रूट चुनें और कमाई शुरू करें।',
   'Ride With Brand Gear': 'ब्रांड गियर के साथ राइड करें',
-  'Wear the campaign T-shirt, ride your usual routes and upload three quick photos a day.':
-    'कैंपेन टी-शर्ट पहनें, अपने सामान्य रास्तों पर राइड करें और दिन में तीन फ़ोटो अपलोड करें।',
+  'Wear the campaign T-shirt or jacket, ride your usual routes and upload three quick photos a day.':
+    'कैंपेन टी-शर्ट या जैकेट पहनें, अपने सामान्य रास्तों पर राइड करें और दिन में तीन फ़ोटो अपलोड करें।',
   'Get Paid For Every Approved Day': 'हर स्वीकृत दिन का भुगतान पाएँ',
   'Track your streaks and earnings in one place. Payouts go straight to your UPI.':
     'अपनी स्ट्रीक और कमाई एक जगह देखें। भुगतान सीधे आपके UPI में।',
@@ -174,7 +174,7 @@ const HI = {
   Payments: 'भुगतान',
   'Payment / UPI Details': 'भुगतान / UPI विवरण',
   Campaign: 'कैंपेन',
-  'Campaign T-Shirts': 'कैंपेन टी-शर्ट',
+  'Campaign T-Shirt / Jacket': 'कैंपेन टी-शर्ट / जैकेट',
   'Refer & Earn': 'रेफ़र करें और कमाएँ',
   'App Settings': 'ऐप सेटिंग्स',
   Notifications: 'सूचनाएँ',

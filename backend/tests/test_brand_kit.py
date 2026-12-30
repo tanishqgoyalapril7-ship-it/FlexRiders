@@ -157,3 +157,27 @@ def test_legacy_single_location_is_migrated(db_session, client, admin):
     db_session.expire_all()
     assert db_session.query(CampaignPickupLocation).filter(CampaignPickupLocation.campaign_id == cid).count() == 1
     assert db_session.query(CampaignBrandKit).filter(CampaignBrandKit.campaign_id == cid).one().pickup_location is None
+
+
+def test_jacket_kit_type_changes_the_wording(client, admin):
+    cid = _campaign(client, admin)["id"]
+    url = f"{API}/campaigns/{cid}/brand-kit"
+    # Default is a T-shirt; a bad type is refused; switching to a jacket keeps sizes and pickup the same.
+    client.put(url, json={"tshirt_required": True, "size_options": "M, L"}, headers=admin)
+    assert client.get(url, headers=admin).json()["kit"]["kit_type"] == "TSHIRT"
+    assert client.put(url, json={"tshirt_required": True, "kit_type": "CAP"}, headers=admin).status_code == 422
+    client.put(url, json={"tshirt_required": True, "size_options": "M, L", "kit_type": "JACKET"}, headers=admin)
+    kit = client.get(url, headers=admin).json()["kit"]
+    assert kit["kit_type"] == "JACKET" and kit["kit_name"] == "Jacket" and kit["size_options"] == ["M", "L"]
+    # Saving without kit_type keeps the jacket.
+    client.put(url, json={"tshirt_required": True, "size_options": "M, L, XL"}, headers=admin)
+    assert client.get(url, headers=admin).json()["kit"]["kit_type"] == "JACKET"
+
+    rider, headers = _rider(client, admin)
+    detail = client.get(f"{API}/riders/me/campaigns/{cid}", headers=headers).json()
+    assert detail["brand_kit"]["kit_type"] == "JACKET"
+    err = client.post(f"{API}/riders/me/campaigns/{cid}/join", json={}, headers=headers).json()["detail"]
+    assert "jacket size" in err and "T-shirt" not in err
+    assert client.post(f"{API}/riders/me/campaigns/{cid}/join", json={"tshirt_size": "L"}, headers=headers).status_code == 200
+    row = client.get(f"{API}/campaigns/{cid}/applications", headers=admin).json()[0]
+    assert row["kit_name"] == "Jacket" and row["approve_blocked_reason"] == "Waiting for jacket collection"

@@ -187,7 +187,7 @@ export default function ProfileScreen({ rider, onBack, onLogout, onProfileChange
         <Row icon="wallet-outline" label={t('Payment / UPI Details')} onPress={() => setEditing(true)} right={rider.upi_id ? <Text style={styles.value}>{rider.upi_id}</Text> : <Badge label="ADD" tone="warning" style={{ marginRight: 8 }} />} last />
       </Group>
       <Group title={t('Campaign')}>
-        <Row icon="shirt-outline" label={t('Campaign T-Shirts')} onPress={() => onNavigate('tshirt')} />
+        <Row icon="shirt-outline" label={t('Campaign T-Shirt / Jacket')} onPress={() => onNavigate('tshirt')} />
         <Row icon="gift-outline" label={t('Refer & Earn')} onPress={() => onNavigate('refer')} last />
       </Group>
       <Group title={t('App Settings')}>

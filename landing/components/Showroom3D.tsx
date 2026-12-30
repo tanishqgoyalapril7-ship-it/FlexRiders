@@ -758,7 +758,7 @@ export default function Showroom3D() {
         </div>
       ) : null}
       {!failed ? (
-        <form className={s.studio} onSubmit={(e) => e.preventDefault()} aria-label="Try your brand on the auto panel and the rider's T-shirt">
+        <form className={s.studio} onSubmit={(e) => e.preventDefault()} aria-label="Try your brand on the auto panel and the rider's jacket">
           <label className={s.field}>
             <span className={s.fieldLabel}>Try your brand</span>
             <input

@@ -858,9 +858,9 @@ export function ApproveRequestDialog({ campaignId, application, riders, onClose,
       {error ? <div className="form-error">{error}</div> : null}
       <p style={{ fontSize: '0.86rem', color: '#475569' }}>
         Approve <strong>{application.rider.full_name}</strong> ({application.rider.rider_id})
-        {application.tshirt_size ? `, T-shirt size ${application.tshirt_size}` : ''}? They become an official campaign rider and the
+        {application.tshirt_size ? `, ${application.kit_name || 'T-shirt'} size ${application.tshirt_size}` : ''}? They become an official campaign rider and the
         campaign appears under their active campaigns.
-        {application.kit_status === 'COLLECTED' ? ' T-shirt collection is confirmed.' : ''}
+        {application.kit_status === 'COLLECTED' ? ` ${application.kit_name || 'T-shirt'} collection is confirmed.` : ''}
       </p>
       <div className="form-group">
         <label className="form-label">Replacement for (optional)</label>

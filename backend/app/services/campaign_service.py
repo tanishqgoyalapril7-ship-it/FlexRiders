@@ -549,7 +549,7 @@ def approve_application(
             "They can accept them on the campaign page in the app."
         )
     if ks.kit_required(campaign) and ks.request_kit_status(application) != KitStatus.COLLECTED:
-        raise CampaignError("Mark the rider's T-shirt as collected before approving them for this campaign.")
+        raise CampaignError(f"Mark the rider's {ks.kit_name(campaign, True)} as collected before approving them for this campaign.")
 
     today = today_ist()
     now = datetime.utcnow()
@@ -593,7 +593,7 @@ def approve_application(
         details=(
             f"Join request #{application.id}: {rider.full_name} ({rider.rider_id}) for {campaign.name}. "
             f"Campaign approval: Pending Admin Approval → Approved; "
-            f"T-shirt: {KitStatus.LABELS.get(ks.request_kit_status(application), 'Not Required')}"
+            f"{ks.kit_name(campaign)}: {KitStatus.LABELS.get(ks.request_kit_status(application), 'Not Required')}"
         ),
     )
     if rider.user_id:
@@ -1439,7 +1439,7 @@ def admin_add_rider(
     # Adding directly still needs the T-shirt handed over first, just like approving a request.
     if ks.kit_required(campaign) and ks.request_kit_status(application) != KitStatus.COLLECTED:
         if not kit_collected:
-            raise CampaignError("Confirm the rider has collected their T-shirt before adding them.")
+            raise CampaignError(f"Confirm the rider has collected their {ks.kit_name(campaign, True)} before adding them.")
         mark_request_kit(db, application, admin, True)
     return approve_application(db, application, admin, replacement_for_assignment_id)
 
@@ -1460,15 +1460,15 @@ def mark_request_kit(db: Session, application: CampaignApplication, admin: User,
         target_id=str(campaign.id),
         details=(
             f"Join request #{application.id}: {rider.full_name} ({rider.rider_id}) for {campaign.name}. "
-            f"T-shirt: {KitStatus.LABELS[previous]} → {KitStatus.LABELS[new]} (size {application.tshirt_size or '-'})"
+            f"{ks.kit_name(campaign)}: {KitStatus.LABELS[previous]} → {KitStatus.LABELS[new]} (size {application.tshirt_size or '-'})"
         ),
     )
     if collected and rider.user_id:
         send_notification(
             db=db,
             user_id=rider.user_id,
-            title="T-shirt collected",
-            message=f"Your {campaign.name} T-shirt has been marked as collected. Your request is now with the team for approval.",
+            title=f"{ks.kit_name(campaign)} collected",
+            message=f"Your {campaign.name} {ks.kit_name(campaign, True)} has been marked as collected. Your request is now with the team for approval.",
             category="CAMPAIGN",
             reference_id=str(campaign.id),
         )

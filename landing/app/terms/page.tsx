@@ -38,12 +38,12 @@ export default function TermsPage() {
       <ul>
         <li><strong>Verification:</strong> riders are approved only after we check their details, selfie and documents.</li>
         <li><strong>Joining:</strong> joining a campaign is a request; a slot is held for you while it is reviewed, and the campaign starts for you only once approved.</li>
-        <li><strong>Campaign rules:</strong> follow each campaign&apos;s requirements (area, dates, vehicle, branding or T-shirt, and its own campaign terms shown before you join).</li>
+        <li><strong>Campaign rules:</strong> follow each campaign&apos;s requirements (area, dates, vehicle, branding, T-shirt or jacket, and its own campaign terms shown before you join).</li>
         <li><strong>Proof:</strong> upload your own, real photos in each slot&apos;s time window. Edited, reused or someone else&apos;s photos are rejected and can lead to removal from campaigns and loss of the related earnings.</li>
         <li><strong>Earnings:</strong> you earn the campaign&apos;s stated rate for each campaign day that Flex Riders approves. Earnings are not guaranteed: they depend on the campaigns you join and the days approved. Payouts are made to the UPI details in your profile, which you must keep correct.</li>
         <li><strong>Safety and law:</strong> always ride safely and follow traffic laws. Never use the app while riding. Flex Riders does not require you to ride in an unsafe way or place.</li>
         <li><strong>Independent:</strong> riders take part as independent participants, not as employees of Flex Riders or of brands.</li>
-        <li><strong>Brand kit:</strong> return campaign T-shirts or branding when the campaign says so.</li>
+        <li><strong>Brand kit:</strong> return campaign T-shirts, jackets or branding when the campaign says so.</li>
       </ul>
 
       <h2 style={h2}>4. For brands</h2>

@@ -43,6 +43,22 @@ def kit_required(campaign: Campaign) -> bool:
     return bool(campaign.brand_kit and campaign.brand_kit.tshirt_required)
 
 
+KIT_NAMES = {"TSHIRT": "T-shirt", "JACKET": "Jacket"}
+
+
+def kit_type(campaign) -> str:
+    """TSHIRT or JACKET: what the campaign's riders wear (older kits are T-shirts)."""
+    kit = campaign.brand_kit if campaign is not None else None
+    value = getattr(kit, "kit_type", None)
+    return value if value in KIT_NAMES else "TSHIRT"
+
+
+def kit_name(campaign, lower: bool = False) -> str:
+    """"T-shirt" or "Jacket" (lower=True: "T-shirt" / "jacket" for use inside a sentence)."""
+    name = KIT_NAMES[kit_type(campaign)]
+    return name.lower() if lower and name != "T-shirt" else name
+
+
 # ---------------------------------------------------------------------------
 # Pickup locations
 # ---------------------------------------------------------------------------
@@ -160,17 +176,21 @@ def delete_location(db: Session, location: CampaignPickupLocation) -> None:
 def update_kit(
     db: Session, campaign: Campaign, tshirt_required: bool, size_options: Optional[str], instructions: Optional[str],
     return_required: Optional[bool] = None, return_incentive: Optional[float] = None, return_instructions: Optional[str] = None,
+    new_kit_type: Optional[str] = None,
 ) -> CampaignBrandKit:
     sizes = [s.strip().upper() for s in (size_options or DEFAULT_SIZES).split(",") if s.strip()]
+    name = KIT_NAMES.get(new_kit_type or kit_type(campaign), "T-shirt")
     if tshirt_required and not sizes:
-        raise KitError("Add at least one T-shirt size.")
+        raise KitError(f"Add at least one {name} size.")
     if len(set(sizes)) != len(sizes):
-        raise KitError("Each T-shirt size should appear once.")
+        raise KitError(f"Each {name} size should appear once.")
     kit = campaign.brand_kit
     if kit is None:
         kit = CampaignBrandKit(campaign=campaign)  # Also sets campaign.brand_kit for the checks below
         db.add(kit)
     kit.tshirt_required = bool(tshirt_required)
+    if new_kit_type in KIT_NAMES:
+        kit.kit_type = new_kit_type
     kit.size_options = ",".join(sizes) or DEFAULT_SIZES
     kit.instructions = _clean(instructions)
     if return_required is not None:
@@ -232,14 +252,14 @@ def resolve_join_choice(db: Session, campaign: Campaign, tshirt_size: Optional[s
     sizes = sizes_of(campaign.brand_kit)
     size = (tshirt_size or "").strip().upper() or None
     if not size or size not in sizes:
-        raise KitError(f"Please choose a T-shirt size ({', '.join(sizes)}).")
+        raise KitError(f"Please choose a {kit_name(campaign, True)} size ({', '.join(sizes)}).")
     active = locations(db, campaign, active_only=True)
     if not active:
         return size, None  # Pickup point not announced yet; admin can set it later
     if len(active) == 1 and pickup_location_id in (None, active[0].id):
         return size, active[0].id
     if pickup_location_id is None:
-        raise KitError("Please choose where you'll collect your T-shirt.")
+        raise KitError(f"Please choose where you'll collect your {kit_name(campaign, True)}.")
     if pickup_location_id not in {l.id for l in active}:
         raise KitError("That pickup location isn't available for this campaign.")
     return size, pickup_location_id
@@ -349,14 +369,14 @@ def set_request_kit(db: Session, application: CampaignApplication, admin_id: int
         raise KitError("Only pending requests can be updated.")
     campaign = application.campaign
     if not kit_required(campaign):
-        raise KitError("This campaign doesn't require a T-shirt.")
+        raise KitError(f"This campaign doesn't require a {kit_name(campaign, True)}.")
     if tshirt_size:
         size = tshirt_size.strip().upper()
         if size not in sizes_of(campaign.brand_kit):
             raise KitError(f"Size must be one of {', '.join(sizes_of(campaign.brand_kit))}.")
         application.tshirt_size = size
     if collected and not application.tshirt_size:
-        raise KitError("Set the T-shirt size that was handed over.")
+        raise KitError(f"Set the {kit_name(campaign, True)} size that was handed over.")
     previous = request_kit_status(application)
     if collected:
         application.kit_status = KitStatus.COLLECTED
@@ -432,9 +452,9 @@ def mark_returned(db: Session, kit: RiderBrandKit, admin_id: int) -> Optional[Pa
     status = return_status(campaign, kit)
     if status in (KitReturnStatus.RETURNED, KitReturnStatus.INCENTIVE_CREDITED):
         when = f" on {kit.returned_at:%d %b %Y}" if kit.returned_at else ""
-        raise KitError(f"This T-shirt was already marked as returned{when}. The incentive is only credited once.")
+        raise KitError(f"This {kit_name(campaign, True)} was already marked as returned{when}. The incentive is only credited once.")
     if status == KitReturnStatus.NOT_REQUIRED:
-        raise KitError("This rider has no T-shirt to return (not collected, or returns aren't required).")
+        raise KitError(f"This rider has no {kit_name(campaign, True)} to return (not collected, or returns aren't required).")
 
     amount = return_incentive(campaign)
     payment = None
@@ -452,7 +472,7 @@ def mark_returned(db: Session, kit: RiderBrandKit, admin_id: int) -> Optional[Pa
                 category=PaymentCategory.TSHIRT_RETURN_INCENTIVE,
                 payment_reference=f"TSR-{campaign.id}-{rider.rider_id if rider else kit.rider_id}",
                 status=PaymentStatus.PENDING,
-                notes="T-shirt Return Incentive",
+                notes=f"{kit_name(campaign)} Return Incentive",
                 idempotency_key=key,
                 created_by_id=admin_id,
             )

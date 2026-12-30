@@ -6,7 +6,7 @@ import { KitSettingsEditor, kitToDraft, syncBrandKit } from './BrandKitEditor';
 import { GeoFields } from './GeoTargeting';
 import { formatDate, formatINR, StatusPill, EmptyState, SlotStatuses, VEHICLE_TYPES, CAMPAIGN_CATEGORIES } from './CampaignShared';
 
-const STEPS = ['Basics', 'Slots & Payout', 'T-Shirt & Pickup', 'Details'];
+const STEPS = ['Basics', 'Slots & Payout', 'T-Shirt / Jacket & Pickup', 'Details'];
 
 const toInputDate = (d) => d.toISOString().slice(0, 10);
 
@@ -151,7 +151,7 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
       }
     }
     if (index === 2 && kitDraft.tshirt_required && !kitDraft.size_options.split(',').some((x) => x.trim())) {
-      return 'Add at least one T-shirt size.';
+      return `Add at least one ${kitDraft.kit_type === 'JACKET' ? 'jacket' : 'T-shirt'} size.`;
     }
     return '';
   };
@@ -455,7 +455,7 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
                   rows={4}
                   value={form.rules}
                   onChange={set('rules')}
-                  placeholder={'One requirement per line, e.g.\nUpload a photo of the completed activity every day\nWear the brand T-shirt during deliveries'}
+                  placeholder={'One requirement per line, e.g.\nUpload a photo of the completed activity every day\nWear the brand T-shirt or jacket during deliveries'}
                 />
                 <span className="form-hint">Each line is shown to riders as a separate requirement.</span>
               </div>

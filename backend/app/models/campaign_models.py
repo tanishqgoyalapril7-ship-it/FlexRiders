@@ -567,7 +567,9 @@ class CampaignBrandKit(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     campaign_id = Column(Integer, ForeignKey("campaigns.id"), nullable=False, unique=True)
-    tshirt_required = Column(Boolean, default=False, nullable=False)
+    tshirt_required = Column(Boolean, default=False, nullable=False)  # True when the campaign has a wearable kit
+    # What riders wear: TSHIRT or JACKET (winter). Only changes the wording; sizes, pickup and return work the same.
+    kit_type = Column(String(10), default="TSHIRT", server_default="TSHIRT", nullable=False)
     size_options = Column(String(120), default="S,M,L,XL,XXL")  # Comma separated
     # Legacy single-location fields: moved into CampaignPickupLocation on first read.
     pickup_location = Column(String(150), nullable=True)

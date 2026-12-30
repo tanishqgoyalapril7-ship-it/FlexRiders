@@ -8,6 +8,7 @@ import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
 import { Badge, Button, Card, Empty, Header, Screen, Section } from '../../components/ds';
 import { formatINR } from '../../utils';
+import { kitName } from '../../components/KitPickup';
 
 const KIT_TONE = { COLLECTED: 'success', ISSUED: 'success', READY_FOR_PICKUP: 'success', PENDING: 'warning', NOT_REQUIRED: 'neutral' };
 
@@ -26,7 +27,7 @@ export default function TshirtScreen({ campaigns, onBack, onOpenCampaign }) {
   if (!campaigns || (current && !detail && !error)) {
     return (
       <Screen>
-        <Header onBack={onBack} title={t('Campaign T-Shirts')} />
+        <Header onBack={onBack} title={t('Campaign T-Shirt / Jacket')} />
         <ActivityIndicator color={colors.primary} />
       </Screen>
     );
@@ -34,8 +35,8 @@ export default function TshirtScreen({ campaigns, onBack, onOpenCampaign }) {
   if (!current || error) {
     return (
       <Screen>
-        <Header onBack={onBack} title={t('Campaign T-Shirts')} />
-        <Empty icon="shirt-outline" title={error ? 'Unable to load' : 'No campaign T-shirt yet'} text={error || 'When you join a campaign that needs brand gear, your T-shirt size and pickup point appear here.'} />
+        <Header onBack={onBack} title={t('Campaign T-Shirt / Jacket')} />
+        <Empty icon="shirt-outline" title={error ? 'Unable to load' : 'No campaign T-shirt or jacket yet'} text={error || 'When you join a campaign that needs brand gear, your size and pickup point appear here.'} />
       </Screen>
     );
   }
@@ -49,9 +50,9 @@ export default function TshirtScreen({ campaigns, onBack, onOpenCampaign }) {
 
   return (
     <Screen footer={<Button label="Open campaign" onPress={() => onOpenCampaign(detail.id)} />}>
-      <Header onBack={onBack} title={t('Campaign T-Shirts')} />
+      <Header onBack={onBack} title={t('Campaign T-Shirt / Jacket')} />
       {!required ? (
-        <Empty icon="shirt-outline" title="No T-shirt needed" text={`${detail.name} doesn't use brand gear.`} />
+        <Empty icon="shirt-outline" title="No T-shirt or jacket needed" text={`${detail.name} doesn't use brand gear.`} />
       ) : (
         <>
           <Card>
@@ -60,7 +61,7 @@ export default function TshirtScreen({ campaigns, onBack, onOpenCampaign }) {
             </View>
             <Text style={s.title}>Official Brand Gear</Text>
             <Text style={s.body}>
-              {detail.brand_name} · {detail.name}. {kit.instructions || 'Wear the brand T-shirt during the campaign; it must be visible in your photos.'}
+              {detail.brand_name} · {detail.name}. {kit.instructions || `Wear the brand ${kitName(kit, true)} during the campaign; it must be visible in your photos.`}
             </Text>
           </Card>
           <Section>Your size</Section>
@@ -102,10 +103,10 @@ export default function TshirtScreen({ campaigns, onBack, onOpenCampaign }) {
             <Card style={[s.return, { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="refresh-circle-outline" size={20} color={colors.primary} />
-                <Text style={[s.cardTitle, { color: colors.primary }]}>Return Shirt Option</Text>
+                <Text style={[s.cardTitle, { color: colors.primary }]}>Return {kitName(kit)} Option</Text>
               </View>
               <Text style={s.body}>
-                {kit.return_instructions || 'Return the T-shirt at the hub after the campaign.'}
+                {kit.return_instructions || `Return the ${kitName(kit, true)} at the hub after the campaign.`}
                 {kit.return_incentive ? ` You get ${formatINR(kit.return_incentive)} when it's marked returned.` : ''}
               </Text>
               {ret && ret.status_label ? <Badge label={ret.status_label} tone="primary" style={{ marginTop: 8 }} /> : null}

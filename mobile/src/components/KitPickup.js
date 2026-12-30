@@ -21,6 +21,13 @@ const to12h = (t) => {
   return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
 };
 
+/** What the campaign's riders wear: "T-shirt" or "Jacket" (lower: "T-shirt" / "jacket" inside a sentence). */
+export function kitName(kitOrCampaign, lower = false) {
+  const k = kitOrCampaign && (kitOrCampaign.brand_kit || kitOrCampaign);
+  const name = k && (k.kit_type === 'JACKET' || k.kit_name === 'Jacket') ? 'Jacket' : 'T-shirt';
+  return lower && name === 'Jacket' ? 'jacket' : name;
+}
+
 export function pickupWindow(l) {
   const dates =
     l.available_from && l.available_to
@@ -54,8 +61,8 @@ function JoinKitSheet({ campaign, visible, onClose, onDone, termsVersion }) {
   const chosen = locations.find((l) => l.id === locationId);
 
   const next = () => {
-    if (!size) return setError('Choose your T-shirt size.');
-    if (needsLocation && !locationId) return setError('Choose where you’ll collect your T-shirt.');
+    if (!size) return setError(`Choose your ${kitName(kit, true)} size.`);
+    if (needsLocation && !locationId) return setError(`Choose where you’ll collect your ${kitName(kit, true)}.`);
     setError('');
     setConfirming(true);
   };
@@ -84,9 +91,9 @@ function JoinKitSheet({ campaign, visible, onClose, onDone, termsVersion }) {
           <View style={styles.confirmIcon}>
             <Ionicons name="shirt-outline" size={26} color={colors.primary} />
           </View>
-          <Text style={styles.sheetTitle}>Collect your T-shirt first</Text>
+          <Text style={styles.sheetTitle}>Collect your {kitName(kit, true)} first</Text>
           <Text style={styles.sheetText}>
-            Before starting this campaign, you need to collect your campaign T-shirt/brand kit. Please collect it from the assigned pickup
+            Before starting this campaign, you need to collect your campaign {kitName(kit, true)}/brand kit. Please collect it from the assigned pickup
             location before the campaign starts. Once collected, our team will verify and approve your campaign participation.
           </Text>
           <View style={styles.confirmBox}>
@@ -115,9 +122,9 @@ function JoinKitSheet({ campaign, visible, onClose, onDone, termsVersion }) {
       <View style={styles.sheet}>
         <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
           <Text style={styles.sheetTitle}>Join {campaign.name}</Text>
-          <Text style={styles.sheetText}>This campaign includes a brand T-shirt. Choose your size{needsLocation ? ' and pickup location' : ''}.</Text>
+          <Text style={styles.sheetText}>This campaign includes a brand {kitName(kit, true)}. Choose your size{needsLocation ? ' and pickup location' : ''}.</Text>
 
-          <Text style={styles.label}>T-shirt size</Text>
+          <Text style={styles.label}>{kitName(kit)} size</Text>
           <View style={styles.chips}>
             {kit.size_options.map((s) => (
               <TouchableOpacity
@@ -192,7 +199,7 @@ export function useJoinCampaign(campaign, onChanged) {
     Alert.alert(
       'Application submitted',
       needsShirt
-        ? `Collect your T-shirt before ${campaign.name} starts. Our team will approve you once it's collected.`
+        ? `Collect your ${kitName(campaign, true)} before ${campaign.name} starts. Our team will approve you once it's collected.`
         : `Your request to join ${campaign.name} has been sent. You'll be notified once an admin reviews it.`
     );
     await onChanged();
@@ -322,14 +329,14 @@ export function PickupCard({ campaign, myKit, joined }) {
 
   return (
     <>
-      <SectionHeader title="T-Shirt / Brand Kit Pickup" />
+      <SectionHeader title={`${kitName(kit)} / Brand Kit Pickup`} />
       <Card style={{ gap: 12 }}>
         <View style={styles.titleRow}>
           <View style={[styles.kitIcon, { backgroundColor: tone.bg }]}>
             <Ionicons name="shirt-outline" size={22} color={tone.fg} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>{required ? 'Brand T-shirt required' : 'No T-shirt needed'}</Text>
+            <Text style={styles.cardTitle}>{required ? `Brand ${kitName(kit, true)} required` : 'No T-shirt or jacket needed'}</Text>
             {myKit && myKit.tshirt_size ? <Text style={styles.optionText}>Your size: {myKit.tshirt_size}</Text> : null}
           </View>
           {joined ? (
@@ -345,7 +352,7 @@ export function PickupCard({ campaign, myKit, joined }) {
         ) : null}
         {required && myKit && myKit.status === 'READY_FOR_PICKUP' ? (
           <Text style={[styles.optionText, { color: colors.primary, fontWeight: '600' }]}>
-            Your T-shirt is ready. Collect it{myKit.pickup_date ? ` on ${formatDate(myKit.pickup_date)}` : ''} from the location below.
+            Your {kitName(kit, true)} is ready. Collect it{myKit.pickup_date ? ` on ${formatDate(myKit.pickup_date)}` : ''} from the location below.
           </Text>
         ) : null}
         {required && myKit && myKit.status === 'PENDING' && myKit.pickup_date ? (
@@ -386,7 +393,7 @@ export function ReturnCard({ kitReturn }) {
       <View style={[styles.locationBox, { marginTop: 14, flexDirection: 'row', gap: 10, alignItems: 'center' }]}>
         <Ionicons name="gift-outline" size={18} color={colors.primary} />
         <Text style={[styles.optionText, { flex: 1 }]}>
-          Return your T-shirt after the campaign to get a {formatINR(kitReturn.incentive)} return incentive.
+          Return your {kitName(kitReturn, true)} after the campaign to get a {formatINR(kitReturn.incentive)} return incentive.
         </Text>
       </View>
     ) : null;
@@ -395,7 +402,7 @@ export function ReturnCard({ kitReturn }) {
   const credited = kitReturn.incentive_credited;
   return (
     <>
-      <SectionHeader title={pending ? 'T-shirt Return Required' : 'T-shirt Return'} />
+      <SectionHeader title={pending ? `${kitName(kitReturn)} Return Required` : `${kitName(kitReturn)} Return`} />
       <Card style={[{ gap: 12 }, pending && { borderColor: colors.warning }]}>
         <View style={styles.titleRow}>
           <View style={[styles.kitIcon, { backgroundColor: tone.bg }]}>
@@ -403,15 +410,15 @@ export function ReturnCard({ kitReturn }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>
-              {pending ? 'T-shirt return required' : credited ? `${formatINR(kitReturn.incentive_amount)} incentive credited` : 'T-shirt returned'}
+              {pending ? `${kitName(kitReturn)} return required` : credited ? `${formatINR(kitReturn.incentive_amount)} incentive credited` : `${kitName(kitReturn)} returned`}
             </Text>
             <Text style={styles.optionText}>
               {pending
                 ? kitReturn.incentive > 0
-                  ? `Return your campaign T-shirt to receive your ${formatINR(kitReturn.incentive)} return incentive.`
-                  : 'Please return your campaign T-shirt.'
+                  ? `Return your campaign ${kitName(kitReturn, true)} to receive your ${formatINR(kitReturn.incentive)} return incentive.`
+                  : `Please return your campaign ${kitName(kitReturn, true)}.`
                 : credited
-                ? `${formatINR(kitReturn.incentive_amount)} T-shirt return incentive credited to your wallet.`
+                ? `${formatINR(kitReturn.incentive_amount)} ${kitName(kitReturn, true)} return incentive credited to your wallet.`
                 : `Returned${kitReturn.returned_at ? ` on ${formatDate(kitReturn.returned_at)}` : ''}. Thank you!`}
             </Text>
           </View>
@@ -478,15 +485,15 @@ export function RequestStatusCard({ request, campaign }) {
           tone={rejected ? 'danger' : 'primary'}
           icon={rejected ? 'close-circle' : 'hourglass-outline'}
         />
-        {needsShirt ? <StatusLine label={`T-shirt${request.tshirt_size ? ` (${request.tshirt_size})` : ''}`} value={request.kit_status_label} tone={kit.tone} icon={kit.icon} /> : null}
+        {needsShirt ? <StatusLine label={`${kitName(campaign)}${request.tshirt_size ? ` (${request.tshirt_size})` : ''}`} value={request.kit_status_label} tone={kit.tone} icon={kit.icon} /> : null}
         {rejected && request.rejection_reason ? <InfoRow icon="information-circle-outline">{request.rejection_reason}</InfoRow> : null}
         {!rejected && needsShirt && request.kit_status === 'PENDING' ? (
           <Text style={styles.optionText}>
-            Collect your T-shirt before {formatDate(campaign.start_date)}. Once collected, our team will verify and approve you.
+            Collect your {kitName(campaign, true)} before {formatDate(campaign.start_date)}. Once collected, our team will verify and approve you.
           </Text>
         ) : null}
         {!rejected && request.kit_status === 'COLLECTED' ? (
-          <Text style={[styles.optionText, { color: colors.success }]}>T-shirt collected. Waiting for the team to approve you.</Text>
+          <Text style={[styles.optionText, { color: colors.success }]}>{kitName(campaign)} collected. Waiting for the team to approve you.</Text>
         ) : null}
         {!rejected && needsShirt && request.kit_status === 'PENDING' ? (
           location ? (

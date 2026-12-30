@@ -322,7 +322,7 @@ class SupportTicket(Base):
 class PaymentCategory:
     REFERRAL_REWARD = "REFERRAL_REWARD"
     TSHIRT_RETURN_INCENTIVE = "TSHIRT_RETURN_INCENTIVE"
-    LABELS = {REFERRAL_REWARD: "Referral Reward", TSHIRT_RETURN_INCENTIVE: "T-shirt Return Incentive"}
+    LABELS = {REFERRAL_REWARD: "Referral Reward", TSHIRT_RETURN_INCENTIVE: "T-shirt / Jacket Return Incentive"}
 
 
 class ReferralStatus:

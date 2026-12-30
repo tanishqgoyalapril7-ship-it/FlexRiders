@@ -284,6 +284,7 @@ class AdjustmentResolve(BaseModel):
 
 class BrandKitUpdate(BaseModel):
     tshirt_required: bool = False
+    kit_type: Optional[str] = Field(None, pattern="^(TSHIRT|JACKET)$")  # None keeps the current type
     size_options: Optional[str] = Field("S,M,L,XL,XXL", max_length=120)
     instructions: Optional[str] = Field(None, max_length=2000)
     return_required: Optional[bool] = None

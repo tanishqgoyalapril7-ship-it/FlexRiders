@@ -370,6 +370,8 @@ def _kit_dict(db: Session, campaign: Campaign, active_only: bool = False) -> Opt
         return None
     return {
         "tshirt_required": kit.tshirt_required,
+        "kit_type": ks.kit_type(campaign),
+        "kit_name": ks.kit_name(campaign),
         "size_options": ks.sizes_of(kit),
         "instructions": kit.instructions,
         "locations": [_location_dict(l) for l in ks.locations(db, campaign, active_only=active_only)],
@@ -1099,6 +1101,8 @@ def public_campaign(slug: str, db: Session = Depends(get_db)):
         ],
         "tshirt": {
             "required": ks.kit_required(campaign),
+            "kit_type": ks.kit_type(campaign),
+            "kit_name": ks.kit_name(campaign),
             "sizes": ks.sizes_of(kit) if ks.kit_required(campaign) else [],
             "return_required": ks.return_required(campaign),
             # Where riders collect the kit (names and areas only; contacts stay in the rider app).
@@ -1229,7 +1233,7 @@ def _approve_blocker(db: Session, a: CampaignApplication) -> Optional[str]:
         return None
     campaign, rider = a.campaign, a.rider
     if ks.kit_required(campaign) and ks.request_kit_status(a) != KitStatus.COLLECTED:
-        return "Waiting for T-shirt collection"
+        return f"Waiting for {ks.kit_name(campaign, True)} collection"
     if not terms.has_accepted_current(db, campaign.id, a.rider_id):
         return "Waiting for the rider to accept the current terms"
     vehicle = svc.vehicle_block_reason(campaign, rider)
@@ -1262,6 +1266,8 @@ def _application_dict(db: Session, a: CampaignApplication) -> dict:
         "rejection_reason": a.rejection_reason,
         "reviewed_by": a.reviewed_by.email if a.reviewed_by_id and a.reviewed_by else None,
         "tshirt_required": ks.kit_required(a.campaign),
+        "kit_type": ks.kit_type(a.campaign),
+        "kit_name": ks.kit_name(a.campaign),
         "tshirt_size": a.tshirt_size,
         "size_options": ks.sizes_of(a.campaign.brand_kit),
         "pickup_location": a.pickup_location.name if a.pickup_location_id and a.pickup_location else None,
@@ -1874,6 +1880,7 @@ def _rider_return_block(db: Session, campaign: Campaign, assignment: Optional[Ca
     return {
         "status": status,
         "status_label": KitReturnStatus.LABELS[status],
+        "kit_name": ks.kit_name(campaign),
         "due": ks.return_due(campaign, assignment, svc.today_ist()),
         "incentive": ks.return_incentive(campaign),
         "instructions": brand_kit.return_instructions if brand_kit else None,
@@ -2234,10 +2241,10 @@ def update_brand_kit(
     campaign = _get_campaign(db, campaign_id)
     kit = _kit_run(lambda: ks.update_kit(
         db, campaign, payload.tshirt_required, payload.size_options, payload.instructions,
-        payload.return_required, payload.return_incentive, payload.return_instructions,
+        payload.return_required, payload.return_incentive, payload.return_instructions, payload.kit_type,
     ))
     log_admin_action(db=db, admin_user=admin, action="CAMPAIGN_BRAND_KIT_UPDATED", target_type="CAMPAIGN", target_id=str(campaign.id),
-                     details=f"Brand kit updated (T-shirt {'required' if kit.tshirt_required else 'not required'}; sizes {kit.size_options})")
+                     details=f"Brand kit updated ({ks.kit_name(campaign)} {'required' if kit.tshirt_required else 'not required'}; sizes {kit.size_options})")
     return get_brand_kit(campaign_id, db, admin)
 
 
@@ -2308,10 +2315,10 @@ def update_rider_kit(
     if rider.user_id and (kit.status, kit.pickup_location_id) != before:
         where = f" at {kit.pickup_location.name}" if kit.pickup_location else ""
         messages = {
-            KitStatus.READY_FOR_PICKUP: f"Your campaign T-shirt is ready for pickup{where}.",
-            KitStatus.COLLECTED: "Your campaign T-shirt has been marked as collected.",
+            KitStatus.READY_FOR_PICKUP: f"Your campaign {ks.kit_name(kit.campaign, True)} is ready for pickup{where}.",
+            KitStatus.COLLECTED: f"Your campaign {ks.kit_name(kit.campaign, True)} has been marked as collected.",
         }
-        message = messages.get(kit.status) if kit.status != before[0] else f"Your T-shirt pickup location changed to {kit.pickup_location.name}."
+        message = messages.get(kit.status) if kit.status != before[0] else f"Your {ks.kit_name(kit.campaign, True)} pickup location changed to {kit.pickup_location.name}."
         if message:
             svc.send_notification(db=db, user_id=rider.user_id, title="Brand kit update", message=message, category="CAMPAIGN", reference_id=str(campaign_id))
     return _rider_kit_dict(kit)
@@ -2327,13 +2334,13 @@ def mark_kit_returned(campaign_id: int, kit_id: int, db: Session = Depends(get_d
     rider, campaign = kit.rider, kit.campaign
     credit = f"; ₹{payment.amount:,.0f} return incentive credited (payment #{payment.id})" if payment else ""
     log_admin_action(db=db, admin_user=admin, action="CAMPAIGN_TSHIRT_RETURNED", target_type="CAMPAIGN", target_id=str(campaign_id),
-                     details=f"{rider.full_name} ({rider.rider_id}) returned the {campaign.name} T-shirt{credit}")
+                     details=f"{rider.full_name} ({rider.rider_id}) returned the {campaign.name} {ks.kit_name(campaign, True)}{credit}")
     if rider.user_id:
         svc.send_notification(
             db=db, user_id=rider.user_id, category="PAYMENT" if payment else "CAMPAIGN", reference_id=str(campaign_id),
-            title="T-shirt returned" + (" 🎉" if payment else ""),
-            message=(f"₹{payment.amount:,.0f} T-shirt return incentive credited to your wallet." if payment
-                     else f"Your {campaign.name} T-shirt has been marked as returned. Thank you!"),
+            title=f"{ks.kit_name(campaign)} returned" + (" 🎉" if payment else ""),
+            message=(f"₹{payment.amount:,.0f} {ks.kit_name(campaign, True)} return incentive credited to your wallet." if payment
+                     else f"Your {campaign.name} {ks.kit_name(campaign, True)} has been marked as returned. Thank you!"),
         )
     return _rider_kit_dict(kit)
 

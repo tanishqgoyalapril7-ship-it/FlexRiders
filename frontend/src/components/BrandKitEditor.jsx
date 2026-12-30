@@ -45,8 +45,15 @@ export function pickupWindow(l) {
 // ---------------------------------------------------------------------------
 
 let draftKey = 0;
+/** What riders wear for a campaign: "T-shirt" or "Jacket" (older kits are T-shirts). */
+export const kitName = (kit, lower = false) => {
+  const name = kit && (kit.kit_type === 'JACKET' || kit.kit_name === 'Jacket') ? 'Jacket' : 'T-shirt';
+  return lower && name === 'Jacket' ? 'jacket' : name;
+};
+
 export const kitToDraft = (kit) => ({
   tshirt_required: Boolean(kit && kit.tshirt_required),
+  kit_type: (kit && kit.kit_type) || 'TSHIRT',
   size_options: ((kit && kit.size_options) || ['S', 'M', 'L', 'XL', 'XXL']).join(', '),
   instructions: (kit && kit.instructions) || '',
   return_required: kit ? kit.return_required_setting !== false : true,
@@ -68,6 +75,7 @@ export async function syncBrandKit(campaignId, draft, originalKit) {
   const settingsChanged =
     !originalKit ||
     draft.tshirt_required !== original.tshirt_required ||
+    draft.kit_type !== original.kit_type ||
     draft.size_options.replace(/\s/g, '') !== original.size_options.replace(/\s/g, '') ||
     draft.instructions.trim() !== original.instructions.trim() ||
     draft.return_required !== original.return_required ||
@@ -76,6 +84,7 @@ export async function syncBrandKit(campaignId, draft, originalKit) {
   if (settingsChanged) {
     await api.updateBrandKit(campaignId, {
       tshirt_required: draft.tshirt_required,
+      kit_type: draft.kit_type,
       size_options: draft.size_options,
       instructions: draft.instructions,
       return_required: draft.return_required,
@@ -193,7 +202,7 @@ function LocationFormModal({ location, onClose, onSave }) {
                 rows={2}
                 value={form.instructions}
                 onChange={set('instructions')}
-                placeholder={kind === 'Return' ? 'e.g. Wash and fold the T-shirt; hand it to the front desk.' : 'e.g. Carry your original ID and collect the T-shirt from reception.'}
+                placeholder={kind === 'Return' ? 'e.g. Wash and fold the T-shirt / jacket; hand it to the front desk.' : 'e.g. Carry your original ID and collect the T-shirt from reception.'}
               />
             </div>
           </div>
@@ -309,21 +318,42 @@ export function KitSettingsEditor({ draft, setDraft }) {
       <label className="toggle-row" style={{ marginBottom: 14 }}>
         <input type="checkbox" checked={draft.tshirt_required} onChange={(e) => set('tshirt_required', e.target.checked)} />
         <div>
-          <strong>T-shirt / brand kit required</strong>
+          <strong>T-shirt / jacket (brand kit) required</strong>
           <span>Riders choose a size (and a pickup location, if there are several) when they join. Off: nothing is asked or shown.</span>
         </div>
       </label>
       {draft.tshirt_required ? (
         <>
+          <div className="form-group">
+            <label className="form-label">What riders wear *</label>
+            <div className="seg-toggle" role="radiogroup" aria-label="What riders wear" style={{ display: 'flex', gap: 8 }}>
+              {[
+                ['TSHIRT', 'T-shirt'],
+                ['JACKET', 'Jacket (winter)'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.kit_type === value}
+                  className={`btn btn-sm ${draft.kit_type === value ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => set('kit_type', value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="form-hint">Riders see this name in the app: when joining, at pickup and for the return.</span>
+          </div>
           <div className="form-row-2">
             <div className="form-group">
-              <label className="form-label">T-shirt Sizes *</label>
+              <label className="form-label">{kitName(draft)} Sizes *</label>
               <input className="form-input" value={draft.size_options} onChange={(e) => set('size_options', e.target.value)} placeholder="S, M, L, XL, XXL" />
               <span className="form-hint">Comma separated. Riders pick one of these.</span>
             </div>
             <div className="form-group">
               <label className="form-label">General Instructions</label>
-              <input className="form-input" value={draft.instructions} onChange={(e) => set('instructions', e.target.value)} placeholder="e.g. Wear the T-shirt on every campaign day" />
+              <input className="form-input" value={draft.instructions} onChange={(e) => set('instructions', e.target.value)} placeholder={`e.g. Wear the ${kitName(draft, true)} on every campaign day`} />
             </div>
           </div>
           <LocationList
@@ -345,8 +375,8 @@ export function KitSettingsEditor({ draft, setDraft }) {
           <label className="toggle-row" style={{ margin: '18px 0 12px' }}>
             <input type="checkbox" checked={draft.return_required} onChange={(e) => set('return_required', e.target.checked)} />
             <div>
-              <strong>T-shirt return required after the campaign</strong>
-              <span>Riders who collected a T-shirt see return instructions when the campaign ends. You mark each return; the incentive is credited once.</span>
+              <strong>{kitName(draft)} return required after the campaign</strong>
+              <span>Riders who collected a {kitName(draft, true)} see return instructions when the campaign ends. You mark each return; the incentive is credited once.</span>
             </div>
           </label>
           {draft.return_required ? (
@@ -355,7 +385,7 @@ export function KitSettingsEditor({ draft, setDraft }) {
                 <div className="form-group">
                   <label className="form-label">Return Incentive (₹)</label>
                   <input type="number" min="0" className="form-input" value={draft.return_incentive} onChange={(e) => set('return_incentive', e.target.value)} />
-                  <span className="form-hint">Credited to the rider’s wallet when you mark the T-shirt returned. 0 = no incentive.</span>
+                  <span className="form-hint">Credited to the rider’s wallet when you mark the {kitName(draft, true)} returned. 0 = no incentive.</span>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Return Instructions</label>
@@ -375,7 +405,7 @@ export function KitSettingsEditor({ draft, setDraft }) {
                 onEdit={setEditing}
                 onToggle={(l) => update(l._key, { is_active: l.is_active === false })}
                 onRemove={(l) => remove(l._key)}
-                emptyText="No return location yet. Add where riders hand the T-shirt back, with dates and timings."
+                emptyText={`No return location yet. Add where riders hand the ${kitName(draft, true)} back, with dates and timings.`}
               />
             </>
           ) : null}
@@ -439,19 +469,19 @@ export function BrandKitPanel({ campaignId }) {
 
   const markReturned = (k) =>
     setDanger({
-      title: 'Mark T-shirt as returned',
-      message: `Confirm that ${k.rider.full_name} (${k.rider.rider_id}) has returned their campaign T-shirt.`,
+      title: `Mark ${kitName(data.kit, true)} as returned`,
+      message: `Confirm that ${k.rider.full_name} (${k.rider.rider_id}) has returned their campaign ${kitName(data.kit, true)}.`,
       getAction: () => ({
         label: 'Mark Returned',
         tone: 'primary',
         note:
           data.return_summary.incentive > 0
-            ? `${formatINR(data.return_summary.incentive)} T-shirt Return Incentive is credited to the rider’s wallet (a pending payment). It can only be credited once.`
+            ? `${formatINR(data.return_summary.incentive)} ${kitName(data.kit)} Return Incentive is credited to the rider’s wallet (a pending payment). It can only be credited once.`
             : 'No incentive is set for this campaign.',
         run: async () => {
           await api.markKitReturned(campaignId, k.id);
           await load(false);
-          return `${k.rider.full_name}'s T-shirt marked as returned.`;
+          return `${k.rider.full_name}'s ${kitName(data.kit, true)} marked as returned.`;
         },
       }),
       onDone: () => {},
@@ -469,12 +499,12 @@ export function BrandKitPanel({ campaignId }) {
       {kit && kit.tshirt_required ? (
         <div className="card">
           <div className="card-header-bar">
-            <span className="card-title-text">T-Shirt Requirement</span>
+            <span className="card-title-text">{kitName(kit)} Requirement</span>
           </div>
           <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
             {[
               ['Assigned riders', s.assigned_riders],
-              ['T-shirts needed', s.kits_needed],
+              [`${kitName(kit)}s needed`, s.kits_needed],
               ['Pending pickup', s.pending],
               ['Ready for pickup', s.ready],
               ['Collected', s.collected],
@@ -527,7 +557,7 @@ export function BrandKitPanel({ campaignId }) {
 
       <div className="card">
         <div className="card-header-bar">
-          <span className="card-title-text">T-Shirt / Brand Kit Pickup & Return</span>
+          <span className="card-title-text">{kitName(kit)} / Brand Kit Pickup & Return</span>
           <button className="btn-primary" onClick={save} disabled={saving}>
             {saving ? 'Saving…' : 'Save Kit Settings'}
           </button>
@@ -541,7 +571,7 @@ export function BrandKitPanel({ campaignId }) {
         </div>
         {data.riders.length === 0 ? (
           <EmptyState icon={Shirt}>
-            {kit && kit.tshirt_required ? 'Riders appear here once they are approved for this campaign.' : 'Turn on “T-shirt / brand kit required” to track pickups.'}
+            {kit && kit.tshirt_required ? 'Riders appear here once they are approved for this campaign.' : 'Turn on “T-shirt / jacket (brand kit) required” to track pickups.'}
           </EmptyState>
         ) : (
           <div className="table-responsive">
@@ -554,7 +584,7 @@ export function BrandKitPanel({ campaignId }) {
                   <th>Pickup Status</th>
                   <th>Pickup Date</th>
                   <th>Collected</th>
-                  <th>T-shirt Return</th>
+                  <th>{kitName(kit)} Return</th>
                 </tr>
               </thead>
               <tbody>

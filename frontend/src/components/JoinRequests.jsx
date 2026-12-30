@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { DangerDialog, toast } from './Feedback';
 import { EmptyState, VEHICLE_TYPES, formatDate, vehicleLabel } from './CampaignShared';
 import { ApproveRequestDialog } from './CampaignFulfillment';
+import { kitName } from './BrandKitEditor';
 
 const KIT_PILL = { NOT_REQUIRED: 'pill-draft', PENDING: 'pill-at_risk', COLLECTED: 'pill-on_track' };
 const REQUEST_PILL = { REQUESTED: 'pill-requested', APPROVED: 'pill-approved', REJECTED: 'pill-rejected', WITHDRAWN: 'pill-draft' };
@@ -19,7 +20,7 @@ function KitCollectedDialog({ request, onClose, onDone }) {
     setError('');
     try {
       await api.setRequestKit(request.campaign.id, request.id, { collected: true, tshirt_size: size });
-      toast.success(`${request.rider.full_name}'s T-shirt marked as collected.`);
+      toast.success(`${request.rider.full_name}'s ${kitName(request, true)} marked as collected.`);
       onClose();
       onDone();
     } catch (err) {
@@ -31,7 +32,7 @@ function KitCollectedDialog({ request, onClose, onDone }) {
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 140 }}>
       <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
         <div className="modal-header">
-          <span className="modal-title">Mark T-shirt as collected</span>
+          <span className="modal-title">Mark {kitName(request, true)} as collected</span>
           <button onClick={onClose} style={{ color: '#94A3B8' }} aria-label="Close">
             <X size={20} />
           </button>
@@ -39,7 +40,7 @@ function KitCollectedDialog({ request, onClose, onDone }) {
         <div className="modal-body">
           {error ? <div className="form-error">{error}</div> : null}
           <p className="danger-message">
-            Confirm that <strong>{request.rider.full_name}</strong> ({request.rider.rider_id}) has collected their T-shirt for{' '}
+            Confirm that <strong>{request.rider.full_name}</strong> ({request.rider.rider_id}) has collected their {kitName(request, true)} for{' '}
             <strong>{request.campaign.name}</strong>
             {request.pickup_location ? ` at ${request.pickup_location}` : ''}. You can then approve them for the campaign.
           </p>
@@ -78,7 +79,7 @@ export function JoinRequestsTable({ requests, showCampaign, onChanged, campaignR
     setBusyId(r.id);
     try {
       await api.setRequestKit(r.campaign.id, r.id, { collected: false });
-      toast.success(`${r.rider.full_name}'s T-shirt set back to Pending Collection.`);
+      toast.success(`${r.rider.full_name}'s ${kitName(r, true)} set back to Pending Collection.`);
       await onChanged();
     } catch (err) {
       toast.error(err.message);
@@ -112,8 +113,8 @@ export function JoinRequestsTable({ requests, showCampaign, onChanged, campaignR
             <tr>
               <th>Rider</th>
               {showCampaign ? <th>Campaign</th> : null}
-              <th>T-Shirt Size</th>
-              <th>T-Shirt Pickup</th>
+              <th>Kit Size</th>
+              <th>Kit Pickup</th>
               <th>Requested</th>
               <th>Campaign Approval</th>
               <th>Actions</th>
@@ -257,7 +258,7 @@ export function JoinRequestsView({ onChanged }) {
     await load();
     onChanged && onChanged();
   };
-  const waitingForShirt = (requests || []).filter((r) => r.status === 'REQUESTED' && r.approve_blocked_reason === 'Waiting for T-shirt collection').length;
+  const waitingForShirt = (requests || []).filter((r) => r.status === 'REQUESTED' && /^Waiting for (T-shirt|jacket) collection$/.test(r.approve_blocked_reason || '')).length;
 
   return (
     <div className="page-container">
@@ -265,7 +266,7 @@ export function JoinRequestsView({ onChanged }) {
         <div>
           <h1 className="page-title">Campaign Join Requests</h1>
           <p className="page-subtitle">
-            A request only becomes a campaign rider after the T-shirt is collected (when required) and you approve it.
+            A request only becomes a campaign rider after the T-shirt or jacket is collected (when required) and you approve it.
           </p>
         </div>
       </div>
@@ -297,7 +298,7 @@ export function JoinRequestsView({ onChanged }) {
         </div>
         {status === 'REQUESTED' && waitingForShirt ? (
           <div className="form-hint" style={{ marginTop: 10 }}>
-            {waitingForShirt} request{waitingForShirt === 1 ? ' is' : 's are'} waiting for T-shirt collection before they can be approved.
+            {waitingForShirt} request{waitingForShirt === 1 ? ' is' : 's are'} waiting for T-shirt / jacket collection before they can be approved.
           </div>
         ) : null}
       </div>

@@ -112,7 +112,7 @@ export default function PublicCampaignPage({ slug }) {
     [CalendarDays, 'Campaign dates', `${fmtDate(data.start_date)} – ${fmtDate(data.end_date)}`],
     data.location_area ? [MapPin, 'Location / area', data.location_area] : null,
     [Bike, 'Vehicle type', data.eligible_vehicles],
-    [Shirt, 'Brand T-shirt', data.tshirt.required ? `Provided (sizes ${data.tshirt.sizes.join(', ')})` : 'Not required'],
+    [Shirt, `Brand ${data.tshirt.kit_name || 'T-shirt'}`, data.tshirt.required ? `Provided (sizes ${data.tshirt.sizes.join(', ')})` : 'Not required'],
   ].filter(Boolean);
 
   return (
@@ -197,9 +197,9 @@ export default function PublicCampaignPage({ slug }) {
 
         {data.tshirt.required ? (
           <section className="pub-section">
-            <h2>T-shirt / brand kit</h2>
+            <h2>{data.tshirt.kit_name || 'T-shirt'} / brand kit</h2>
             <p className="pub-muted">
-              Riders collect a campaign T-shirt before they start
+              Riders collect a campaign {(data.tshirt.kit_name || 'T-shirt') === 'Jacket' ? 'jacket' : 'T-shirt'} before they start
               {data.tshirt.return_required ? ' and return it after the campaign ends' : ''}.
             </p>
             {data.tshirt.pickup_points.length ? (
@@ -220,7 +220,7 @@ export default function PublicCampaignPage({ slug }) {
             <>
               <ol className="pub-steps">
                 <li>Install the FlexRiders app and register (or log in).</li>
-                <li>Open this campaign under Campaigns and tap Join Campaign{data.tshirt.required ? ', choosing your T-shirt size' : ''}.</li>
+                <li>Open this campaign under Campaigns and tap Join Campaign{data.tshirt.required ? `, choosing your ${(data.tshirt.kit_name || 'T-shirt') === 'Jacket' ? 'jacket' : 'T-shirt'} size` : ''}.</li>
                 <li>Once approved, submit your Morning, Evening and Night photos every campaign day.</li>
               </ol>
               <a className="pub-cta" href={data.app_link}>

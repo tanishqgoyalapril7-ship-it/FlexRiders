@@ -9,7 +9,7 @@ import s from "./ForCustomers.module.css";
 
 /** The same four steps the app shows under "How It Works" on its Redeem Offer screen. */
 const steps = [
-  { Icon: IconSearch, title: "Spot a FlexRiders ad", text: "A rider in a brand's T-shirt, or an auto with a brand panel on the back, in your area." },
+  { Icon: IconSearch, title: "Spot a FlexRiders ad", text: "A rider in a brand's T-shirt or jacket, or an auto with a brand panel on the back, in your area." },
   { Icon: IconCamera, title: "Take a photo of it", text: "Right then, in the Flex Riders app, with the brand's ad clearly visible." },
   { Icon: IconShieldCheck, title: "We check it", text: "The FlexRiders team matches your photo to the brand." },
   { Icon: TicketIcon, title: "Get your voucher", text: "Show the code at the brand's outlet to get the offer." },

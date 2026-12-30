@@ -13,7 +13,7 @@ import SupportChat, { StatusChip, STATUS_TONE, RIDER_LABELS } from './SupportCha
 const TOPICS = [
   { title: 'Payments & Earnings', icon: 'wallet-outline' },
   { title: 'Campaign & Photos', icon: 'camera-outline' },
-  { title: 'T-shirt / Brand Kit', icon: 'shirt-outline' },
+  { title: 'T-shirt / Jacket (Brand Kit)', icon: 'shirt-outline' },
   { title: 'Account & Profile', icon: 'person-outline' },
   { title: 'App & Technical Issues', icon: 'settings-outline' },
 ];

@@ -21,9 +21,9 @@ const checklist = [
 const channels = [
   {
     img: bikeRender,
-    alt: "A Flex Riders rider in a brand-printed hoodie standing beside a commuter motorbike",
+    alt: "A Flex Riders rider in a brand-printed jacket standing beside a commuter motorbike",
     title: "Riders, bikes & cycles",
-    text: "Riders in your brand's T-shirt, seen street by street in the areas you pick.",
+    text: "Riders in your brand's T-shirt or winter jacket, seen street by street in the areas you pick.",
   },
   {
     img: autoRender,

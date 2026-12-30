@@ -9,6 +9,7 @@ import { useStyles, useTheme } from '../../theme';
 import { Badge, Button, Card, Header } from '../../components/ds';
 import { Countdown, distanceLabel } from '../../components/CampaignBits';
 import SimpleMap from '../../components/SimpleMap';
+import { kitName } from '../../components/KitPickup';
 import { formatDate, formatINR } from '../../utils';
 import { getRouteState, hasBackgroundPermission, istDate, pauseRoute, startRoute, stopRoute, unpauseRoute } from '../../services/routeTracker';
 
@@ -171,7 +172,7 @@ export function JoinStatusView({ campaign, onBack, onWithdraw, onDetails, extras
   const steps = [
     ['Requested', req.requested_at ? new Date(req.requested_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '', 'done'],
     ['Slot Reserved', '1 slot held for you while your request is reviewed', rejected ? 'done' : 'done'],
-    kitPending ? ['Collect T-shirt', 'Pick up your campaign T-shirt before approval', 'current'] : null,
+    kitPending ? [`Collect ${kitName(campaign, true)}`, `Pick up your campaign ${kitName(campaign, true)} before approval`, 'current'] : null,
     rejected ? ['Not approved', req.rejection_reason || '', 'failed'] : ['Pending Approval', 'The FlexRiders team is reviewing your request', kitPending ? 'todo' : 'current'],
     rejected ? null : ['Approved', 'Start riding and earning', 'todo'],
   ].filter(Boolean);

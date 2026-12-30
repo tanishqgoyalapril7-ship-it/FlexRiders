@@ -45,7 +45,7 @@ export const SERVICES: Service[] = [
     breadcrumb: "Bike advertising in Gurugram",
     includes: [
       "Verified bike riders: documents and a selfie are checked before they can join",
-      "Riders in your campaign T-shirts where your campaign uses brand gear",
+      "Riders in your campaign T-shirts, or jackets in winter, where your campaign uses brand gear",
       "Your target area, with a starting radius that grows while slots stay open",
       "Morning, evening and night photos every campaign day, each reviewed by our team",
       "Campaign progress, riders and approved photos in the brand app or web portal",

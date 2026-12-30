@@ -5,6 +5,7 @@ import { api } from '../services/api';
 import { toast } from './Feedback';
 import WebcamSelfie from './WebcamSelfie';
 import { onlyPhone } from '../phone';
+import { kitName } from './BrandKitEditor';
 
 // Same formats the backend accepts: HR26DK8337, DL3C1234, 22BH1234AA.
 export const normalizeVehicleNumber = (value) => (value || '').replace(/[\s.-]/g, '').toUpperCase();
@@ -263,7 +264,7 @@ function KitChoiceFields({ kit, size, setSize, locationId, setLocationId }) {
   return (
     <>
       <div className="form-group">
-        <label className="form-label">T-shirt Size *</label>
+        <label className="form-label">{kitName(kit)} Size *</label>
         <select className="form-input" value={size} onChange={(e) => setSize(e.target.value)}>
           <option value="">Select size</option>
           {kit.size_options.map((s) => (
@@ -286,7 +287,7 @@ function KitChoiceFields({ kit, size, setSize, locationId, setLocationId }) {
           </select>
         </div>
       ) : active.length === 1 ? (
-        <span className="form-hint">T-shirt pickup: {active[0].name}</span>
+        <span className="form-hint">{kitName(kit)} pickup: {active[0].name}</span>
       ) : (
         <span className="form-hint">No pickup location is set up yet; you can assign one later from the Brand Kit tab.</span>
       )}
@@ -319,8 +320,8 @@ export function AddToCampaignModal({ rider, onClose, onSaved }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!selected) return setError('Choose a campaign.');
-    if (needsSize && !size) return setError('Choose the rider’s T-shirt size.');
-    if (needsLocation(kit) && !locationId) return setError('Choose the rider’s T-shirt pickup location.');
+    if (needsSize && !size) return setError(`Choose the rider’s ${kitName(kit, true)} size.`);
+    if (needsLocation(kit) && !locationId) return setError(`Choose the rider’s ${kitName(kit, true)} pickup location.`);
     setSaving(true);
     setError('');
     try {
@@ -544,8 +545,8 @@ export function CampaignAddRiderModal({ campaign, currentRiderIds = [], onClose,
   const submit = async (e) => {
     e.preventDefault();
     if (!riderId) return setError('Choose a rider.');
-    if (needsSize && !size) return setError('Choose the rider’s T-shirt size.');
-    if (needsLocation(kit) && !locationId) return setError('Choose the rider’s T-shirt pickup location.');
+    if (needsSize && !size) return setError(`Choose the rider’s ${kitName(kit, true)} size.`);
+    if (needsLocation(kit) && !locationId) return setError(`Choose the rider’s ${kitName(kit, true)} pickup location.`);
     setSaving(true);
     setError('');
     try {

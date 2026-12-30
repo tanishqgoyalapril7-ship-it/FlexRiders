@@ -661,7 +661,7 @@ export default function CustomerCreateWizardScreen({
               multiline
               value={instructions}
               onChangeText={setInstructions}
-              placeholder={'e.g. Wear the campaign T-shirt\nRide at least 4 hours a day\nFocus on market areas'}
+              placeholder={'e.g. Wear the campaign T-shirt or jacket\nRide at least 4 hours a day\nFocus on market areas'}
               placeholderTextColor={colors.textSubtle}
             />
 
