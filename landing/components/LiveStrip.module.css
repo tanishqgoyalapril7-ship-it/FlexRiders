@@ -1,30 +1,85 @@
+/* Moving headline above the top bar: the lines scroll right to left in a seamless loop (two copies). */
 .strip {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
   height: var(--strip-h);
-  padding: 0 16px;
   overflow: hidden;
   color: #fff;
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  background: #111;
+  background: linear-gradient(90deg, #06142e, #0a2a66 50%, #06142e);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
 }
-.strip u {
+.track {
+  display: flex;
+  width: max-content;
+  animation: marquee 38s linear infinite;
+}
+.strip:hover .track,
+.strip:focus-visible .track {
+  animation-play-state: paused;
+}
+.run {
+  display: flex;
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 56px;
+}
+.item u {
+  color: #8cc8ff;
+  font-weight: 600;
   text-underline-offset: 3px;
-  opacity: 0.85;
 }
-.strip:hover u {
-  opacity: 1;
+.badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0058c8, #20a0f8);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 12px rgba(32, 160, 248, 0.6);
+}
+.play {
+  flex: none;
 }
 .strip:focus-visible {
   outline: 2px solid #fff;
   outline-offset: -2px;
 }
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
 @media (max-width: 400px) {
   .strip {
     font-size: 12px;
+  }
+  .track {
+    animation-duration: 30s;
+  }
+}
+/* No motion: show only the first line, centred and still. */
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    justify-content: center;
+  }
+  .track {
+    animation: none;
+    width: auto;
+  }
+  .run[aria-hidden] {
+    display: none;
+  }
+  .item:not(:first-child) {
+    display: none;
   }
 }

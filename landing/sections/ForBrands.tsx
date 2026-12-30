@@ -21,13 +21,13 @@ const checklist = [
 const channels = [
   {
     img: bikeRender,
-    alt: "A commuter motorbike, the kind Flex Riders riders use for campaigns",
+    alt: "A Flex Riders rider in a brand-printed hoodie standing beside a commuter motorbike",
     title: "Riders, bikes & cycles",
     text: "Riders in your brand's T-shirt, seen street by street in the areas you pick.",
   },
   {
     img: autoRender,
-    alt: "Auto rickshaw with a brand panel mounted on its rear",
+    alt: "Auto rickshaw from behind, with a large brand flex panel on its rear",
     title: "Autos & three-wheelers",
     text: "Rear-panel branding seen by passengers, pedestrians and traffic.",
   },

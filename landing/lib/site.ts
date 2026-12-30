@@ -30,6 +30,7 @@ export const navLinks: NavLink[] = [
   { label: "Product", href: "#product" },
   { label: "For Brands", href: "#brands" },
   { label: "For Riders", href: "#riders" },
+  { label: "For Customers", href: "#customers" },
   { label: "How It Works", href: "#how-it-works" },
 ];
 

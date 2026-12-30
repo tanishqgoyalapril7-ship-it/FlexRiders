@@ -7,6 +7,7 @@ import HowItWorks from "@/sections/HowItWorks";
 import CampaignDay from "@/sections/CampaignDay";
 import RiderApp from "@/sections/RiderApp";
 import ForBrands from "@/sections/ForBrands";
+import ForCustomers from "@/sections/ForCustomers";
 import Trust from "@/sections/Trust";
 import Proof from "@/sections/Proof";
 import FAQ from "@/sections/FAQ";
@@ -26,6 +27,7 @@ export default function Home() {
         <HowItWorks />
         <CampaignDay />
         <RiderApp />
+        <ForCustomers />
         <Trust />
         <Proof />
         <FAQ />
