@@ -47,16 +47,29 @@ export const API_BASE_URL = getDefaultBaseUrl();
 // (a hung request would otherwise also block the next background refresh).
 const REQUEST_TIMEOUT_MS = 20000;
 const nativeFetch = global.fetch;
+const SLOW_MESSAGE = 'The server is taking too long to respond. Please check your internet and try again.';
 const fetch = (url, { timeoutMs = REQUEST_TIMEOUT_MS, ...options } = {}) => {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   return nativeFetch(url, { ...options, signal: controller.signal })
     .catch((err) => {
-      if (err.name === 'AbortError') throw new Error('The server is taking too long to respond. Please try again.');
+      // Expo's fetch reports our own time limit as "fetch failed: Fetch request has been canceled".
+      if (timedOut || err.name === 'AbortError') throw new Error(SLOW_MESSAGE);
+      if (/fetch failed|network request failed/i.test(String(err.message))) {
+        throw new Error('No connection to FlexRiders. Please check your internet and try again.');
+      }
       throw err;
     })
     .finally(() => clearTimeout(timer));
 };
+
+// Reads are safe to repeat: one quick retry hides a dropped mobile connection or a server cold start.
+const retryOnce = (fn) =>
+  fn().catch((err) => (err.status || err.message === SLOW_MESSAGE ? Promise.reject(err) : new Promise((r) => setTimeout(r, 800)).then(fn)));
 
 let authToken = '';
 
@@ -457,13 +470,13 @@ export const supportApi = (brand = false) => {
   if (!brand) return mobileApi;
   const base = '/customer/support';
   return {
-    getSupportRealtime: () => authedGet(`${base}/realtime`),
+    getSupportRealtime: () => retryOnce(() => authedGet(`${base}/realtime`)),
     getSupportUnread: () => authedGet(`${base}/unread`),
-    getSupportConversations: () => authedGet(`${base}/conversations`),
-    getSupportCampaignOptions: () => authedGet(`${base}/campaign-options`),
+    getSupportConversations: () => retryOnce(() => authedGet(`${base}/conversations`)),
+    getSupportCampaignOptions: () => retryOnce(() => authedGet(`${base}/campaign-options`)),
     startSupportConversation: (subject, message, campaignId) =>
       authedPost(`${base}/conversations`, { subject, message, campaign_id: campaignId || null }),
-    getSupportMessages: (id, beforeId) => authedGet(`${base}/conversations/${id}/messages${beforeId ? `?before_id=${beforeId}` : ''}`),
+    getSupportMessages: (id, beforeId) => retryOnce(() => authedGet(`${base}/conversations/${id}/messages${beforeId ? `?before_id=${beforeId}` : ''}`)),
     sendSupportMessage: (id, message) => authedPost(`${base}/conversations/${id}/messages`, { message }),
     markSupportRead: (id) => authedPost(`${base}/conversations/${id}/read`),
   };
