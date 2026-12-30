@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { KeyboardView } from '../components/ds';
 import { Ionicons } from '@expo/vector-icons';
-import { mobileApi } from '../services/api';
+import { supportApi } from '../services/api';
 import { useStyles, useTheme } from '../theme';
 import { ScreenHeader } from '../components/ui';
 import { formatDateTime } from '../utils';
@@ -34,7 +34,8 @@ export function StatusChip({ status }) {
 
 /** One support conversation. New replies and status changes arrive through `signal` (realtime), so the
  *  rider never has to refresh. Older messages load when scrolling up. */
-export default function SupportChat({ conversationId, signal, onBack }) {
+export default function SupportChat({ conversationId, signal, onBack, brand = false }) {
+  const api = supportApi(brand);
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const [conversation, setConversation] = useState(null);
@@ -47,14 +48,14 @@ export default function SupportChat({ conversationId, signal, onBack }) {
 
   // Newest page, merged with anything older already shown.
   const refresh = useCallback(async () => {
-    const res = await mobileApi.getSupportMessages(conversationId);
+    const res = await api.getSupportMessages(conversationId);
     setConversation(res.conversation);
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       res.messages.forEach((m) => byId.set(m.id, m));
       return [...byId.values()].sort((a, b) => a.id - b.id);
     });
-    if (res.conversation.unread) mobileApi.markSupportRead(conversationId).catch(() => {});
+    if (res.conversation.unread) api.markSupportRead(conversationId).catch(() => {});
     return res;
   }, [conversationId]);
 
@@ -72,7 +73,7 @@ export default function SupportChat({ conversationId, signal, onBack }) {
     if (!hasMore || loadingOlder || !messages.length) return;
     setLoadingOlder(true);
     try {
-      const res = await mobileApi.getSupportMessages(conversationId, messages[0].id);
+      const res = await api.getSupportMessages(conversationId, messages[0].id);
       setMessages((prev) => [...res.messages, ...prev]);
       setHasMore(res.has_more);
     } catch {
@@ -87,7 +88,7 @@ export default function SupportChat({ conversationId, signal, onBack }) {
     if (!text || sending) return;
     setSending(true);
     try {
-      const res = await mobileApi.sendSupportMessage(conversationId, text);
+      const res = await api.sendSupportMessage(conversationId, text);
       setDraft('');
       setConversation(res.conversation);
       setMessages((prev) => [...prev.filter((m) => m.id !== res.message.id), res.message]);
@@ -142,12 +143,12 @@ export default function SupportChat({ conversationId, signal, onBack }) {
           m.sender_type === 'SYSTEM' ? (
             <Text style={styles.system}>{m.body}</Text>
           ) : (
-            <View style={[styles.bubble, m.sender_type === 'RIDER' ? styles.mine : styles.theirs]}>
+            <View style={[styles.bubble, (m.sender_type === 'RIDER' || m.sender_type === 'BRAND') ? styles.mine : styles.theirs]}>
               {m.sender_type === 'ADMIN' ? <Text style={styles.sender}>{m.sender_name || 'FlexRiders Support'}</Text> : null}
-              <Text style={[styles.body, m.sender_type === 'RIDER' && { color: '#FFFFFF' }]}>{m.body}</Text>
-              <Text style={[styles.time, m.sender_type === 'RIDER' && { color: 'rgba(255,255,255,0.8)' }]}>
+              <Text style={[styles.body, (m.sender_type === 'RIDER' || m.sender_type === 'BRAND') && { color: '#FFFFFF' }]}>{m.body}</Text>
+              <Text style={[styles.time, (m.sender_type === 'RIDER' || m.sender_type === 'BRAND') && { color: 'rgba(255,255,255,0.8)' }]}>
                 {formatDateTime(m.created_at)}
-                {m.sender_type === 'RIDER' ? (m.id <= conversation.other_side_read_id ? ' · Seen' : ' · Sent') : ''}
+                {(m.sender_type === 'RIDER' || m.sender_type === 'BRAND') ? (m.id <= conversation.other_side_read_id ? ' · Seen' : ' · Sent') : ''}
               </Text>
             </View>
           )

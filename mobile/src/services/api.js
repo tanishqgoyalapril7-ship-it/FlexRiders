@@ -452,6 +452,23 @@ export const mobileApi = {
   getGeoDefaults: () => authedGet('/geo/defaults'),
 };
 
+// Support chat for riders (default) or brands: same calls and screens, and the same admin inbox.
+export const supportApi = (brand = false) => {
+  if (!brand) return mobileApi;
+  const base = '/customer/support';
+  return {
+    getSupportRealtime: () => authedGet(`${base}/realtime`),
+    getSupportUnread: () => authedGet(`${base}/unread`),
+    getSupportConversations: () => authedGet(`${base}/conversations`),
+    getSupportCampaignOptions: () => authedGet(`${base}/campaign-options`),
+    startSupportConversation: (subject, message, campaignId) =>
+      authedPost(`${base}/conversations`, { subject, message, campaign_id: campaignId || null }),
+    getSupportMessages: (id, beforeId) => authedGet(`${base}/conversations/${id}/messages${beforeId ? `?before_id=${beforeId}` : ''}`),
+    sendSupportMessage: (id, message) => authedPost(`${base}/conversations/${id}/messages`, { message }),
+    markSupportRead: (id) => authedPost(`${base}/conversations/${id}/read`),
+  };
+};
+
 // ---------------------------------------------------------------- Redeem Offer (customers, no login)
 // A customer photographs a FlexRiders rider or auto carrying an ad. The FlexRiders team matches it to the
 // campaign and approves it; the voucher then shows here. The phone keeps a private claim token (never the

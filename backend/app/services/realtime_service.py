@@ -38,6 +38,11 @@ def rider_topic(rider_id: int) -> str:
     return _topic("rider", str(rider_id))
 
 
+def brand_support_topic(brand_id: int) -> str:
+    """A brand's own support-chat channel (separate from its campaign-updates channel)."""
+    return _topic("brandsupport", str(brand_id))
+
+
 def admin_topic() -> str:
     return _topic("admins", "inbox")
 

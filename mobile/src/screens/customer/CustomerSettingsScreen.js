@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
@@ -54,7 +54,7 @@ function EditCompany({ profile, onClose, onSaved }) {
 }
 
 /** Brand profile: company card and settings menu (same style as the rider app's You tab). */
-export default function CustomerSettingsScreen({ profile, onBack, unreadCount = 0, onOpenNotifications, onLogout, onProfileChanged }) {
+export default function CustomerSettingsScreen({ profile, onBack, unreadCount = 0, onOpenNotifications, onOpenSupport, onLogout, onProfileChanged }) {
   const s = useStyles(makeStyles);
   const { colors, preference, setPreference } = useTheme();
   const [editing, setEditing] = useState(false);
@@ -114,7 +114,7 @@ export default function CustomerSettingsScreen({ profile, onBack, unreadCount = 
           onPress={onOpenNotifications}
           right={unreadCount ? <Badge label={String(unreadCount)} tone="danger" style={{ marginRight: 8 }} /> : null}
         />
-        <Row icon="mail-outline" label="Help & Support" onPress={() => Linking.openURL('mailto:team@flexriders.in?subject=Brand%20support')} last />
+        <Row icon="chatbubbles-outline" label="Help & Support" onPress={onOpenSupport} last />
       </View>
 
       <Section>Appearance</Section>

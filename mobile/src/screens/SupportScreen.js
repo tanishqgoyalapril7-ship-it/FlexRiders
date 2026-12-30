@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { KeyboardView } from '../components/ds';
 import { Ionicons } from '@expo/vector-icons';
-import { mobileApi } from '../services/api';
+import { supportApi } from '../services/api';
 import { subscribeSignals } from '../services/realtime';
 import { useStyles, useTheme } from '../theme';
 import { Card, EmptyState, PrimaryButton, ScreenHeader, SectionHeader } from '../components/ui';
@@ -17,9 +17,18 @@ const TOPICS = [
   { title: 'Account & Profile', icon: 'person-outline' },
   { title: 'App & Technical Issues', icon: 'settings-outline' },
 ];
+const BRAND_TOPICS = [
+  { title: 'Campaign & Riders', icon: 'megaphone-outline' },
+  { title: 'Billing & Invoices', icon: 'receipt-outline' },
+  { title: 'Offers & Vouchers', icon: 'pricetag-outline' },
+  { title: 'Account & Login', icon: 'person-outline' },
+  { title: 'App & Technical Issues', icon: 'settings-outline' },
+];
 
-/** Help & Support: the rider's conversations with FlexRiders support, a new-conversation form and the chat. */
-export default function SupportScreen({ onBack, initialConversationId = null, onUnreadChanged }) {
+/** Help & Support: the rider's (or, with `brand`, the brand's) conversations with FlexRiders support, a new-conversation form and the chat. */
+export default function SupportScreen({ onBack, initialConversationId = null, onUnreadChanged, brand = false }) {
+  const api = supportApi(brand);
+  const topics = brand ? BRAND_TOPICS : TOPICS;
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const [conversations, setConversations] = useState(null);
@@ -29,14 +38,14 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
 
   const load = useCallback(
     () =>
-      mobileApi
+      api
         .getSupportConversations()
         .then((res) => {
           setConversations(res.conversations);
           if (onUnreadChanged) onUnreadChanged(res.unread);
         })
         .catch(() => setConversations((prev) => prev || [])),
-    [onUnreadChanged]
+    [onUnreadChanged, brand]
   );
 
   useEffect(() => {
@@ -49,7 +58,7 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
   useEffect(() => {
     let unsubscribe = () => {};
     let cancelled = false;
-    mobileApi
+    api
       .getSupportRealtime()
       .then((config) => {
         if (!cancelled) {
@@ -84,6 +93,7 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
       <SupportChat
         conversationId={openId}
         signal={signal}
+        brand={brand}
         onBack={() => {
           setOpenId(null);
           load();
@@ -96,6 +106,7 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
     return (
       <NewConversation
         initialSubject={composing.subject}
+        brand={brand}
         onCancel={() => setComposing(null)}
         onCreated={(conversation) => {
           setComposing(null);
@@ -157,10 +168,10 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
 
       <SectionHeader title="Common topics" />
       <Card style={{ paddingVertical: 4 }}>
-        {TOPICS.map((topic, i) => (
+        {topics.map((topic, i) => (
           <TouchableOpacity
             key={topic.title}
-            style={[styles.topic, i === TOPICS.length - 1 && { borderBottomWidth: 0 }]}
+            style={[styles.topic, i === topics.length - 1 && { borderBottomWidth: 0 }]}
             onPress={() => setComposing({ subject: topic.title })}
           >
             <Ionicons name={topic.icon} size={20} color={colors.primary} />
@@ -174,7 +185,8 @@ export default function SupportScreen({ onBack, initialConversationId = null, on
 }
 
 
-function NewConversation({ initialSubject, onCancel, onCreated }) {
+function NewConversation({ initialSubject, onCancel, onCreated, brand = false }) {
+  const api = supportApi(brand);
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const [subject, setSubject] = useState(initialSubject || '');
@@ -184,7 +196,7 @@ function NewConversation({ initialSubject, onCancel, onCreated }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    mobileApi.getSupportCampaignOptions().then(setCampaigns).catch(() => {});
+    api.getSupportCampaignOptions().then(setCampaigns).catch(() => {});
   }, []);
 
   const submit = async () => {
@@ -194,7 +206,7 @@ function NewConversation({ initialSubject, onCancel, onCreated }) {
     }
     setBusy(true);
     try {
-      onCreated(await mobileApi.startSupportConversation(subject.trim(), message.trim(), campaignId));
+      onCreated(await api.startSupportConversation(subject.trim(), message.trim(), campaignId));
     } catch (err) {
       Alert.alert('Message not sent', err.message);
       setBusy(false);

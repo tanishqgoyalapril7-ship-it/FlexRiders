@@ -19,6 +19,7 @@ import CustomerCampaignsScreen from './CustomerCampaignsScreen';
 import CustomerCreateWizardScreen from './CustomerCreateWizardScreen';
 import CustomerCampaignDetailScreen from './CustomerCampaignDetailScreen';
 import CustomerSettingsScreen from './CustomerSettingsScreen';
+import SupportScreen from '../SupportScreen';
 import CustomerNotificationsScreen from './CustomerNotificationsScreen';
 import { subscribeSignals } from '../../services/realtime';
 
@@ -141,7 +142,7 @@ export default function CustomerApp({ onLogout }) {
         setTab('campaigns');
         return true;
       }
-      if (tab === 'notifications') {
+      if (tab === 'notifications' || tab === 'support') {
         setTab('settings');
         return true;
       }
@@ -202,10 +203,13 @@ export default function CustomerApp({ onLogout }) {
             onBack={() => setTab('home')}
             unreadCount={unreadCount}
             onOpenNotifications={openNotifications}
+            onOpenSupport={() => setTab('support')}
             onLogout={onLogout}
             onProfileChanged={loadData}
           />
         );
+      case 'support':
+        return <SupportScreen brand onBack={() => setTab('settings')} />;
       case 'offers':
         return <CustomerOffersScreen onBack={() => setTab('home')} />;
       case 'notifications':
@@ -242,7 +246,7 @@ export default function CustomerApp({ onLogout }) {
     }
   };
 
-  const isFullscreenView = ['create', 'campaign-detail', 'notifications', 'offers'].includes(tab);
+  const isFullscreenView = ['create', 'campaign-detail', 'notifications', 'offers', 'support'].includes(tab);
 
   return (
     // The app shell (App.js) already pads the top inset; the tab bar pads the bottom one.

@@ -1,4 +1,5 @@
-"""Support chat API. Riders only ever reach their own conversations; admins with a support role reach all.
+"""Support chat API. Riders and brands only ever reach their own conversations; admins with a support role
+reach all (riders' and brands' in one inbox).
 Nothing here is public. Real-time: clients get a channel from /realtime and refetch on each signal."""
 from datetime import date
 from typing import Optional
@@ -7,13 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_current_rider
+from app.api.deps import get_current_admin, get_current_customer, get_current_rider
 from app.core.database import get_db
 from app.models.all_models import Rider, SupportConversation, User
 from app.services import realtime_service as rt
 from app.services import support_service as sup
 
 rider_router = APIRouter()
+brand_router = APIRouter()
 admin_router = APIRouter()
 
 
@@ -106,6 +108,75 @@ def rider_send(conversation_id: int, data: MessageIn, rider: Rider = Depends(get
 @rider_router.post("/conversations/{conversation_id}/read")
 def rider_read(conversation_id: int, rider: Rider = Depends(get_current_rider), db: Session = Depends(get_db)):
     c = _own(db, rider, conversation_id)
+    sup.mark_read(db, c, "RIDER")
+    return sup.conversation_dict(db, c, "RIDER")
+
+
+# --------------------------------------------------------------------------- brand (same chat, same admin inbox)
+
+def _own_brand(db: Session, user: User, conversation_id: int) -> SupportConversation:
+    c = db.get(SupportConversation, conversation_id)
+    if not c or not c.brand_id or c.brand_id != user.brand_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return c
+
+
+@brand_router.get("/realtime")
+def brand_realtime(user: User = Depends(get_current_customer)):
+    return rt.client_config(rt.brand_support_topic(user.brand_id))
+
+
+@brand_router.get("/unread")
+def brand_unread(user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    from sqlalchemy import func
+
+    from app.models.all_models import SupportMessage
+
+    count = (
+        db.query(func.count(SupportMessage.id))
+        .join(SupportConversation, SupportConversation.id == SupportMessage.conversation_id)
+        .filter(SupportConversation.brand_id == user.brand_id, SupportMessage.sender_type.in_(("ADMIN", "SYSTEM")),
+                SupportMessage.id > SupportConversation.rider_last_read_id)
+        .scalar()
+    )
+    return {"unread": count}
+
+
+@brand_router.get("/campaign-options")
+def brand_campaign_options(user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    return sup.brand_campaign_options(db, user.brand_id)
+
+
+@brand_router.get("/conversations")
+def brand_conversations(user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    rows = db.query(SupportConversation).filter(SupportConversation.brand_id == user.brand_id).order_by(SupportConversation.updated_at.desc()).all()
+    items = [sup.conversation_dict(db, c, "RIDER") for c in rows]
+    return {"conversations": items, "unread": sum(i["unread"] for i in items)}
+
+
+@brand_router.post("/conversations")
+def brand_start(data: NewConversationIn, user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    c = _run(lambda: sup.brand_start_conversation(db, user, data.subject, data.message, data.campaign_id))
+    return sup.conversation_dict(db, c, "RIDER")
+
+
+@brand_router.get("/conversations/{conversation_id}/messages")
+def brand_messages(conversation_id: int, before_id: Optional[int] = None, limit: int = sup.PAGE_SIZE,
+                   user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    c = _own_brand(db, user, conversation_id)
+    return {"conversation": sup.conversation_dict(db, c, "RIDER"), **sup.messages_page(db, c, before_id, limit)}
+
+
+@brand_router.post("/conversations/{conversation_id}/messages")
+def brand_send(conversation_id: int, data: MessageIn, user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    c = _own_brand(db, user, conversation_id)
+    m = _run(lambda: sup.brand_send(db, user, c, data.message))
+    return {"message": sup.message_dict(m), "conversation": sup.conversation_dict(db, c, "RIDER")}
+
+
+@brand_router.post("/conversations/{conversation_id}/read")
+def brand_read(conversation_id: int, user: User = Depends(get_current_customer), db: Session = Depends(get_db)):
+    c = _own_brand(db, user, conversation_id)
     sup.mark_read(db, c, "RIDER")
     return sup.conversation_dict(db, c, "RIDER")
 

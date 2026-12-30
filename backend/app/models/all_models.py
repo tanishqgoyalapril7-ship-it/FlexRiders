@@ -367,13 +367,15 @@ class SupportStatus:
 
 
 class SupportConversation(Base):
-    """A rider ↔ support chat. The database is the source of truth for the rider app and the admin inbox.
-    History is kept when a conversation is resolved, closed or reopened."""
+    """A rider ↔ support or brand ↔ support chat (exactly one of rider_id / brand_id is set). The database is
+    the source of truth for the apps and the admin inbox. History is kept when a conversation is resolved,
+    closed or reopened. The "rider" status and read fields mean "the rider or brand side"."""
 
     __tablename__ = "support_conversations"
 
     id = Column(Integer, primary_key=True, index=True)
-    rider_id = Column(Integer, ForeignKey("riders.id"), nullable=False, index=True)
+    rider_id = Column(Integer, ForeignKey("riders.id"), nullable=True, index=True)
+    brand_id = Column(Integer, ForeignKey("brands.id"), nullable=True, index=True)
     campaign_id = Column(Integer, nullable=True, index=True)  # Optional; no FK so campaign clean-up never touches chats
     campaign_name = Column(String(150), nullable=True)        # Snapshot shown in both apps
     subject = Column(String(150), nullable=False)
@@ -389,6 +391,7 @@ class SupportConversation(Base):
     closed_at = Column(DateTime, nullable=True)
 
     rider = relationship("Rider")
+    brand = relationship("Brand")
     assigned_admin = relationship("User")
 
 
@@ -397,7 +400,7 @@ class SupportMessage(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     conversation_id = Column(Integer, ForeignKey("support_conversations.id"), nullable=False, index=True)
-    sender_type = Column(String(10), nullable=False)  # RIDER, ADMIN, SYSTEM
+    sender_type = Column(String(10), nullable=False)  # RIDER, BRAND, ADMIN, SYSTEM
     sender_user_id = Column(Integer, nullable=True)   # users.id of the rider's login or the admin (no FK: history is kept)
     sender_name = Column(String(120), nullable=True)  # Snapshot, e.g. "FlexRiders Support (Asha)"
     body = Column(Text, nullable=False)

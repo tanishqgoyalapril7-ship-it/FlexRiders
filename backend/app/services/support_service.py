@@ -1,4 +1,7 @@
-"""Support chat between riders and FlexRiders support (admins).
+"""Support chat between riders or brands and FlexRiders support (admins).
+
+Brands use the same conversations, statuses and admin inbox as riders: a conversation has a rider_id or a
+brand_id, brand messages have sender_type BRAND, and the "rider" status/read fields mean "the rider or brand".
 
 Status flow: a rider message → WAITING_FOR_ADMIN; a support reply → WAITING_FOR_RIDER; support can
 Resolve (the rider may still reply, which reopens it), Close (read-only for the rider) and Reopen (OPEN).
@@ -12,7 +15,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.security import UserRole
-from app.models.all_models import Rider, SupportConversation, SupportMessage, SupportStatus, User
+from app.models.all_models import Brand, Rider, SupportConversation, SupportMessage, SupportStatus, User
 from app.models.campaign_models import Campaign, CampaignApplication, CampaignAssignment
 from app.services import realtime_service as rt
 from app.services.audit_service import log_admin_action
@@ -22,6 +25,10 @@ MAX_MESSAGE = 2000
 PAGE_SIZE = 30
 # Finance admins handle money, not rider conversations.
 SUPPORT_ROLES = (UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.OPERATIONS_ADMIN)
+
+
+# Messages written by the rider or brand side of a conversation.
+REQUESTER = ("RIDER", "BRAND")
 
 
 class SupportError(ValueError):
@@ -42,7 +49,8 @@ def _clean(text: Optional[str], limit: int, what: str) -> str:
 
 
 def _signal(conversation: SupportConversation, kind: str) -> None:
-    rt.broadcast([rt.rider_topic(conversation.rider_id), rt.admin_topic()],
+    own = rt.brand_support_topic(conversation.brand_id) if conversation.brand_id else rt.rider_topic(conversation.rider_id)
+    rt.broadcast([own, rt.admin_topic()],
                  {"type": kind, "conversation_id": conversation.id, "status": conversation.status})
 
 
@@ -66,7 +74,7 @@ def _add_message(db: Session, conversation: SupportConversation, sender_type: st
     conversation.updated_at = now
     conversation.last_message_preview = body[:157] + ("…" if len(body) > 157 else "")
     # The sender has read their own message (and everything before it).
-    if sender_type == "RIDER":
+    if sender_type in REQUESTER:
         conversation.rider_last_read_id = message.id
     elif sender_type == "ADMIN":
         conversation.admin_last_read_id = message.id
@@ -108,6 +116,51 @@ def rider_send(db: Session, rider: Rider, conversation: SupportConversation, bod
     return message
 
 
+def brand_campaign_options(db: Session, brand_id: int) -> List[Dict]:
+    """The brand's own campaigns, for linking a conversation."""
+    rows = db.query(Campaign).filter(Campaign.brand_id == brand_id).order_by(Campaign.start_date.desc())
+    return [{"id": c.id, "name": c.name} for c in rows]
+
+
+def _brand_sender(user: User, brand: Optional[Brand]) -> str:
+    return brand.name if brand else (user.email or "Brand")
+
+
+def brand_start_conversation(db: Session, user: User, subject: str, body: str, campaign_id: Optional[int]) -> SupportConversation:
+    subject = _clean(subject, 150, "subject")
+    body = _clean(body, MAX_MESSAGE, "message")
+    campaign_name = None
+    if campaign_id:
+        options = {c["id"]: c["name"] for c in brand_campaign_options(db, user.brand_id)}
+        if campaign_id not in options:
+            raise SupportError("You can only link one of your own campaigns.")
+        campaign_name = options[campaign_id]
+    conversation = SupportConversation(brand_id=user.brand_id, campaign_id=campaign_id or None, campaign_name=campaign_name,
+                                       subject=subject, status=SupportStatus.WAITING_FOR_ADMIN)
+    db.add(conversation)
+    db.flush()
+    message = _add_message(db, conversation, "BRAND", body, user, _brand_sender(user, conversation.brand or db.get(Brand, user.brand_id)))
+    db.commit()
+    _notify_support(db, conversation, message, new=True)
+    _signal(conversation, "created")
+    return conversation
+
+
+def brand_send(db: Session, user: User, conversation: SupportConversation, body: str) -> SupportMessage:
+    body = _clean(body, MAX_MESSAGE, "message")
+    if conversation.status == SupportStatus.CLOSED:
+        raise SupportError("This conversation is closed. Start a new conversation if you still need help.")
+    was_waiting = conversation.status == SupportStatus.WAITING_FOR_ADMIN
+    message = _add_message(db, conversation, "BRAND", body, user, _brand_sender(user, conversation.brand))
+    conversation.status = SupportStatus.WAITING_FOR_ADMIN
+    conversation.resolved_at = None
+    db.commit()
+    if not was_waiting:
+        _notify_support(db, conversation, message, new=False)
+    _signal(conversation, "message")
+    return message
+
+
 def admin_send(db: Session, admin: User, conversation: SupportConversation, body: str) -> SupportMessage:
     body = _clean(body, MAX_MESSAGE, "message")
     if conversation.status == SupportStatus.CLOSED:
@@ -119,23 +172,32 @@ def admin_send(db: Session, admin: User, conversation: SupportConversation, body
     if conversation.assigned_admin_id is None:
         conversation.assigned_admin_id = admin.id  # Whoever answers first owns it until reassigned
     db.commit()
-    rider = conversation.rider
-    if rider and rider.user_id:
+    if conversation.brand_id:
+        recipients = [uid for (uid,) in db.query(User.id).filter(User.brand_id == conversation.brand_id, User.is_active == True)]  # noqa: E712
+    else:
+        rider = conversation.rider
+        recipients = [rider.user_id] if rider and rider.user_id else []
+    for user_id in recipients:
         send_notification(
-            db=db, user_id=rider.user_id, category="SUPPORT", reference_id=str(conversation.id),
+            db=db, user_id=user_id, category="SUPPORT", reference_id=str(conversation.id),
             title="Support replied", message=f"Re: {conversation.subject}: {message.body[:120]}",
-            dedupe_key=f"SUPPORT_REPLY:{message.id}",
+            dedupe_key=f"SUPPORT_REPLY:{message.id}:{user_id}" if conversation.brand_id else f"SUPPORT_REPLY:{message.id}",
         )
     _signal(conversation, "message")
     return message
 
 
 def _notify_support(db: Session, conversation: SupportConversation, message: SupportMessage, new: bool) -> None:
-    rider = conversation.rider
+    if conversation.brand_id:
+        brand = conversation.brand
+        who, replied = f"Brand: {brand.name if brand else '-'}", "Brand replied in support"
+    else:
+        rider = conversation.rider
+        who, replied = f"{rider.full_name if rider else 'A rider'} ({rider.rider_id if rider else '-'})", "Rider replied in support"
     send_notification(
         db=db, is_admin=True, category="SUPPORT", reference_id=str(conversation.id),
-        title="New support conversation" if new else "Rider replied in support",
-        message=f"{rider.full_name if rider else 'A rider'} ({rider.rider_id if rider else '-'}): {conversation.subject}",
+        title="New support conversation" if new else replied,
+        message=f"{who}: {conversation.subject}",
         dedupe_key=f"SUPPORT_ADMIN:{message.id}",
     )
 
@@ -192,7 +254,7 @@ def mark_read(db: Session, conversation: SupportConversation, side: str) -> None
 
 def unread_count(db: Session, conversation: SupportConversation, side: str) -> int:
     """Messages from the other side (support/system for riders; the rider for admins) not yet read."""
-    senders = ("ADMIN", "SYSTEM") if side == "RIDER" else ("RIDER",)
+    senders = ("ADMIN", "SYSTEM") if side == "RIDER" else REQUESTER
     last_read = conversation.rider_last_read_id if side == "RIDER" else conversation.admin_last_read_id
     return (
         db.query(func.count(SupportMessage.id))
@@ -222,7 +284,7 @@ def conversation_dict(db: Session, c: SupportConversation, side: str) -> Dict:
         "id": c.id,
         "subject": c.subject,
         "status": c.status,
-        "status_label": SupportStatus.LABELS.get(c.status, c.status),
+        "status_label": "Waiting for brand" if c.brand_id and c.status == SupportStatus.WAITING_FOR_RIDER else SupportStatus.LABELS.get(c.status, c.status),
         "campaign_id": c.campaign_id,
         "campaign_name": c.campaign_name,
         "last_message_at": c.last_message_at,
@@ -236,12 +298,16 @@ def conversation_dict(db: Session, c: SupportConversation, side: str) -> Dict:
     if side == "ADMIN":
         rider = c.rider
         data["rider"] = {"id": rider.id, "rider_id": rider.rider_id, "full_name": rider.full_name, "mobile_number": rider.mobile_number} if rider else None
+        brand = c.brand
+        data["brand"] = {"id": brand.id, "name": brand.name, "contact_person": brand.contact_person, "contact_number": brand.contact_number} if brand else None
         data["assigned_admin"] = {"id": c.assigned_admin.id, "email": c.assigned_admin.email} if c.assigned_admin else None
     return data
 
 
 def admin_query(db: Session, status=None, campaign_id=None, rider_id=None, assigned_admin_id=None, search=None, date_from=None, date_to=None):
-    query = db.query(SupportConversation).join(Rider, SupportConversation.rider_id == Rider.id)
+    query = (db.query(SupportConversation)
+             .outerjoin(Rider, SupportConversation.rider_id == Rider.id)
+             .outerjoin(Brand, SupportConversation.brand_id == Brand.id))
     if status and status != "ALL":
         if status == "ACTIVE":  # Everything not resolved/closed
             query = query.filter(SupportConversation.status.in_((SupportStatus.OPEN, SupportStatus.WAITING_FOR_ADMIN, SupportStatus.WAITING_FOR_RIDER)))
@@ -261,7 +327,7 @@ def admin_query(db: Session, status=None, campaign_id=None, rider_id=None, assig
         query = query.filter(SupportConversation.updated_at <= datetime.combine(date_to, datetime.max.time()))
     if search and search.strip():
         term = f"%{search.strip()}%"
-        query = query.filter(or_(Rider.full_name.ilike(term), Rider.mobile_number.ilike(term), Rider.rider_id.ilike(term),
+        query = query.filter(or_(Brand.name.ilike(term), Rider.full_name.ilike(term), Rider.mobile_number.ilike(term), Rider.rider_id.ilike(term),
                                  SupportConversation.subject.ilike(term), SupportConversation.campaign_name.ilike(term)))
     return query
 
@@ -271,7 +337,7 @@ def admin_counts(db: Session) -> Dict:
     unread = (
         db.query(func.count(SupportMessage.id))
         .join(SupportConversation, SupportConversation.id == SupportMessage.conversation_id)
-        .filter(SupportMessage.sender_type == "RIDER", SupportMessage.id > SupportConversation.admin_last_read_id)
+        .filter(SupportMessage.sender_type.in_(REQUESTER), SupportMessage.id > SupportConversation.admin_last_read_id)
         .scalar()
     )
     return {**{s: counts.get(s, 0) for s in SupportStatus.ALL}, "unread_messages": unread}
@@ -280,6 +346,15 @@ def admin_counts(db: Session) -> Dict:
 def delete_for_rider(db: Session, rider_id: int) -> int:
     """Account deletion only: a rider's support conversations are personal data and go with the account."""
     ids = [cid for (cid,) in db.query(SupportConversation.id).filter(SupportConversation.rider_id == rider_id)]
+    if not ids:
+        return 0
+    db.query(SupportMessage).filter(SupportMessage.conversation_id.in_(ids)).delete(synchronize_session=False)
+    return db.query(SupportConversation).filter(SupportConversation.id.in_(ids)).delete(synchronize_session=False)
+
+
+def delete_for_brand(db: Session, brand_id: int) -> int:
+    """Brand deletion only: the brand's support conversations go with it."""
+    ids = [cid for (cid,) in db.query(SupportConversation.id).filter(SupportConversation.brand_id == brand_id)]
     if not ids:
         return 0
     db.query(SupportMessage).filter(SupportMessage.conversation_id.in_(ids)).delete(synchronize_session=False)

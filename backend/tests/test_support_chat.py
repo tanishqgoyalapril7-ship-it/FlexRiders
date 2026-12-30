@@ -226,3 +226,58 @@ def test_realtime_config_and_payload_safety(client, admin, monkeypatch):
     assert rt.broadcast([rt.admin_topic()], {"type": "message", "conversation_id": 1, "status": "OPEN"}) is True
     assert sent["url"].endswith("/realtime/v1/api/broadcast") and sent["json"]["messages"][0]["private"] is False
     assert set(sent["json"]["messages"][0]["payload"]) == {"type", "conversation_id", "status"}
+
+
+# --------------------------------------------------------------------------- brands use the same chat and admin inbox
+
+def _brand(client, db_session, name):
+    from app.core.security import get_password_hash
+    from app.models.all_models import Brand, User
+
+    brand = Brand(name=name)
+    db_session.add(brand)
+    db_session.commit()
+    phone = "+919" + str(uuid.uuid4().int)[:9]
+    db_session.add(User(phone=phone, hashed_password=get_password_hash("brandPass1"), role="CUSTOMER", brand_id=brand.id))
+    db_session.commit()
+    token = client.post(f"{API}/auth/login", json={"phone": phone, "password": "brandPass1"}).json()["access_token"]
+    return brand, {"Authorization": f"Bearer {token}"}
+
+
+def test_brand_support_reaches_admin_inbox_and_only_its_own_brand(client, db_session, admin, signals):
+    B = f"{API}/customer/support"
+    brand, bh = _brand(client, db_session, "Chai Point Test")
+    other, oh = _brand(client, db_session, "Other Brand Test")
+
+    conv = client.post(f"{B}/conversations", json={"subject": "Invoice question", "message": "Hi team"}, headers=bh).json()
+    cid = conv["id"]
+    assert conv["status"] == "WAITING_FOR_ADMIN"
+    assert set(signals[-1][0]) == {rt.brand_support_topic(brand.id), rt.admin_topic()}
+    assert db_session.query(Notification).filter(Notification.category == "SUPPORT", Notification.reference_id == str(cid), Notification.user_id.is_(None)).count() == 1
+
+    # Same admin inbox as riders, showing the brand; brand messages count as unread for support.
+    inbox = client.get(f"{A}/conversations", headers=admin).json()
+    row = next(c for c in inbox["conversations"] if c["id"] == cid)
+    assert row["brand"]["name"] == "Chai Point Test" and row["rider"] is None and row["unread"] == 1
+    assert inbox["counts"]["unread_messages"] >= 1
+    assert any(c["id"] == cid for c in client.get(f"{A}/conversations?search=Chai Point", headers=admin).json()["conversations"])
+
+    # Admin replies → the brand sees it unread and gets a notification; another brand can't see it.
+    assert client.post(f"{A}/conversations/{cid}/messages", json={"message": "Sending it now"}, headers=admin).status_code == 200
+    assert client.get(f"{B}/unread", headers=bh).json()["unread"] == 1
+    page = client.get(f"{B}/conversations/{cid}/messages", headers=bh).json()
+    assert [m["sender_type"] for m in page["messages"]] == ["BRAND", "ADMIN"] and page["messages"][0]["sender_name"] == "Chai Point Test"
+    assert client.get(f"{B}/conversations/{cid}/messages", headers=oh).status_code == 404
+    assert client.post(f"{B}/conversations/{cid}/messages", json={"message": "x"}, headers=oh).status_code == 404
+    assert client.get(f"{B}/conversations", headers=oh).json()["conversations"] == []
+
+    # Brand reply → waiting for support again; read clears the brand's unread.
+    res = client.post(f"{B}/conversations/{cid}/messages", json={"message": "Thanks"}, headers=bh).json()
+    assert res["conversation"]["status"] == "WAITING_FOR_ADMIN"
+    client.post(f"{B}/conversations/{cid}/read", headers=bh)
+    assert client.get(f"{B}/unread", headers=bh).json()["unread"] == 0
+
+    # A brand can only link its own campaigns; riders can't use the brand chat.
+    assert client.post(f"{B}/conversations", json={"subject": "x", "message": "y", "campaign_id": 999999}, headers=bh).status_code == 400
+    _, rh = _rider(client)
+    assert client.get(f"{B}/conversations", headers=rh).status_code in (400, 403)

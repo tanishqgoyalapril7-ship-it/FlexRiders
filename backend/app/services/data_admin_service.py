@@ -290,6 +290,9 @@ def hard_delete_brand(db: Session, brand: Brand, admin: User) -> None:
         raise DataAdminError("This brand has campaigns, rider assignments or payments. Deactivate it instead to keep that history.")
     name = brand.name
     _unlink_enquiries(db, [brand.id])  # The lead stays; it just no longer points at a customer
+    from app.services.support_service import delete_for_brand
+
+    delete_for_brand(db, brand.id)  # Its support chats go with it
     _delete_brand_logins(db, [brand.id])
     db.delete(brand)
     db.commit()

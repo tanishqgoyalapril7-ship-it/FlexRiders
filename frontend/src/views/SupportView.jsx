@@ -32,6 +32,9 @@ const when = (value, withDate = true) =>
       })
     : '';
 
+// The person or brand on the other side of a conversation.
+const who = (c) => (c.brand ? c.brand.name : c.rider ? c.rider.full_name : 'Rider');
+
 /** Support inbox: every rider conversation, updated live through realtime signals. */
 export default function SupportView() {
   const [filter, setFilter] = useState('ACTIVE');
@@ -107,7 +110,7 @@ export default function SupportView() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Support</h1>
-          <p className="page-subtitle">Rider conversations from the FlexRiders app. Replies reach the rider instantly.</p>
+          <p className="page-subtitle">Rider and brand conversations from the FlexRiders apps. Replies reach them instantly.</p>
         </div>
         <span className={`support-live ${liveOk ? 'on' : ''}`} title={liveOk ? 'Live updates connected' : 'Live updates not connected; refreshing periodically'}>
           {liveOk ? <Wifi size={14} /> : <WifiOff size={14} />} {liveOk ? 'Live' : live === 'CONNECTING' ? 'Connecting…' : 'Offline'}
@@ -118,7 +121,7 @@ export default function SupportView() {
         {[
           ['Unread messages', counts.unread_messages],
           ['Waiting for support', counts.WAITING_FOR_ADMIN],
-          ['Waiting for rider', counts.WAITING_FOR_RIDER],
+          ['Waiting for rider / brand', counts.WAITING_FOR_RIDER],
           ['Open', counts.OPEN],
           ['Resolved', counts.RESOLVED],
         ].map(([label, value]) => (
@@ -134,7 +137,7 @@ export default function SupportView() {
           <div className="support-list-tools">
             <div className="search-container support-search">
               <Search size={15} color="#94A3B8" />
-              <input className="search-input" placeholder="Rider, phone, subject or campaign…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input className="search-input" placeholder="Rider, brand, phone, subject or campaign…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             <div className="support-filter-row">
               <label className="support-filter">
@@ -174,7 +177,8 @@ export default function SupportView() {
             {(list || []).map((c) => (
               <button key={c.id} className={`support-item ${c.id === selectedId ? 'selected' : ''}`} onClick={() => setSelectedId(c.id)}>
                 <div className="support-item-top">
-                  <strong>{c.rider ? c.rider.full_name : 'Rider'}</strong>
+                  <strong>{who(c)}</strong>
+                  {c.brand ? <span className="support-chip">Brand</span> : null}
                   <span className="support-item-time">{when(c.last_message_at || c.updated_at)}</span>
                 </div>
                 <div className="support-item-subject">{c.subject}</div>
@@ -297,7 +301,9 @@ function Chat({ conversationId, tick, agents, onChanged }) {
         <div style={{ minWidth: 0 }}>
           <div className="chat-title">{c.subject}</div>
           <div className="chat-sub">
-            {c.rider ? `${c.rider.full_name} · ${c.rider.rider_id} · ${c.rider.mobile_number}` : 'Rider'}
+            {c.brand
+              ? ['Brand', c.brand.name, c.brand.contact_person, c.brand.contact_number].filter(Boolean).join(' · ')
+              : c.rider ? `${c.rider.full_name} · ${c.rider.rider_id} · ${c.rider.mobile_number}` : 'Rider'}
             {c.campaign_name ? ` · Campaign: ${c.campaign_name}` : ''}
           </div>
         </div>
@@ -347,7 +353,7 @@ function Chat({ conversationId, tick, agents, onChanged }) {
             </div>
           ) : (
             <div key={m.id} className={`chat-bubble ${m.sender_type === 'ADMIN' ? 'mine' : 'theirs'}`}>
-              <div className="chat-bubble-name">{m.sender_type === 'ADMIN' ? m.sender_name || 'Support' : c.rider ? c.rider.full_name : 'Rider'}</div>
+              <div className="chat-bubble-name">{m.sender_type === 'ADMIN' ? m.sender_name || 'Support' : who(c)}</div>
               <div className="chat-bubble-body">{m.body}</div>
               <div className="chat-bubble-time">
                 {when(m.created_at)}
