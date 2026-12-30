@@ -321,11 +321,31 @@ const LANGUAGES = [
 ];
 
 /** Language choice. First screen of onboarding (before the walkthrough) and also reachable from Profile. */
+/** Tapping a choice shows its tick for a moment, then moves on by itself (Continue still works). One move
+ *  per screen, so a double tap can't skip the next screen. */
+function useAutoAdvance() {
+  const done = useRef(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (fn, delay = 280) => {
+    if (done.current) return;
+    done.current = true;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(fn, delay);
+  };
+}
+
 export function LanguageScreen({ onDone, onBack }) {
   const s = useStyles(makeWalkStyles);
   const { colors } = useTheme();
   const { lang, setLang, t } = useT();
   const [choice, setChoice] = useState(lang);
+  const advance = useAutoAdvance();
+  const finish = (code, delay) =>
+    advance(() => {
+      setLang(code);
+      onDone();
+    }, delay);
   return (
     <View style={s.screen}>
       <View style={s.blobTop} pointerEvents="none" />
@@ -349,7 +369,10 @@ export function LanguageScreen({ onDone, onBack }) {
               <TouchableOpacity
                 key={l.code}
                 style={[s.langCard, on && s.langCardOn]}
-                onPress={() => setChoice(l.code)}
+                onPress={() => {
+                  setChoice(l.code);
+                  finish(l.code);
+                }}
                 activeOpacity={0.85}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
@@ -371,10 +394,7 @@ export function LanguageScreen({ onDone, onBack }) {
       <View style={s.footer}>
         <TouchableOpacity
           style={[s.next, s.nextWide]}
-          onPress={() => {
-            setLang(choice);
-            onDone();
-          }}
+          onPress={() => finish(choice, 0)}
           activeOpacity={0.85}
           accessibilityRole="button"
         >
@@ -399,6 +419,7 @@ export function RoleChoiceScreen({ initial, onDone, onBack, onRedeem }) {
   const { colors } = useTheme();
   const { t, lang } = useT();
   const [choice, setChoice] = useState(initial || 'rider');
+  const advance = useAutoAdvance();
   return (
     <View style={s.screen}>
       <View style={s.blobTop} pointerEvents="none" />
@@ -419,7 +440,10 @@ export function RoleChoiceScreen({ initial, onDone, onBack, onRedeem }) {
               <TouchableOpacity
                 key={role.key}
                 style={[r.roleCard, on && r.roleCardOn]}
-                onPress={() => setChoice(role.key)}
+                onPress={() => {
+                  setChoice(role.key);
+                  advance(() => onDone(role.key));
+                }}
                 activeOpacity={0.85}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
@@ -454,7 +478,7 @@ export function RoleChoiceScreen({ initial, onDone, onBack, onRedeem }) {
         <Text style={s.langHint}>{t('You can switch later.')}</Text>
       </View>
       <View style={s.footer}>
-        <TouchableOpacity style={[s.next, s.nextWide]} onPress={() => onDone(choice)} activeOpacity={0.85} accessibilityRole="button">
+        <TouchableOpacity style={[s.next, s.nextWide]} onPress={() => advance(() => onDone(choice), 0)} activeOpacity={0.85} accessibilityRole="button">
           <Text style={s.nextText}>{t('Continue')}</Text>
           <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
         </TouchableOpacity>
