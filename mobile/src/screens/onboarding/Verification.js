@@ -1,7 +1,7 @@
 // Verification Status (documents + profile review) and Select Working Areas. Both are used right after
 // sign-up and from the You tab.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { getCachedDeviceLocation } from '../../services/locationService';
@@ -13,6 +13,7 @@ import { ID_TYPES, pickDocument } from './RiderSignup';
 import { vehicleProofDocType } from '../../components/formFields';
 import { MAX_WORKING_AREAS } from '../../components/WorkingAreasEditor';
 import SimpleMap from '../../components/SimpleMap';
+import AuthedImage from '../../components/AuthedImage';
 
 // The phone's recent GPS fix (if any), so nearby places rank first in area search.
 const nearMe = () => getCachedDeviceLocation().then((f) => (f ? { lat: f.latitude, lng: f.longitude } : null)).catch(() => null);
@@ -116,7 +117,7 @@ export function VerificationStatus({ riderStatus, vehicleCategory, onBack, onCon
             return (
               <Card key={title} style={s.docRow}>
                 {doc ? (
-                  <Image source={mobileApi.authedImage(doc.file_path)} style={s.thumb} />
+                  <AuthedImage url={doc.file_path} style={s.thumb} />
                 ) : (
                   <View style={[s.thumb, s.thumbEmpty]}>
                     <Ionicons name="document-outline" size={22} color={colors.textSubtle} />

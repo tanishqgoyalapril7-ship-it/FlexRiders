@@ -1,7 +1,7 @@
 // Payout details, asked once at the first payout instead of at sign-up: the UPI ID the money goes to, and an
 // ID proof (Aadhaar, PAN, driving licence…) the payments team checks before paying. Vehicle proof is optional.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
@@ -10,6 +10,7 @@ import { Badge, Button, Card, Field, Header, Screen, Title } from '../../compone
 import { vehicleProofDocType } from '../../components/formFields';
 import { ID_TYPES, pickDocument } from '../onboarding/RiderSignup';
 import { onlyPhone } from '../../phone';
+import AuthedImage from '../../components/AuthedImage';
 
 const DOC_TONE = { PENDING: ['Under review', 'warning'], VERIFIED: ['Verified', 'success'], REJECTED: ['Upload again', 'danger'] };
 const UPI_RE = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/;
@@ -70,7 +71,7 @@ export default function PayoutSetupScreen({ rider, onBack, onSaved }) {
     return (
       <Card style={s.docRow} onPress={onPress}>
         {doc ? (
-          <Image source={mobileApi.authedImage(doc.file_path)} style={s.thumb} />
+          <AuthedImage url={doc.file_path} style={s.thumb} />
         ) : (
           <View style={[s.thumb, s.thumbEmpty]}>
             <Ionicons name="id-card-outline" size={22} color={colors.primary} />

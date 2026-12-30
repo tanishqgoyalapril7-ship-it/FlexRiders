@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
 import { Card, OutlineButton, PrimaryButton, ScreenHeader, SectionHeader, StatusBadge } from '../components/ui';
@@ -11,6 +11,7 @@ import { VEHICLE_MODELS } from '../data/suggestions';
 import { mobileApi } from '../services/api';
 import { getInitials } from '../utils';
 import { onlyPhone } from '../phone';
+import AuthedImage from '../components/AuthedImage';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -156,7 +157,7 @@ export default function ProfileScreen({ rider, onBack, onLogout, onProfileChange
       <View style={styles.profileCard}>
         <View style={styles.avatarRing}>
           {rider.has_photo && !photoFailed ? (
-            <Image source={mobileApi.authedImage('/riders/me/selfie')} style={styles.avatar} onError={() => setPhotoFailed(true)} />
+            <AuthedImage url="/riders/me/selfie" style={styles.avatar} onError={() => setPhotoFailed(true)} />
           ) : (
             <View style={styles.avatar}>
               <Text style={styles.initials}>{getInitials(rider.name)}</Text>
