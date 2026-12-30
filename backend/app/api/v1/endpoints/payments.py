@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.models.all_models import Payment, Rider, Brand, User, PaymentStatus
 from app.schemas.all_schemas import PaymentCancel, PaymentCreate, PaymentEdit, PaymentUpdate, PaymentResponse
 from app.api.deps import get_current_admin
+from app.services import city_service as cs
 from app.services.payment_service import create_payment, process_payment_transaction
 from app.services.audit_service import log_admin_action
 from datetime import datetime
@@ -25,7 +26,7 @@ def get_all_payments(
     admin: User = Depends(get_current_admin),
 ):
     """Admin endpoint to list and filter all payment records"""
-    query = db.query(Payment)
+    query = cs.apply_payments(db, db.query(Payment))  # The admin's selected city
 
     if status_filter and status_filter != "ALL":
         query = query.filter(Payment.status == status_filter)

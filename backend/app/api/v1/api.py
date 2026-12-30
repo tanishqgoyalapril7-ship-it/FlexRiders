@@ -24,6 +24,7 @@ from app.api.v1.endpoints import (
     offers,
     studio,
     sales,
+    cities,
 )
 
 api_router = APIRouter()
@@ -64,5 +65,6 @@ api_router.include_router(website_chat.admin_router, prefix="/admin/enquiries", 
 api_router.include_router(admin_push.router, prefix="/admin/push", tags=["Admin alerts"])
 api_router.include_router(password.router, prefix="/auth", tags=["Password recovery & email verification"])
 api_router.include_router(consent.router, prefix="/auth", tags=["Terms & Privacy acceptance"])
+api_router.include_router(cities.admin_router, prefix="/admin/cities", tags=["Cities (admin)"])
 api_router.include_router(sales.admin_router, prefix="/admin/sales", tags=["AI sales command centre (admin)"])
 api_router.include_router(sales.agent_router, prefix="/internal/sales", tags=["AI sales scheduled jobs"])

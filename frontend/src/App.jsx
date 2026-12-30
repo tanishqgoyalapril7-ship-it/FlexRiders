@@ -28,7 +28,7 @@ import { AssignBrandModal, BrandDetailModal, BrandFormModal } from './components
 import { ConfirmDialog } from './components/CampaignModals';
 import { AddToCampaignModal, PaymentEditModal, RiderFormModal } from './components/AdminCrud';
 import { DangerDialog, Toaster, toast } from './components/Feedback';
-import { api, getAuthToken } from './services/api';
+import { api, getAdminCity, getAuthToken } from './services/api';
 import { subscribeCampaignSignals, subscribeSignals } from './services/realtime';
 
 const REFRESH_MS = 15000;
@@ -133,6 +133,18 @@ export default function App() {
       }
     }
   };
+
+  // Switching city in the top bar reloads every list and remounts the open page (it fetches its own data).
+  const [cityKey, setCityKey] = useState(getAdminCity());
+  useEffect(() => {
+    const onCity = () => {
+      setCityKey(getAdminCity());
+      refreshAllData();
+      if (riderFilterRef.current === 'ARCHIVED') api.getRiders({ archived: 'only' }).then(setArchivedRiders).catch(() => {});
+    };
+    window.addEventListener('fr-city-changed', onCity);
+    return () => window.removeEventListener('fr-city-changed', onCity);
+  }, []);
 
   useEffect(() => {
     if (authed && riderFilter === 'ARCHIVED') api.getRiders({ archived: 'only' }).then(setArchivedRiders).catch(() => {});
@@ -670,6 +682,7 @@ export default function App() {
           onLogout={logout}
           onViewAllNotifications={() => setActiveView('notifications')}
         />
+        <React.Fragment key={cityKey}>
 
         {activeView === 'dashboard' && (
           <DashboardView
@@ -805,6 +818,7 @@ export default function App() {
         {activeView === 'sales' && <SalesView />}
 
         {activeView === 'settings' && <SettingsView currentAdmin={currentAdmin} onDataReset={refreshAllData} />}
+        </React.Fragment>
       </div>
 
       {inspectedRider && (

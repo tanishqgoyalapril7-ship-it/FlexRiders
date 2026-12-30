@@ -10,6 +10,7 @@ from app.schemas.all_schemas import (
     BrandAssignmentRequest,
 )
 from app.api.deps import get_current_admin
+from app.services import city_service as cs
 from app.core.security import UserRole
 from app.services.audit_service import log_admin_action
 from app.services.notification_service import send_notification
@@ -57,6 +58,7 @@ def _brand_response(db: Session, brand: Brand, include_financials: bool = True) 
         live_campaigns_count=sum(1 for st in statuses if st in CampaignStatus.PUBLISHED),
         requested_campaigns_count=sum(1 for st in statuses if st in (CampaignStatus.PENDING_APPROVAL, CampaignStatus.CHANGES_REQUIRED)),
         id=brand.id,
+        city_id=brand.city_id,
         name=brand.name,
         code=brand.code,
         logo=brand.logo,
@@ -98,7 +100,7 @@ def get_brands(
 ):
     """Lists brands (customers) created by admins. Pass active_only=true for assignment and campaign pickers.
     search matches the brand name or code, contact person or number, or one of the brand's campaign names."""
-    query = db.query(Brand)
+    query = cs.apply(db.query(Brand), Brand.city_id)  # The admin's selected city
     if active_only:
         query = query.filter(Brand.is_active == True)
     if search and search.strip():

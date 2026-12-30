@@ -66,6 +66,19 @@ class User(Base):
     audit_logs = relationship("AuditLog", back_populates="admin")
 
 
+class City(Base):
+    """A city FlexRiders works in (added by admins). Riders, brands and campaigns each belong to one city, and the admin
+    panel's city switcher filters by it. LIVE cities are operating; COMING_SOON ones are set up ahead of launch."""
+
+    __tablename__ = "cities"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(80), unique=True, nullable=False)
+    state = Column(String(80), nullable=True)
+    status = Column(String(20), default="LIVE", nullable=False)  # LIVE, COMING_SOON
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class Rider(Base):
     __tablename__ = "riders"
 
@@ -92,6 +105,7 @@ class Rider(Base):
 
     # Working Location
     primary_city = Column(String(80), nullable=False, default="Gurugram")
+    city_id = Column(Integer, ForeignKey("cities.id"), nullable=True, index=True)  # The city it belongs to (admin city switcher)
     primary_area = Column(String(120), nullable=True)
     additional_locations = Column(Text, nullable=True)
     preferred_radius = Column(String(40), default="10 km")  # Legacy; no longer asked (working areas replace it)
@@ -179,6 +193,7 @@ class Brand(Base):
     contract_amount = Column(Float, default=0.0, nullable=True)
     gst_number = Column(String(30), nullable=True)
     address = Column(Text, nullable=True)
+    city_id = Column(Integer, ForeignKey("cities.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

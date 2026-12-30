@@ -13,9 +13,23 @@ export const setAuthToken = (token) => {
 
 export const getAuthToken = () => authToken;
 
+// The city chosen in the top bar ('' = all cities, a city id, or 'none' = no city yet). Sent with every admin
+// request as X-City-Id: admin lists and the dashboard show only that city, and new records default to it.
+const CITY_KEY = 'fr_admin_city';
+let adminCity = localStorage.getItem(CITY_KEY) || '';
+export const getAdminCity = () => adminCity;
+export const setAdminCity = (city) => {
+  adminCity = city ? String(city) : '';
+  if (adminCity) localStorage.setItem(CITY_KEY, adminCity);
+  else localStorage.removeItem(CITY_KEY);
+  window.dispatchEvent(new Event('fr-city-changed'));
+};
+const cityHeader = () => (adminCity ? { 'X-City-Id': adminCity } : {});
+
 const fetchWithAuth = async (endpoint, options = {}) => {
   const headers = {
     'Content-Type': 'application/json',
+    ...cityHeader(),
     ...(options.headers || {}),
   };
 
@@ -513,6 +527,14 @@ export const api = {
     URL.revokeObjectURL(url);
   },
 
+  // Cities (top-bar city switcher)
+  getCities: () => fetchWithAuth('/admin/cities'),
+  addCity: (data) => fetchWithAuth('/admin/cities', { method: 'POST', body: JSON.stringify(data) }),
+  updateCity: (id, data) => fetchWithAuth(`/admin/cities/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteCity: (id) => fetchWithAuth(`/admin/cities/${id}`, { method: 'DELETE' }),
+  setRecordCity: (kind, id, cityId) =>
+    fetchWithAuth('/admin/cities/assign', { method: 'PUT', body: JSON.stringify({ kind, id, city_id: cityId ? Number(cityId) : null }) }),
+
   // CSV exports need the admin token, so they download through fetch.
   downloadRidersExport: () => downloadFile('/reports/export/riders', 'riders.csv'),
   downloadPaymentsExport: () => downloadFile('/reports/export/payments', 'payments.csv'),
@@ -520,7 +542,7 @@ export const api = {
 
 async function downloadFile(endpoint, fallbackName) {
   const response = await fetch(`${API_BASE}${endpoint}`, {
-    headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    headers: { ...cityHeader(), ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
   });
   if (!response.ok) throw new Error('Could not download the export');
   const disposition = response.headers.get('Content-Disposition') || '';

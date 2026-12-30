@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, lock_down_public_api, add_missing_columns, ensure_indexes
 from app.api.v1.api import api_router
-from app.services import slot_reminder_service, storage_service
+from app.services import city_service, slot_reminder_service, storage_service
 from app.services.campaign_service import backfill_live_dates
 
 _migrate = settings.RUN_STARTUP_MIGRATIONS.lower()
@@ -38,6 +38,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def admin_city(request, call_next):
+    """The admin panel's selected city (X-City-Id) for this request: filters admin lists, defaults new records."""
+    token = city_service.set_request_city(request.headers.get("x-city-id"))
+    try:
+        return await call_next(request)
+    finally:
+        city_service.reset_request_city(token)
+
 
 @app.middleware("http")
 async def security_headers(request, call_next):

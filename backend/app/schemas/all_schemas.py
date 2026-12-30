@@ -95,6 +95,7 @@ class BrandUpdate(BaseModel):
 
 class BrandResponse(BrandBase):
     id: int
+    city_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     active_riders_count: Optional[int] = 0
@@ -474,6 +475,7 @@ class RiderResponse(BaseModel):
     vehicle_number: Optional[str] = None
     vehicle_category: Optional[str] = None
     primary_city: str
+    city_id: Optional[int] = None
     primary_area: Optional[str] = None
     additional_locations: Optional[str] = None
     preferred_radius: Optional[str] = None

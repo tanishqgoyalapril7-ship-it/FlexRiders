@@ -308,6 +308,9 @@ def admin_query(db: Session, status=None, campaign_id=None, rider_id=None, assig
     query = (db.query(SupportConversation)
              .outerjoin(Rider, SupportConversation.rider_id == Rider.id)
              .outerjoin(Brand, SupportConversation.brand_id == Brand.id))
+    from app.services import city_service as cs
+
+    query = cs.apply(query, func.coalesce(Rider.city_id, Brand.city_id))  # The admin's selected city (rider's or brand's)
     if status and status != "ALL":
         if status == "ACTIVE":  # Everything not resolved/closed
             query = query.filter(SupportConversation.status.in_((SupportStatus.OPEN, SupportStatus.WAITING_FOR_ADMIN, SupportStatus.WAITING_FOR_RIDER)))

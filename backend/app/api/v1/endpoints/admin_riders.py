@@ -14,6 +14,7 @@ from app.schemas.all_schemas import (
     BrandAssignmentResponse,
 )
 from app.api.deps import get_current_admin
+from app.services import city_service as cs
 from app.services.audit_service import log_admin_action
 from app.services.notification_service import send_notification
 from app.services.payment_service import calculate_rider_earnings
@@ -40,7 +41,7 @@ def get_all_riders(
     admin: User = Depends(get_current_admin),
 ):
     """Admin search and filter riders"""
-    query = db.query(Rider)
+    query = cs.apply(db.query(Rider), Rider.city_id)  # The admin's selected city
     # Archived (soft-deleted) riders are hidden unless asked for.
     if archived == "exclude":
         query = query.filter(Rider.archived_at.is_(None))
@@ -114,6 +115,7 @@ def get_all_riders(
                 archived_at=r.archived_at,
                 archive_reason=r.archive_reason,
                 primary_city=r.primary_city,
+                city_id=r.city_id,
                 primary_area=r.primary_area,
                 additional_locations=r.additional_locations,
                 preferred_radius=r.preferred_radius,
@@ -197,6 +199,7 @@ def get_rider_detail(
         archived_at=rider.archived_at,
         archive_reason=rider.archive_reason,
         primary_city=rider.primary_city,
+        city_id=rider.city_id,
         primary_area=rider.primary_area,
         additional_locations=rider.additional_locations,
         preferred_radius=rider.preferred_radius,

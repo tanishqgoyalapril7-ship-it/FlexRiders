@@ -44,6 +44,7 @@ import { CampaignStatusPill, EmptyState, SlotProgress, SlotStatuses, StatCard, S
 import { TermsPanel } from '../components/CampaignTerms';
 import { OfferPanel } from '../components/CampaignOffer';
 import CampaignVideoCard from '../components/CampaignVideo';
+import { CityPicker } from '../components/CitySwitcher';
 import {
   BrandKitPanel,
   DeliveryPanel,
@@ -400,6 +401,7 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
                     {campaign.location_area}
                   </span>
                 ) : null}
+                <CityPicker kind="campaign" id={campaign.id} value={campaign.city_id} />
                 <span>
                   <Bike size={15} />
                   {campaign.eligible_vehicle_label}

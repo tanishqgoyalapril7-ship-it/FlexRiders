@@ -251,6 +251,7 @@ class Campaign(Base):
     # When the campaign went Live (admin "Go Live" or its start date). New riders can't join after this.
     live_at = Column(DateTime, nullable=True)
     location_area = Column(String(200), nullable=True)  # e.g. "Sector 57, Gurugram"
+    city_id = Column(Integer, ForeignKey("cities.id"), nullable=True, index=True)  # The city it runs in (admin city switcher)
     # Comma-separated VehicleCategory values; empty means every category may join.
     eligible_vehicle_categories = Column(String(120), nullable=True)
     campaign_category = Column(String(30), nullable=True)  # CampaignCategory; null = STANDARD

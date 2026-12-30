@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Briefcase, Phone, User, CalendarDays, Megaphone, Users, Wallet, Flag, Image as ImageIcon, RotateCcw, Pencil, Plus, X } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from '../components/Feedback';
+import { CityPicker } from '../components/CitySwitcher';
 import { BrandLogo } from '../components/BrandModals';
 import { STATUS_LABELS as DELIVERY_LABELS, brandStatusLabel } from '../components/CampaignFulfillment';
 import {
@@ -316,6 +317,7 @@ export default function CustomerDetailView({ brandId, onBack, onOpenCampaign, on
                   <span><Phone size={15} />{brand.contact_number || 'No phone'}</span>
                   <span><CalendarDays size={15} />Customer since {formatDate(brand.created_at)}</span>
                   <span style={{ color: '#94A3B8' }}>Code: {brand.code}</span>
+                  <CityPicker kind="brand" id={brand.id} value={brand.city_id} />
                 </div>
                 {brand.description ? <p style={{ fontSize: '0.84rem', color: '#475569', marginTop: 6 }}>{brand.description}</p> : null}
               </div>

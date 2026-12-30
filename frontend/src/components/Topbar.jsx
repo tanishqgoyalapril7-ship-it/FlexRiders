@@ -3,6 +3,7 @@ import { Search, Bell, LogOut, Menu, Volume2, VolumeX } from 'lucide-react';
 import { allowSystemPopups, playChime, setSoundOn, soundOn, systemPopupPermission } from '../services/adminAlerts';
 import { toast } from './Feedback';
 import AlertsToggle from './AlertsToggle';
+import CitySwitcher from './CitySwitcher';
 
 export default function Topbar({
   onMenu,
@@ -48,6 +49,7 @@ export default function Topbar({
 
       {/* Topbar Actions */}
       <div className="topbar-actions">
+        <CitySwitcher />
         <AlertsToggle compact />
 
         {/* Notifications Icon with Dropdown */}

@@ -12,6 +12,7 @@ from app.schemas.all_schemas import (
     PaymentResponse,
 )
 from app.api.deps import get_current_admin
+from app.services import city_service as cs
 from app.services.earnings_service import NOT_A_CAMPAIGN_PAYOUT
 from datetime import datetime, timedelta
 import io
@@ -27,7 +28,11 @@ def get_dashboard_analytics(
 ):
     """Calculates all live metrics for the Admin Web Dashboard from real database records"""
     # Archived riders are excluded from operational counts; their payments still count in money totals.
-    riders_q = db.query(Rider).filter(Rider.archived_at.is_(None))
+    riders_q = cs.apply(db.query(Rider), Rider.city_id).filter(Rider.archived_at.is_(None))  # The admin's selected city
+
+    def pay(*cols):
+        return cs.apply_payments(db, db.query(*cols).select_from(Payment))
+
     total_riders = riders_q.count()
     pending_approvals = riders_q.filter(Rider.status == RiderStatus.PENDING).count()
     approved_riders = riders_q.filter(Rider.status.in_([RiderStatus.APPROVED, RiderStatus.ACTIVE])).count()
@@ -41,13 +46,13 @@ def get_dashboard_analytics(
     three_months_ago = ((last_month - timedelta(days=1)).replace(day=1))
 
     def paid_between(start, end=None):
-        q = db.query(func.sum(Payment.amount)).filter(Payment.status == PaymentStatus.PAID, Payment.payment_date >= start)
+        q = pay(func.sum(Payment.amount)).filter(Payment.status == PaymentStatus.PAID, Payment.payment_date >= start)
         if end is not None:
             q = q.filter(Payment.payment_date < end)
         return float(q.scalar() or 0.0)
 
     def riders_between(start, end=None):
-        q = db.query(func.count(Rider.id)).filter(Rider.created_at >= start)
+        q = cs.apply(db.query(func.count(Rider.id)), Rider.city_id).filter(Rider.created_at >= start)
         if end is not None:
             q = q.filter(Rider.created_at < end)
         return q.scalar() or 0
@@ -61,12 +66,12 @@ def get_dashboard_analytics(
     paid_last_month = paid_between(last_month, this_month)
 
     # Real Payments aggregation
-    total_payments = float(db.query(func.sum(Payment.amount)).filter(Payment.status == PaymentStatus.PAID).scalar() or 0.0)
-    pending_payments = float(db.query(func.sum(Payment.amount)).filter(Payment.status == PaymentStatus.PENDING).scalar() or 0.0)
+    total_payments = float(pay(func.sum(Payment.amount)).filter(Payment.status == PaymentStatus.PAID).scalar() or 0.0)
+    pending_payments = float(pay(func.sum(Payment.amount)).filter(Payment.status == PaymentStatus.PENDING).scalar() or 0.0)
     
     # Today's real payments
     today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    today_payments = float(db.query(func.sum(Payment.amount)).filter(
+    today_payments = float(pay(func.sum(Payment.amount)).filter(
         Payment.status == PaymentStatus.PAID,
         Payment.created_at >= today_start
     ).scalar() or 0.0)
@@ -93,7 +98,7 @@ def get_dashboard_analytics(
         day_str = day.strftime("%d %b")
         start = day.replace(hour=0, minute=0, second=0, microsecond=0)
         end = day.replace(hour=23, minute=59, second=59, microsecond=999999)
-        day_count = db.query(Rider).filter(Rider.created_at >= start, Rider.created_at <= end).count()
+        day_count = cs.apply(db.query(Rider), Rider.city_id).filter(Rider.created_at >= start, Rider.created_at <= end).count()
         reg_chart.append(ChartPoint(date=day_str, count=day_count))
 
     # Payments chart (last 7 days real payments)
@@ -103,12 +108,12 @@ def get_dashboard_analytics(
         day_str = day.strftime("%d %b")
         start = day.replace(hour=0, minute=0, second=0, microsecond=0)
         end = day.replace(hour=23, minute=59, second=59, microsecond=999999)
-        paid_sum = float(db.query(func.sum(Payment.amount)).filter(
+        paid_sum = float(pay(func.sum(Payment.amount)).filter(
             Payment.status == PaymentStatus.PAID,
             Payment.created_at >= start,
             Payment.created_at <= end
         ).scalar() or 0.0)
-        pending_sum = float(db.query(func.sum(Payment.amount)).filter(
+        pending_sum = float(pay(func.sum(Payment.amount)).filter(
             Payment.status == PaymentStatus.PENDING,
             Payment.created_at >= start,
             Payment.created_at <= end
@@ -116,7 +121,7 @@ def get_dashboard_analytics(
         pay_chart.append(ChartPoint(date=day_str, paid=paid_sum, pending=pending_sum, failed=0.0))
 
     # Real brand-wise riders distribution
-    brands = db.query(Brand).all()
+    brands = cs.apply(db.query(Brand), Brand.city_id).all()
     brand_dist = []
     for b in brands:
         r_count = db.query(RiderBrandAssignment).filter(
@@ -166,7 +171,7 @@ def get_dashboard_analytics(
     ]
 
     # Real Recent payments (last 6)
-    recent_p_list = db.query(Payment).order_by(desc(Payment.id)).limit(6).all()
+    recent_p_list = pay(Payment).order_by(desc(Payment.id)).limit(6).all()
     recent_payments = []
     for p in recent_p_list:
         recent_payments.append(
@@ -215,7 +220,7 @@ def export_riders_csv(
     admin: User = Depends(get_current_admin),
 ):
     """Exports riders master database to CSV"""
-    riders = db.query(Rider).order_by(Rider.id).all()
+    riders = cs.apply(db.query(Rider), Rider.city_id).order_by(Rider.id).all()
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow([
@@ -253,7 +258,7 @@ def export_payments_csv(
     admin: User = Depends(get_current_admin),
 ):
     """Exports payment ledger to CSV"""
-    payments = db.query(Payment).order_by(desc(Payment.id)).all()
+    payments = cs.apply_payments(db, db.query(Payment)).order_by(desc(Payment.id)).all()
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow([
@@ -316,7 +321,7 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
 
     # --- Riders (1 query) --------------------------------------------------------------------
     by_status = dict(
-        db.query(Rider.status, func.count(Rider.id)).filter(Rider.archived_at.is_(None)).group_by(Rider.status).all()
+        cs.apply(db.query(Rider.status, func.count(Rider.id)), Rider.city_id).filter(Rider.archived_at.is_(None)).group_by(Rider.status).all()
     )
     total_riders = sum(by_status.values())
 
@@ -324,6 +329,7 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
     campaigns = (
         db.query(Campaign)
         .options(joinedload(Campaign.brand), joinedload(Campaign.created_by), selectinload(Campaign.extensions))
+        .filter(cs.city_condition(Campaign.city_id))  # The admin's selected city
         # Brand requests (awaiting review, changes requested, rejected) live in Campaign Requests, not here.
         .filter(Campaign.status.notin_((CampaignStatus.CANCELLED, CampaignStatus.REJECTED) + svc.REQUEST_STATUSES))
         .order_by(Campaign.start_date.desc())
@@ -384,7 +390,7 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
         .options(joinedload(CampaignAssignment.rider), joinedload(CampaignAssignment.campaign).selectinload(Campaign.extensions))
         .filter(CampaignAssignment.status == AssignmentStatus.ACTIVE)
         .all()
-        if a.campaign.status in CampaignStatus.PUBLISHED and fs.is_eligible_date(a.campaign, today)
+        if a.campaign.status in CampaignStatus.PUBLISHED and fs.is_eligible_date(a.campaign, today) and cs.matches(a.campaign.city_id)
     ]
     todays = {
         a.assignment_id: a
@@ -403,10 +409,12 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
             completed += day.status == ActivityStatus.COMPLETED
         else:
             missing.append({"rider": a.rider.full_name, "rider_id": a.rider.rider_id, "campaign": a.campaign.name, "campaign_id": a.campaign_id})
+    in_city = cs.campaign_ids_query(db)
+    city_campaigns = (lambda col: col.in_(in_city)) if in_city is not None else (lambda col: cs.city_condition(col))
     counts = db.query(
-        db.query(func.count(CampaignApplication.id)).filter(CampaignApplication.status == "REQUESTED").scalar_subquery(),
-        db.query(func.count(CampaignActivityPhoto.id)).filter(CampaignActivityPhoto.status == PhotoStatus.PENDING).scalar_subquery(),
-        db.query(func.count(Campaign.id)).filter(Campaign.status == CampaignStatus.PENDING_APPROVAL).scalar_subquery(),
+        db.query(func.count(CampaignApplication.id)).filter(CampaignApplication.status == "REQUESTED", city_campaigns(CampaignApplication.campaign_id)).scalar_subquery(),
+        db.query(func.count(CampaignActivityPhoto.id)).filter(CampaignActivityPhoto.status == PhotoStatus.PENDING, city_campaigns(CampaignActivityPhoto.campaign_id)).scalar_subquery(),
+        db.query(func.count(Campaign.id)).filter(Campaign.status == CampaignStatus.PENDING_APPROVAL, cs.city_condition(Campaign.city_id)).scalar_subquery(),
     ).one()
 
     # --- Payments (4 queries) -----------------------------------------------------------------
@@ -416,7 +424,7 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
     three_months = (last_month - timedelta(days=1)).replace(day=1)
     to_utc = lambda d: datetime.combine(d, datetime.min.time()) - timedelta(hours=5, minutes=30)
     paid = Payment.status == PaymentStatus.PAID
-    money = db.query(
+    money = cs.apply_payments(db, db.query(
         func.coalesce(func.sum(case((paid, Payment.amount), else_=0)), 0),
         func.coalesce(func.sum(case(((Payment.status == PaymentStatus.PENDING) & NOT_A_CAMPAIGN_PAYOUT, Payment.amount), else_=0)), 0),
         func.coalesce(func.sum(case((paid & (Payment.payment_date >= today_start_utc), Payment.amount), else_=0)), 0),
@@ -426,34 +434,55 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
         func.coalesce(func.sum(case((paid & (Payment.payment_date >= to_utc(month_start)), Payment.amount), else_=0)), 0),
         func.coalesce(func.sum(case((paid & (Payment.payment_date >= to_utc(last_month)) & (Payment.payment_date < to_utc(month_start)), Payment.amount), else_=0)), 0),
         func.coalesce(func.sum(case((paid & (Payment.payment_date >= to_utc(three_months)), Payment.amount), else_=0)), 0),
-    ).one()
+    ).select_from(Payment)).one()
     total_paid, manual_pending, paid_today, paid_today_n, failed_amt, failed_n, this_month, last_month_amt, last_3 = [float(v or 0) for v in money]
     # Pending payout: earned but unpaid campaign money (never negative per rider) + pending manual payments.
     campaign_pending = float(
         db.query(
             func.coalesce(func.sum(case((CampaignPayout.total_amount > CampaignPayout.paid_amount, CampaignPayout.total_amount - CampaignPayout.paid_amount), else_=0)), 0)
-        ).scalar()
+        ).filter(city_campaigns(CampaignPayout.campaign_id)).scalar()
         or 0
     )
-    recent_payments = db.query(Payment).options(joinedload(Payment.rider)).order_by(desc(Payment.payment_date)).limit(6).all()
+    recent_payments = cs.apply_payments(db, db.query(Payment)).options(joinedload(Payment.rider)).order_by(desc(Payment.payment_date)).limit(6).all()
     names = {c.id: c.name for c in campaigns}
     missing_ids = {p.campaign_id for p in recent_payments if p.campaign_id and p.campaign_id not in names}
     if missing_ids:
         names.update(dict(db.query(Campaign.id, Campaign.name).filter(Campaign.id.in_(missing_ids)).all()))
 
-    # --- Activity feed (3 queries) ------------------------------------------------------------
-    feed = [
-        {"kind": n.category or "SYSTEM", "title": n.title, "at": n.created_at}
-        for n in db.query(Notification).filter(Notification.is_admin_notification == True).order_by(desc(Notification.created_at)).limit(10)  # noqa: E712
-    ]
+    # --- Activity feed (3 queries; 5 with a city selected) -------------------------------------
+    if cs.scope() is None:
+        feed = [
+            {"kind": n.category or "SYSTEM", "title": n.title, "at": n.created_at}
+            for n in db.query(Notification).filter(Notification.is_admin_notification == True).order_by(desc(Notification.created_at)).limit(10)  # noqa: E712
+        ]
+        logs = db.query(AuditLog).order_by(desc(AuditLog.created_at)).limit(10)
+    else:
+        # One city: only changes to its riders, brands and campaigns (notifications aren't tied to a city).
+        feed = []
+        rider_keys = {k for row in cs.apply(db.query(Rider.id, Rider.rider_id), Rider.city_id) for k in (str(row[0]), row[1])}
+        campaign_keys = {str(i) for (i,) in cs.apply(db.query(Campaign.id), Campaign.city_id)}
+        brand_keys = {str(i) for (i,) in cs.apply(db.query(Brand.id), Brand.city_id)}
+        from sqlalchemy import and_, or_
+
+        logs = (
+            db.query(AuditLog)
+            .filter(or_(
+                and_(AuditLog.target_type == "RIDER", AuditLog.target_id.in_(rider_keys or {""})),
+                and_(AuditLog.target_type == "CAMPAIGN", AuditLog.target_id.in_(campaign_keys or {""})),
+                and_(AuditLog.target_type == "BRAND", AuditLog.target_id.in_(brand_keys or {""})),
+            ))
+            .order_by(desc(AuditLog.created_at))
+            .limit(10)
+        )
     feed += [
         {"kind": log.target_type, "title": (log.details or log.action.replace("_", " ").title())[:140], "at": log.created_at, "by": log.admin_email}
-        for log in db.query(AuditLog).order_by(desc(AuditLog.created_at)).limit(10)
+        for log in logs
     ]
     for photo, rider_name, campaign_name in (
         db.query(CampaignActivityPhoto, Rider.full_name, Campaign.name)
         .join(Rider, Rider.id == CampaignActivityPhoto.rider_id)
         .join(Campaign, Campaign.id == CampaignActivityPhoto.campaign_id)
+        .filter(cs.city_condition(Campaign.city_id))
         .order_by(desc(CampaignActivityPhoto.uploaded_at))
         .limit(10)
     ):

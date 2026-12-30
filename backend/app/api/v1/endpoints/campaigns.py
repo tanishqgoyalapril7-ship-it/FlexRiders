@@ -14,6 +14,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, aliased
 
 from app.api.deps import get_current_admin, get_current_rider
+from app.services import city_service as cs
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.all_models import Brand, Rider, User
@@ -222,6 +223,7 @@ def _campaign_dict(db: Session, campaign: Campaign, with_stats: bool = True) -> 
         "lifecycle": svc.lifecycle(campaign),
         "live_at": campaign.live_at,
         "location_area": campaign.location_area,
+        "city_id": campaign.city_id,
         "eligible_vehicle_categories": svc.eligible_categories(campaign),
         "eligible_vehicle_label": _vehicle_label(campaign),
         "campaign_category": campaign.campaign_category or CampaignCategory.STANDARD,
@@ -541,6 +543,7 @@ def list_campaigns(
             raise HTTPException(status_code=400, detail=str(e))
     creator = aliased(User)
     query = db.query(Campaign).join(Brand, Campaign.brand_id == Brand.id).outerjoin(creator, Campaign.created_by_id == creator.id)
+    query = cs.apply(query, Campaign.city_id)  # The admin's selected city
     # A brand's campaign stays in Campaign Requests until approved, then the same row joins the Campaigns list.
     if scope == "requests":
         query = query.filter(svc.brand_request_filter(creator), Campaign.status.in_(svc.REQUEST_STATUSES + (CampaignStatus.REJECTED,)))
@@ -579,6 +582,9 @@ def all_join_requests(
 ):
     """Join requests across all campaigns (default: pending admin approval)."""
     query = db.query(CampaignApplication)
+    in_city = cs.campaign_ids_query(db)  # The admin's selected city
+    if in_city is not None:
+        query = query.filter(CampaignApplication.campaign_id.in_(in_city))
     if status and status != "ALL":
         query = query.filter(CampaignApplication.status == status)
     if campaign_id:
@@ -605,6 +611,9 @@ def photo_queue(
 ):
     """Proof photos across all campaigns for the Photo Verification page, newest first, paged by id."""
     query = db.query(CampaignActivityPhoto)
+    in_city = cs.campaign_ids_query(db)  # The admin's selected city
+    if in_city is not None:
+        query = query.filter(CampaignActivityPhoto.campaign_id.in_(in_city))
     if status and status != "ALL":
         query = query.filter(CampaignActivityPhoto.status == status)
     if campaign_id:
@@ -613,7 +622,8 @@ def photo_queue(
         query = query.filter(CampaignActivityPhoto.id < before_id)
     photos = query.order_by(CampaignActivityPhoto.id.desc()).limit(limit).all()
     names = dict(db.query(Campaign.id, Campaign.name).filter(Campaign.id.in_({p.campaign_id for p in photos})).all()) if photos else {}
-    total = db.query(func.count(CampaignActivityPhoto.id)).filter(CampaignActivityPhoto.status == PhotoStatus.PENDING).scalar()
+    pending = db.query(func.count(CampaignActivityPhoto.id)).filter(CampaignActivityPhoto.status == PhotoStatus.PENDING)
+    total = (pending if in_city is None else pending.filter(CampaignActivityPhoto.campaign_id.in_(in_city))).scalar()
     return {
         "pending_total": total,
         "photos": [
@@ -633,7 +643,7 @@ def standard_terms(admin: User = Depends(get_current_admin)):
 @router.get("/summary")
 def campaign_summary(db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
     """Campaign figures for the admin dashboard overview card."""
-    everything = [svc.sync_campaign_status(db, c) for c in db.query(Campaign).all()]
+    everything = [svc.sync_campaign_status(db, c) for c in cs.apply(db.query(Campaign), Campaign.city_id).all()]
     brand_requests = sum(1 for c in everything if svc.is_brand_request(c) and c.status == CampaignStatus.PENDING_APPROVAL)
     campaigns = [c for c in everything if not svc.is_brand_request(c)]  # Requests aren't campaigns until approved
     counts = {}

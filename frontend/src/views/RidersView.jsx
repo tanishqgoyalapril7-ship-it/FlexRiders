@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Eye, Pencil, Trash2, UserPlus } from 'lucide-react';
 import { RiderAvatar } from '../components/AdminCrud';
+import { useCityName } from '../components/CitySwitcher';
 import { VEHICLE_TYPES, vehicleLabel } from '../components/CampaignShared';
 
 const STATUS_TABS = [
@@ -29,11 +30,10 @@ export default function RidersView({
   showTabs = true,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [cityFilter, setCityFilter] = useState('ALL');
+  const cityName = useCityName(); // City is chosen in the top bar
   const [vehicleFilter, setVehicleFilter] = useState('ALL');
   const archivedTab = filterStatus === 'ARCHIVED';
   const source = archivedTab ? archivedRiders : riders;
-  const cities = [...new Set(source.map((r) => r.primary_city).filter(Boolean))].sort();
   const term = searchTerm.trim().toLowerCase();
 
   const filteredRiders = source.filter((r) => {
@@ -43,9 +43,8 @@ export default function RidersView({
       [r.full_name, r.rider_id, r.mobile_number, r.current_company, r.vehicle_number, r.email, r.upi_id].some((v) =>
         (v || '').toLowerCase().includes(term)
       );
-    const matchesCity = cityFilter === 'ALL' || r.primary_city === cityFilter;
     const matchesVehicle = vehicleFilter === 'ALL' || (vehicleFilter === 'NONE' ? !r.vehicle_category : r.vehicle_category === vehicleFilter);
-    return matchesStatus && matchesSearch && matchesCity && matchesVehicle;
+    return matchesStatus && matchesSearch && matchesVehicle;
   });
 
   return (
@@ -78,7 +77,7 @@ export default function RidersView({
             <div />
           )}
 
-          {/* Search & City Filter */}
+          {/* Search & vehicle filter (city: top bar) */}
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
             <div className="search-container" style={{ width: '260px', maxWidth: '100%' }}>
               <Search size={15} color="#94A3B8" />
@@ -91,19 +90,6 @@ export default function RidersView({
               />
             </div>
 
-            <select
-              className="form-input"
-              style={{ padding: '7px 12px', fontSize: '0.82rem' }}
-              value={cityFilter}
-              onChange={(e) => setCityFilter(e.target.value)}
-            >
-              <option value="ALL">All Cities</option>
-              {cities.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
             <select
               className="form-input"
               style={{ padding: '7px 12px', fontSize: '0.82rem' }}
@@ -166,7 +152,7 @@ export default function RidersView({
                       {r.vehicle_type ? ` · ${r.vehicle_type}` : ''}
                     </div>
                     {r.vehicle_number ? <div style={{ fontSize: '0.72rem', fontWeight: 600 }}>{r.vehicle_number}</div> : null}
-                    <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{r.primary_city}</div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{cityName(r.city_id) || r.primary_city}</div>
                   </td>
                   <td>
                     <div style={{ fontSize: '0.78rem' }}>{r.upi_id || 'Not set'}</div>

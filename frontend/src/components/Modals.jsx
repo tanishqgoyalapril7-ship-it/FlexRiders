@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { vehicleLabel } from './CampaignShared';
 import RiderDocuments from './RiderDocuments';
+import { CityPicker, useCityName } from './CitySwitcher';
 import { X, CheckCircle, XCircle, AlertTriangle, FileText, Check, Shield } from 'lucide-react';
 
 /** Issues a temporary password (shown once) for a rider who can't reset by email. */
@@ -179,6 +180,7 @@ export function RiderDetailModal({
   onRestore,
   onAddToCampaign,
 }) {
+  const cityName = useCityName();
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectInput, setShowRejectInput] = useState(false);
 
@@ -232,7 +234,12 @@ export function RiderDetailModal({
 
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>LOCATION</div>
-              <div style={{ fontSize: '0.84rem', fontWeight: 600, marginTop: '2px' }}>{rider.primary_city}</div>
+              <div style={{ marginTop: '4px' }}>
+                <CityPicker kind="rider" id={rider.id} value={rider.city_id} />
+              </div>
+              {rider.primary_city && rider.primary_city.trim().toLowerCase() !== cityName(rider.city_id).toLowerCase() ? (
+                <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: 4 }}>Typed city: {rider.primary_city}</div>
+              ) : null}
               <div style={{ fontSize: '0.75rem', color: '#64748B' }}>{rider.primary_area || 'Area not provided'}{rider.preferred_radius ? ` (Radius: ${rider.preferred_radius})` : ''}</div>
             </div>
           </div>
