@@ -57,6 +57,26 @@
   color: #fff;
   filter: brightness(1.08);
 }
+.social {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.social a {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--hair-dark);
+  color: #dbe3f0;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.social a:hover {
+  color: #fff;
+  border-color: transparent;
+  background: var(--brand-grad);
+}
 .play {
   margin-top: 22px;
 }

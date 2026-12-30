@@ -75,7 +75,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   name: site.name,
                   alternateName: ["FlexRiders", "Flex Riders India"],
                   url: site.url,
-                  sameAs: [site.playStoreUrl],
+                  sameAs: [site.playStoreUrl, site.social.instagram, site.social.youtube],
                   logo: `${site.url}/icon.png`,
                   email: LEGAL.email,
                   telephone: site.phone.tel,

@@ -50,6 +50,18 @@ export default function Footer({ linkBase = "" }: { linkBase?: string }) {
               </a>
             </li>
           </ul>
+          <ul className={s.social} aria-label="Follow FlexRiders">
+            <li>
+              <a href={site.social.instagram} target="_blank" rel="noopener noreferrer" aria-label="FlexRiders on Instagram">
+                <InstagramIcon />
+              </a>
+            </li>
+            <li>
+              <a href={site.social.youtube} target="_blank" rel="noopener noreferrer" aria-label="FlexRiders on YouTube">
+                <YouTubeIcon />
+              </a>
+            </li>
+          </ul>
           <GooglePlayBadge className={s.play} />
         </div>
 
@@ -150,5 +162,18 @@ const MailIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="2" y="4" width="20" height="16" rx="2" />
     <path d="m22 7-10 6L2 7" />
+  </svg>
+);
+const InstagramIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const YouTubeIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8z" />
+    <path fill="#0b1220" d="M9.75 15.5V8.5L15.8 12z" />
   </svg>
 );

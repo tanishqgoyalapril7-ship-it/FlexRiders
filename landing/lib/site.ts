@@ -11,6 +11,11 @@ export const site = {
     (process.env.NODE_ENV === "production" ? "/brand" : "http://localhost:5180/brand"),
   // The Flex Riders app (riders and brands) on Google Play.
   playStoreUrl: "https://play.google.com/store/apps/details?id=com.flexriders.app",
+  // Official social accounts.
+  social: {
+    instagram: "https://www.instagram.com/flexriders.in/",
+    youtube: "https://www.youtube.com/@flexriders",
+  },
   // FlexRiders call / WhatsApp number. Temporary (owner, 2026-11-17) while +91 93063 20278 is blocked.
   phone: {
     display: "+91 70155 46885",
