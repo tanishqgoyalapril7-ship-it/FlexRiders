@@ -322,7 +322,8 @@ class SupportTicket(Base):
 class PaymentCategory:
     REFERRAL_REWARD = "REFERRAL_REWARD"
     TSHIRT_RETURN_INCENTIVE = "TSHIRT_RETURN_INCENTIVE"
-    LABELS = {REFERRAL_REWARD: "Referral Reward", TSHIRT_RETURN_INCENTIVE: "T-shirt / Jacket Return Incentive"}
+    BONUS = "BONUS"  # Added by an admin for a rider on a campaign (Payouts tab → Bonuses)
+    LABELS = {REFERRAL_REWARD: "Referral Reward", TSHIRT_RETURN_INCENTIVE: "T-shirt / Jacket Return Incentive", BONUS: "Bonus"}
 
 
 class ReferralStatus:

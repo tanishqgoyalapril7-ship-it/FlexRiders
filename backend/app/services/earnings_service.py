@@ -7,7 +7,7 @@
 
 Campaign payout payments in the payments ledger (Payment.campaign_id set, no category) are *not* added
 again: they are the same money as CampaignPayout.paid_amount. Categorised credits (referral reward,
-T-shirt return incentive) count like manual payments even when they carry a campaign_id.
+T-shirt return incentive, bonus) count like manual payments even when they carry a campaign_id.
 """
 from datetime import date, timedelta
 from typing import Dict, List, Optional
@@ -73,6 +73,13 @@ def rider_earnings(db: Session, rider_id: int, today: Optional[date] = None) -> 
     campaign_earned = sum(c["earned"] for c in campaigns)
     campaign_paid = sum(c["paid"] for c in campaigns)
     campaign_pending = sum(c["pending"] for c in campaigns)
+    bonuses = [m for m in manual if m.category == PaymentCategory.BONUS]
+    bonus_names = {}
+    if bonuses:
+        from app.models.campaign_models import Campaign
+
+        ids = {m.campaign_id for m in bonuses if m.campaign_id}
+        bonus_names = dict(db.query(Campaign.id, Campaign.name).filter(Campaign.id.in_(ids)).all()) if ids else {}
     manual_paid = sum(m.amount for m in manual if m.status == PaymentStatus.PAID)
     manual_pending = sum(m.amount for m in manual if m.status == PaymentStatus.PENDING)
 
@@ -92,4 +99,11 @@ def rider_earnings(db: Session, rider_id: int, today: Optional[date] = None) -> 
         "other_payments": {"paid": round(manual_paid, 2), "pending": round(manual_pending, 2)},
         "referral_earnings": round(sum(m.amount for m in manual if m.category == PaymentCategory.REFERRAL_REWARD), 2),
         "tshirt_return_earnings": round(sum(m.amount for m in manual if m.category == PaymentCategory.TSHIRT_RETURN_INCENTIVE), 2),
+        "bonus_earnings": round(sum(m.amount for m in bonuses), 2),
+        "bonuses": [
+            {"id": m.id, "amount": m.amount, "campaign_id": m.campaign_id, "campaign_name": bonus_names.get(m.campaign_id, ""),
+             "reason": (m.notes or "").split("\n")[0].removeprefix("Bonus: "), "status": m.status,
+             "date": m.payment_date.isoformat() + "Z" if m.payment_date else None}
+            for m in sorted(bonuses, key=lambda m: m.id, reverse=True)
+        ],
     }

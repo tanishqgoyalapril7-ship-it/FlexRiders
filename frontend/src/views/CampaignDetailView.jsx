@@ -35,6 +35,7 @@ import { api } from '../services/api';
 import { CampaignAddRiderModal } from '../components/AdminCrud';
 import { DangerDialog, toast } from '../components/Feedback';
 import { JoinRequestsTable } from '../components/JoinRequests';
+import RiderBonuses from '../components/RiderBonuses';
 // The map (Leaflet) only loads when an admin opens a route.
 const RouteMapModal = React.lazy(() => import('../components/RouteMap').then((m) => ({ default: m.RouteMapModal })));
 import { ConfirmDialog, CampaignFormModal, PLATE_NOT_VISIBLE, PhotoLightbox, PhotoReviewCard, RiderActivityModal, SLOT_LABELS, SLOT_ORDER } from '../components/CampaignModals';
@@ -1073,6 +1074,8 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
           </div>
         </div>
       )}
+
+      {tab === 'payouts' && <RiderBonuses campaign={campaign} riders={riders} onChanged={reload} />}
 
       {tab === 'extensions' && <ExtensionsPanel campaign={campaign} onExtend={() => setShowExtension(true)} />}
       {tab === 'kit' && <BrandKitPanel campaignId={campaign.id} />}

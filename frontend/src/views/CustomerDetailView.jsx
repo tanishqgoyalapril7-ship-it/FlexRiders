@@ -31,6 +31,7 @@ const PAYMENT_LABELS = {
   BRAND_REFUND: 'Refund to customer',
   BRAND_CREDIT: 'Credit to customer',
   RIDER_PAYOUT: 'Rider payout',
+  RIDER_BONUS: 'Rider bonus',
 };
 const titleCase = (value) => (value || '').toLowerCase().replace(/_/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 // Server times are UTC without a zone marker.

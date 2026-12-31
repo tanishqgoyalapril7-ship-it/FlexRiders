@@ -530,7 +530,9 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
                     "id": p.id,
                     "rider": p.rider.full_name if p.rider else "",
                     "rider_id": p.rider.rider_id if p.rider else "",
-                    "for": names.get(p.campaign_id) if p.campaign_id else ("Referral reward" if p.category == PaymentCategory.REFERRAL_REWARD else "Manual payment"),
+                    "for": (f"Bonus · {names.get(p.campaign_id) or 'campaign'}" if p.category == PaymentCategory.BONUS
+                            else names.get(p.campaign_id) if p.campaign_id
+                            else ("Referral reward" if p.category == PaymentCategory.REFERRAL_REWARD else "Manual payment")),
                     "amount": p.amount,
                     "status": p.status,
                     "date": p.payment_date,

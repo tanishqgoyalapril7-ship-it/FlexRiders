@@ -121,7 +121,7 @@ const toRider = (profile) => {
 };
 
 // Earnings come from the backend's single calculation (never recomputed on the phone).
-const EMPTY_EARNINGS = { today: 0, week: 0, month: 0, lastMonth: 0, total: 0, paid: 0, pending: 0, lastSevenDays: [], campaigns: [] };
+const EMPTY_EARNINGS = { today: 0, week: 0, month: 0, lastMonth: 0, total: 0, paid: 0, pending: 0, lastSevenDays: [], campaigns: [], bonuses: [], bonusTotal: 0 };
 const toEarnings = (e) => ({
   today: e.today_earnings,
   week: e.week_earnings,
@@ -135,6 +135,8 @@ const toEarnings = (e) => ({
     amount: d.amount,
   })),
   campaigns: e.campaigns || [],
+  bonuses: e.bonuses || [],
+  bonusTotal: e.bonus_earnings || 0,
 });
 
 const toPayment = (p) => ({

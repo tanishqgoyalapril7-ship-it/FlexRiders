@@ -302,6 +302,10 @@ export const api = {
   rejectCampaignPhoto: (id, photoId, reason) =>
     fetchWithAuth(`/campaigns/${id}/photos/${photoId}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   getCampaignPayouts: (id) => fetchWithAuth(`/campaigns/${id}/payouts`),
+  getCampaignBonuses: (id) => fetchWithAuth(`/campaigns/${id}/bonuses`),
+  addCampaignBonus: (id, body) => fetchWithAuth(`/campaigns/${id}/bonuses`, { method: 'POST', body: JSON.stringify(body) }),
+  cancelCampaignBonus: (id, bonusId, reason) =>
+    fetchWithAuth(`/campaigns/${id}/bonuses/${bonusId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
   approveCampaignPayout: (id, payoutId) => fetchWithAuth(`/campaigns/${id}/payouts/${payoutId}/approve`, { method: 'POST' }),
   payCampaignPayout: (id, payoutId) => fetchWithAuth(`/campaigns/${id}/payouts/${payoutId}/pay`, { method: 'POST' }),
   // Campaign fulfilment, recovery and money

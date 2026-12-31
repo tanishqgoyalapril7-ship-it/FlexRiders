@@ -5,11 +5,11 @@ import { mobileApi } from '../services/api';
 import { useStyles, useTheme } from '../theme';
 import { useT } from '../i18n';
 import { Badge, Button, Card, Empty, Header, Section } from '../components/ds';
-import { formatDateRange, formatINR } from '../utils';
+import { formatDate, formatDateRange, formatINR } from '../utils';
 
 const PAYOUT_TONE = { PAID: ['Paid', 'success'], PARTIALLY_PAID: ['Part paid', 'primary'], APPROVED: ['Approved', 'primary'], PENDING: ['Pending', 'warning'] };
 
-/** Earnings from the backend's single calculation: totals, per campaign, referral rewards, payout method. */
+/** Earnings from the backend's single calculation: totals, per campaign, referral rewards, bonuses, payout method. */
 export default function EarningsScreen({ rider, earnings, onBack, onViewAll, onEditUpi, onChanged }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -98,6 +98,27 @@ export default function EarningsScreen({ rider, earnings, onBack, onViewAll, onE
           </View>
           <Text style={[s.amount, { color: colors.success }]}>+{formatINR(referrals.total_earnings)}</Text>
         </Card>
+      ) : null}
+
+      {(earnings.bonuses || []).length ? (
+        <>
+          <Section>{t('Bonuses')}</Section>
+          {earnings.bonuses.map((b) => (
+            <Card key={b.id} style={[s.row, b.status === 'CANCELLED' && { opacity: 0.55 }]}>
+              <View style={s.iconBox}>
+                <Ionicons name="sparkles-outline" size={22} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowTitle} numberOfLines={2}>{b.reason}</Text>
+                <Text style={s.rowSub} numberOfLines={1}>{[b.campaign_name, formatDate(b.date)].filter(Boolean).join(' · ')}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <Text style={[s.amount, { color: colors.success }]}>+{formatINR(b.amount)}</Text>
+                <Badge label={b.status === 'PAID' ? 'Paid' : 'Pending'} tone={b.status === 'PAID' ? 'success' : 'warning'} />
+              </View>
+            </Card>
+          ))}
+        </>
       ) : null}
 
       <Card style={{ marginTop: 6 }}>

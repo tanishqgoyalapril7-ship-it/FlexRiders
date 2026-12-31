@@ -192,7 +192,7 @@ def payments(db: Session, campaigns: List[Campaign], brand: Optional[Brand] = No
         for r in brand_recs
     ] + [
         {
-            "type": "RIDER_PAYOUT",
+            "type": "RIDER_BONUS" if p.category == "BONUS" else "RIDER_PAYOUT",
             "campaign_id": p.campaign_id,
             "campaign_name": names.get(p.campaign_id),
             "amount": p.amount,

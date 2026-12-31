@@ -149,6 +149,18 @@ def update_rider_profile(
     return get_rider_dashboard(rider, db)
 
 
+def _history_title(db: Session, p: Payment) -> str:
+    """The row title in the app's payment history (the app shows it as the payer's name)."""
+    from app.models.all_models import PaymentCategory
+
+    if p.category == PaymentCategory.BONUS:
+        from app.models.campaign_models import Campaign
+
+        name = db.query(Campaign.name).filter(Campaign.id == p.campaign_id).scalar() if p.campaign_id else None
+        return f"Bonus · {name}" if name else "Bonus"
+    return p.brand.name if p.brand else "FlexRiders"
+
+
 @router.get("/me/payments", response_model=PaymentMonthlySummary)
 def get_rider_payment_history(
     month: Optional[str] = None,
@@ -174,7 +186,7 @@ def get_rider_payment_history(
             rider_name=rider.full_name,
             rider_sr_id=rider.rider_id,
             brand_id=p.brand_id,
-            brand_name=p.brand.name if p.brand else "FlexRiders",
+            brand_name=_history_title(db, p),
             amount=p.amount,
             payment_date=p.payment_date,
             payment_period=p.payment_period,

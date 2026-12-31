@@ -1527,6 +1527,53 @@ def pay_payout(campaign_id: int, payout_id: int, db: Session = Depends(get_db), 
     return _payout_dict(_run(lambda: svc.pay_payout(db, payout, admin)))
 
 
+class BonusIn(BaseModel):
+    assignment_id: int
+    amount: float
+    reason: str
+    already_paid: bool = False
+    reference: Optional[str] = None
+
+
+class BonusCancelIn(BaseModel):
+    reason: str
+
+
+@router.get("/{campaign_id}/bonuses")
+def list_bonuses(campaign_id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    from app.services import bonus_service
+
+    campaign = _get_campaign(db, campaign_id)
+    return [bonus_service.bonus_dict(p) for p in bonus_service.campaign_bonuses(db, campaign)]
+
+
+@router.post("/{campaign_id}/bonuses")
+def add_bonus(campaign_id: int, payload: BonusIn, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """A bonus for a rider on this campaign: goes straight into the rider's wallet (or is recorded as already paid)."""
+    from app.services import bonus_service
+
+    campaign = _get_campaign(db, campaign_id)
+    try:
+        payment = bonus_service.add_bonus(db, campaign, admin, payload.assignment_id, payload.amount, payload.reason,
+                                          payload.already_paid, payload.reference)
+    except bonus_service.BonusError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return bonus_service.bonus_dict(payment)
+
+
+@router.post("/{campaign_id}/bonuses/{payment_id}/cancel")
+def cancel_bonus(campaign_id: int, payment_id: int, payload: BonusCancelIn, db: Session = Depends(get_db),
+                 admin: User = Depends(get_current_admin)):
+    from app.services import bonus_service
+
+    campaign = _get_campaign(db, campaign_id)
+    try:
+        payment = bonus_service.cancel_bonus(db, campaign, admin, payment_id, payload.reason)
+    except bonus_service.BonusError as e:
+        raise HTTPException(status_code=404 if "not found" in str(e) else 400, detail=str(e))
+    return bonus_service.bonus_dict(payment)
+
+
 @router.get("/{campaign_id}/export")
 def export_campaign_report(campaign_id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
     campaign = _get_campaign(db, campaign_id)
