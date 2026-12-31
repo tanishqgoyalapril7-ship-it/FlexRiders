@@ -84,20 +84,23 @@ REQUIRES = {"brand_photo_location": "photo_location", "brand_photo_time": "brand
 
 # Brand packages: which "brand_*" switches each one turns on (all others off). Admin-only labels; a package
 # is worked out from the switches, never stored, so it can't disagree with what the brand actually sees.
-# Some brand views need data collected first: "needs" switches are turned on with the package.
+# Some brand views need data collected first: "needs" switches are turned on with the package, "off" ones off
+# (Basic is photos only, so it switches route tracking off; Standard and Premium switch it back on).
 PACKAGES = [
-    {"key": "BASIC", "label": "Basic", "description": "Rider name & ID, approved photos and the daily photo report.",
-     "brand": ("brand_rider_name", "brand_rider_id", "brand_photos", "brand_daily_report"), "needs": ()},
+    {"key": "BASIC", "label": "Basic",
+     "description": "Rider name & ID, approved photos and the daily photo report. Photos only: no route tracking.",
+     "brand": ("brand_rider_name", "brand_rider_id", "brand_photos", "brand_daily_report"), "needs": (),
+     "off": ("route_tracking", "background_tracking")},
     {"key": "STANDARD", "label": "Standard",
      "description": "Basic + photo time and location, vehicle type & number, and each rider's activity.",
      "brand": ("brand_rider_name", "brand_rider_id", "brand_photos", "brand_daily_report", "brand_photo_time",
                "brand_vehicle_type", "brand_vehicle_number", "brand_photo_location", "brand_rider_activity"),
-     "needs": ("photo_location",)},
+     "needs": ("photo_location", "route_tracking", "background_tracking"), "off": ()},
     {"key": "PREMIUM", "label": "Premium", "description": "Standard + each rider's route map, distance and time on the road.",
      "brand": ("brand_rider_name", "brand_rider_id", "brand_photos", "brand_daily_report", "brand_photo_time",
                "brand_vehicle_type", "brand_vehicle_number", "brand_photo_location", "brand_rider_activity",
                "brand_routes", "brand_route_stats"),
-     "needs": ("photo_location", "route_tracking")},
+     "needs": ("photo_location", "route_tracking", "background_tracking"), "off": ()},
 ]
 PACKAGE_LABELS = {p["key"]: p["label"] for p in PACKAGES}
 
@@ -232,7 +235,7 @@ def admin_view(campaign: Optional[Campaign]) -> Dict:
         "package": package_of(f),
         "packages": [
             {"key": p["key"], "label": p["label"], "description": p["description"],
-             "brand": list(p["brand"]), "needs": list(p["needs"])}
+             "brand": list(p["brand"]), "needs": list(p["needs"]), "off": list(p["off"])}
             for p in PACKAGES
         ],
     }

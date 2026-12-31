@@ -215,6 +215,7 @@ export function FeatureEditor({ cfg, draft, setDraft, compact = false }) {
         ...d.flags,
         ...Object.fromEntries(brandKeys.map((k) => [k, pkg.brand.includes(k)])),
         ...Object.fromEntries(pkg.needs.map((k) => [k, true])),
+        ...Object.fromEntries((pkg.off || []).map((k) => [k, false])),
       },
     }));
   return (

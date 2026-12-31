@@ -220,9 +220,12 @@ def test_packages_are_worked_out_from_the_switches(client, db_session):
     for pkg in fsvc.PACKAGES:
         flags = {k: (k in pkg["brand"]) for k in fsvc.CATALOG if k.startswith("brand_")}
         flags.update({k: True for k in pkg["needs"]})
+        flags.update({k: False for k in pkg["off"]})
         r = _save(client, admin, cid, flags)
         assert r.status_code == 200 and r.json()["package"] == pkg["key"], (pkg["key"], r.json()["package"])
         assert r.json()["summary"]["package"] == pkg["label"]
+        # Basic is photos only: no route tracking; Standard and Premium track again.
+        assert r.json()["groups"] and _flag(r.json(), "route_tracking") is (pkg["key"] != "BASIC")
     r = _save(client, admin, cid, {"brand_vehicle_number": False})  # Premium minus one box
     assert r.json()["package"] == "CUSTOM"
 
@@ -239,3 +242,7 @@ def test_public_link_follows_brand_photos(client, db_session):
     page = client.get(f"{API}/public/campaigns/{slug}").json()
     assert page["approved_photos"]["total"] == 0 and page["approved_photos"]["items"] == []
     assert client.get(f"{API}/public/campaigns/{slug}/photos").json()["items"] == []
+
+
+def _flag(cfg, key):
+    return next(f["enabled"] for g in cfg["groups"] for f in g["features"] if f["key"] == key)
