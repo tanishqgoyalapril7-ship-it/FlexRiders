@@ -149,9 +149,16 @@ export default function AboutUs() {
                 <ul className={s.team}>
                   {team.map((m) => (
                     <li key={m.name} className={s.member}>
-                      <span className={s.avatar} aria-hidden="true">
-                        {initials(m.name)}
-                      </span>
+                      {m.photo ? (
+                        <span className={s.photo}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/images/team/${m.photo}.webp`} alt={`${m.name}, ${m.role}`} loading="lazy" width={360} height={640} />
+                        </span>
+                      ) : (
+                        <span className={`${s.photo} ${s.noPhoto}`} aria-hidden="true">
+                          <span className={s.avatar}>{initials(m.name)}</span>
+                        </span>
+                      )}
                       <b>{m.name}</b>
                       <em>{m.role}</em>
                       <span className={s.soon}>Profile coming soon</span>

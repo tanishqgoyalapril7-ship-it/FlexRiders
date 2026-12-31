@@ -133,12 +133,36 @@
 .member {
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 4px;
   padding: 28px 20px 24px;
   border-radius: 22px;
   text-align: center;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--hair);
+}
+.photo {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 360 / 628; /* the full photo (9:16), only its thin black edge rows trimmed */
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0a2a66;
+  box-shadow: 0 20px 40px -24px rgba(0, 88, 200, 0.6);
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.noPhoto {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 35%, #1e5fd6, #071a44 75%);
 }
 .avatar {
   display: grid;

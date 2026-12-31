@@ -42,10 +42,13 @@ export const footerProduct: NavLink[] = [
 ];
 
 /** The people behind Flex Riders (shown in the footer and in the site's structured data). */
-export const founders = [
-  { name: "Adarsh Chandel", role: "Founder & CEO" },
-  { name: "Tanishq Goyal", role: "Co-founder & CTO" },
+export type Member = { name: string; role: string; photo?: string };
+
+export const founders: Member[] = [
+  // photo: portrait file name in /public/images/team (<name>.webp)
+  { name: "Adarsh Chandel", role: "Founder & CEO", photo: "adarsh" },
+  { name: "Tanishq Goyal", role: "Co-founder & CTO", photo: "tanishq" },
 ];
 
 /** Everyone shown under "Meet the Minds" in About Us: the founders, then the rest of the leadership. */
-export const team = [...founders, { name: "Altaf", role: "COO" }];
+export const team: Member[] = [...founders];
