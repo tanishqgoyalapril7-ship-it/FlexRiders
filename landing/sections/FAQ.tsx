@@ -37,6 +37,26 @@ const faqs = [
     q: "How do riders get paid?",
     a: "Each completed day earns the campaign's daily rate. Payouts are sent by the Flex Riders payments team to the rider's UPI ID, and the app shows each payout's status and transaction reference.",
   },
+  {
+    q: "I spotted a Flex Riders ad. How do I get the offer?",
+    a: "Open the Flex Riders app and tap Redeem Offer. Take a photo of the rider or auto with the brand's ad clearly visible, and enter your name and mobile number. Once our team approves the photo, your voucher code appears in the app. Show it at the brand's outlet to get the offer.",
+  },
+  {
+    q: "Do customers need an account or an OTP to redeem an offer?",
+    a: "No. Redeem Offer is free and needs only your name and mobile number. There's no sign-up and no OTP. You can follow your request in the app on the same phone: Submitted, Under Review, Voucher Activated or Redeemed.",
+  },
+  {
+    q: "Who decides the offer, and who pays for it?",
+    a: "Each brand sets its own offer, such as a discount or a free item, and covers its cost at its own outlet. It's free for you. Flex Riders checks the photo and issues the voucher.",
+  },
+  {
+    q: "How long is a voucher valid, and can I use it more than once?",
+    a: "Each voucher can be redeemed once, at that brand's outlet, before the expiry the brand has set for its offer. Brands can also limit how many vouchers one mobile number can get for a campaign.",
+  },
+  {
+    q: "Why was my offer request not approved?",
+    a: "Our team approves a request only when the photo clearly shows a Flex Riders rider or auto with that brand's ad, and the brand's offer is still running. If the ad isn't visible or the campaign has no active offer, the request is rejected, and the app shows the status.",
+  },
 ];
 
 export default function FAQ() {
