@@ -192,15 +192,6 @@
   font-size: 14px;
   color: var(--fg-2);
 }
-.soon {
-  margin-top: 10px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #0058c8;
-  background: rgba(32, 160, 248, 0.12);
-}
 
 .story {
   display: grid;

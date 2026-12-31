@@ -165,7 +165,6 @@ export default function AboutUs() {
                       )}
                       <b>{m.name}</b>
                       <em>{m.role}</em>
-                      <span className={s.soon}>Profile coming soon</span>
                     </li>
                   ))}
                 </ul>
