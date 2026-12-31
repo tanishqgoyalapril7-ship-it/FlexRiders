@@ -170,6 +170,9 @@ class Settings(BaseSettings):
     # Rider sign-up stays mobile + password: an email (verified by code) is only demanded when this is on,
     # even with RESEND_API_KEY set (the key is also used for website chat replies and password reset emails).
     EMAIL_REQUIRED_AT_SIGNUP: bool = False
+    # Brand sign-up asks for an SMS code on the mobile number only when this is on (off: 10-digit number is enough,
+    # same as rider sign-up). OTP login and password reset still use SMS codes either way.
+    PHONE_CODE_AT_SIGNUP: bool = False
     # Website chat: new visitor messages are also emailed here (optional), and replies link back to the site.
     CHAT_ALERT_EMAIL: str = ""
     WEBSITE_URL: str = "https://flexriders.in"

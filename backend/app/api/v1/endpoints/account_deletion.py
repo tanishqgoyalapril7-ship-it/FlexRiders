@@ -55,8 +55,8 @@ def app_config():
         "selfie_required": bool(settings.REQUIRE_DRIVER_SELFIE),
         # Registration asks for a code-confirmed email only when that is switched on (mobile + password by default).
         "email_required": email_service.delivery_available() and bool(settings.EMAIL_REQUIRED_AT_SIGNUP),
-        # Once the SMS gateway is set up, registration verifies the mobile number with an SMS code.
-        "phone_verification": sms_service.configured(),
+        # Brand sign-up asks for an SMS code only when PHONE_CODE_AT_SIGNUP is on (off by default).
+        "phone_verification": sms_service.configured() and bool(settings.PHONE_CODE_AT_SIGNUP),
         # The login/reset code can also come as a phone call (the app then shows "Get code by call").
         "voice_otp": sms_service.configured() and sms_service.voice_available(),
         "sms_code_length": sms_service.code_length(),

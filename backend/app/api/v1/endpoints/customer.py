@@ -186,10 +186,12 @@ def customer_signup(request: CustomerSignupRequest, db: Session = Depends(get_db
 
     if not request.accept_terms:
         raise HTTPException(status_code=422, detail="Please accept the FlexRiders Terms & Conditions and Privacy Policy to create your account.")
-    # The mobile number is verified by an SMS code (same rule as rider sign-up) once SMS is set up.
+    # A 10-digit mobile number is enough (same as rider sign-up), unless PHONE_CODE_AT_SIGNUP is on. An app that
+    # still sends a sign-up code proof must send a valid one.
     from app.services import sms_service as sms
 
-    if sms.configured() and not sms.check_proof(sms.ten_digits(phone), request.phone_proof):
+    code_needed = sms.configured() and settings.PHONE_CODE_AT_SIGNUP
+    if (code_needed or request.phone_proof) and not sms.check_proof(sms.ten_digits(phone), request.phone_proof):
         raise HTTPException(status_code=400, detail="Verify your mobile number with the SMS code first.")
 
     # Check for existing user with this phone or email

@@ -32,7 +32,7 @@ def code_in(msg):
 
 
 def test_signup_sms_code_is_optional_but_checked(client, db_session, gateway):
-    assert client.get(f"{API}/public/app-config").json()["phone_verification"] is True
+    assert client.get(f"{API}/public/app-config").json()["otp_login"] is True
     res = client.post(f"{API}/auth/phone/verification-code", json={"phone": "+91 94100 00001"})
     assert res.status_code == 200, res.text
     msg = gateway[-1]
@@ -113,7 +113,7 @@ def test_fast2sms_is_used_when_its_key_is_set(client, db_session, monkeypatch):
         return httpx.Response(200, json={"return": not json.get("fail"), "message": ["SMS sent successfully."]})
 
     monkeypatch.setattr(sms.httpx, "post", fake_post)
-    assert client.get(f"{API}/public/app-config").json()["phone_verification"] is True
+    assert client.get(f"{API}/public/app-config").json()["otp_login"] is True
     assert client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000006"}).status_code == 200
     c = calls[-1]
     assert c["url"] == sms.FAST2SMS_URL and c["key"] == "f2s-key" and c["route"] == "otp" and c["numbers"] == "9410000006"
@@ -155,7 +155,7 @@ def test_twilio_verify_sends_and_checks_the_code(client, db_session, monkeypatch
 
     monkeypatch.setattr(sms.httpx, "post", fake_post)
     config = client.get(f"{API}/public/app-config").json()
-    assert config["phone_verification"] is True and config["sms_code_length"] == 6
+    assert config["otp_login"] is True and config["sms_code_length"] == 6
     sent = client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000009"})
     assert sent.status_code == 200 and sent.json()["code_length"] == 6
     assert calls[-1] == {"url": "https://verify.twilio.com/v2/Services/VA456/Verifications", "auth": ("AC123", "tw-token"), "To": "+919410000009", "Channel": "sms"}
@@ -197,7 +197,7 @@ def test_local_test_mode_shows_the_code_and_never_runs_hosted(client, db_session
     monkeypatch.setattr(settings, "SMS_TEST_MODE", True)
     monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 100)
     monkeypatch.setattr(sms.httpx, "post", lambda *a, **k: pytest.fail("test mode must not send anything"))
-    assert client.get(f"{API}/public/app-config").json()["phone_verification"] is True
+    assert client.get(f"{API}/public/app-config").json()["otp_login"] is True
     res = client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000011"}).json()
     proof = client.post(f"{API}/auth/phone/verify-code", json={"phone": "9410000011", "code": res["test_code"]}).json()["phone_proof"]
     client.post(f"{API}/auth/register", json={"selfie": SELFIE, "vehicle_category": "CYCLE", "accept_terms": True, "full_name": "Test Mode",
@@ -240,8 +240,22 @@ def test_limits_can_be_switched_off_for_local_testing(client, db_session, gatewa
         assert client.post(f"{API}/auth/phone/verification-code", json={"phone": "9410000014"}).status_code == 200
 
 
-def test_brand_signup_needs_the_sms_code(client, db_session, gateway, monkeypatch):
+def test_brand_signup_needs_no_sms_code_by_default(client, db_session, gateway):
+    assert client.get(f"{API}/public/app-config").json()["phone_verification"] is False
+    sent = len(gateway)
+    body = {"full_name": "Brand Owner", "company_name": "No Code Brand", "mobile_number": "9410000019",
+            "email": "owner9410000019@example.com", "password": "brandPass1", "accept_terms": True}
+    res = client.post(f"{API}/customer/auth/signup", json=body)
+    assert res.status_code == 200 and res.json()["role"] == "CUSTOMER" and len(gateway) == sent  # no SMS sent
+    # An app that still sends a code proof must send a valid one.
+    bad = {**body, "mobile_number": "9410000020", "email": "owner9410000020@example.com", "phone_proof": "nope"}
+    assert client.post(f"{API}/customer/auth/signup", json=bad).status_code == 400
+
+
+def test_brand_signup_needs_the_sms_code_when_switched_on(client, db_session, gateway, monkeypatch):
     monkeypatch.setattr(settings, "SMS_PER_CLIENT_PER_HOUR", 100)  # Earlier tests in this file used this client's codes
+    monkeypatch.setattr(settings, "PHONE_CODE_AT_SIGNUP", True)
+    assert client.get(f"{API}/public/app-config").json()["phone_verification"] is True
     body = {"full_name": "Brand Owner", "company_name": f"Sms Brand {len(gateway)}", "mobile_number": "9410000015",
             "email": "owner9410000015@example.com", "password": "brandPass1", "accept_terms": True}
     assert "Verify your mobile" in client.post(f"{API}/customer/auth/signup", json=body).json()["detail"]
