@@ -126,7 +126,9 @@
 }
 .team {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* cards keep one width and sit in the middle, however many there are */
+  grid-template-columns: repeat(auto-fit, minmax(0, 340px));
+  justify-content: center;
   gap: 16px;
   margin-top: 20px;
 }
@@ -151,6 +153,9 @@
   border-radius: 18px;
   background: #0a2a66;
   box-shadow: 0 20px 40px -24px rgba(0, 88, 200, 0.6);
+}
+.photo picture {
+  display: contents;
 }
 .photo img {
   display: block;
@@ -233,7 +238,7 @@
     grid-template-columns: 1fr;
   }
   .team {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 400px);
   }
 }
 @media (max-width: 560px) {

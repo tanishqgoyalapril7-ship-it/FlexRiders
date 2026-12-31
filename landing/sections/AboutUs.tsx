@@ -151,8 +151,12 @@ export default function AboutUs() {
                     <li key={m.name} className={s.member}>
                       {m.photo ? (
                         <span className={s.photo}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/images/team/${m.photo}.webp`} alt={`${m.name}, ${m.role}`} loading="lazy" width={360} height={640} />
+                          {/* The moving portrait; visitors who ask for reduced motion get the still one. */}
+                          <picture>
+                            <source srcSet={`/images/team/${m.photo}.webp`} media="(prefers-reduced-motion: reduce)" />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/images/team/${m.photo}-motion.webp`} alt={`${m.name}, ${m.role}`} loading="lazy" width={360} height={640} />
+                          </picture>
                         </span>
                       ) : (
                         <span className={`${s.photo} ${s.noPhoto}`} aria-hidden="true">
