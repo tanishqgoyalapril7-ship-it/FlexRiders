@@ -30,11 +30,12 @@ def _client_key(request: Request) -> str:
 @router.get("/search")
 def search_areas(
     request: Request,
-    q: str = Query(..., min_length=3, max_length=120),
+    q: str = Query(..., min_length=3, max_length=2000),  # long enough for a pasted Google Maps link
     lat: Optional[float] = Query(None, ge=-90, le=90),
     lng: Optional[float] = Query(None, ge=-180, le=180),
 ):
-    """Real places for a search such as "Sector 54 Gurugram" → [{label, description, lat, lng}]."""
+    """Real places for a search such as "Sector 54 Gurugram" → [{label, description, lat, lng}]. A pasted Google
+    Maps link or coordinates give that exact point."""
     key, now = _client_key(request), time.time()
     hits = _recent.setdefault(key, deque())
     while hits and now - hits[0] > _SEARCH_WINDOW:
@@ -44,6 +45,8 @@ def search_areas(
     hits.append(now)
     try:
         return geo.search_areas(q, near=(lat, lng) if lat is not None and lng is not None else None)
+    except geo.PinError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except geo.GeocoderError as e:
         raise HTTPException(status_code=503, detail=str(e))
 

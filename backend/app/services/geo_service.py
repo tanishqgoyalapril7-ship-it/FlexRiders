@@ -365,13 +365,177 @@ def _label(item: Dict) -> str:
     return ", ".join(dict.fromkeys(parts))
 
 
+class PinError(ValueError):
+    """A pasted link or coordinates we can't turn into a point (the message says what to paste instead)."""
+
+
+PIN_HELP = ("In Google Maps, tap and hold the place to drop a pin, then copy the coordinates it shows "
+            "(like 28.1975, 76.6190) and paste them here.")
+_MAPS_HOST = re.compile(r"^(?:[a-z0-9-]+\.)*(?:google\.[a-z]{2,3}(?:\.[a-z]{2})?|goo\.gl|g\.co)$")
+_SHORT_HOSTS = ("maps.app.goo.gl", "goo.gl", "g.co")
+_NUM = r"-?\d{1,3}\.\d+"
+_COORDS_TEXT = re.compile(
+    rf"^\s*({_NUM})\s*°?\s*([NSns])?\s*[,;\s]\s*({_NUM})\s*°?\s*([EWew])?\s*$")
+
+
+def _signed(value: str, hemi: Optional[str], negative: str) -> float:
+    v = float(value)
+    return -abs(v) if hemi and hemi.upper() == negative else v
+
+
+def coords_in_text(text: str) -> Optional[Tuple[float, float]]:
+    """"28.1975, 76.6190" or "28.1975° N, 76.6190° E" → (lat, lng)."""
+    m = _COORDS_TEXT.match(text or "")
+    if not m:
+        return None
+    lat, lng = _signed(m.group(1), m.group(2), "S"), _signed(m.group(3), m.group(4), "W")
+    return (lat, lng) if valid_coords(lat, lng) else None
+
+
+def _maps_link(text: str):
+    """The parsed URL when the text is a link (with or without https://), else None."""
+    from urllib.parse import urlsplit
+
+    t = (text or "").strip()
+    if not re.match(r"^(https?://)?[\w.-]+\.[a-z]{2,}(/|\?|$)", t, re.I) or " " in t:
+        return None
+    return urlsplit(t if re.match(r"^https?://", t, re.I) else f"https://{t}")
+
+
+def _pin_from_url(url: str) -> Tuple[Optional[Tuple[float, float]], str]:
+    """(coords or None, place name or "") from a full Google Maps URL."""
+    from urllib.parse import parse_qs, unquote_plus, urlsplit
+
+    parts = urlsplit(url)
+    path = unquote_plus(parts.path)
+    query = parse_qs(parts.query)
+    name = ""
+    m = re.search(r"/place/([^/@]+)", path) or re.search(r"/search/([^/@]+)", path)
+    if m:
+        name = m.group(1).strip()
+    found = None
+    pin = re.search(rf"!3d({_NUM})!4d({_NUM})", unquote_plus(url))  # the place's own pin
+    if pin:
+        found = (float(pin.group(1)), float(pin.group(2)))
+    for key in ("q", "query", "ll", "center", "destination", "daddr", "sll"):
+        for v in query.get(key, []):
+            c = coords_in_text(v.replace("+", " "))
+            if c and not found:
+                found = c
+            elif not c and not name and key in ("q", "query", "destination", "daddr"):
+                name = v.strip()
+    if not found and name:
+        found = coords_in_text(name)
+        if found:
+            name = ""
+    if not found:
+        at = re.search(rf"@({_NUM}),({_NUM})", path)  # the map view: close to the place when nothing better
+        if at:
+            found = (float(at.group(1)), float(at.group(2)))
+    if found and not valid_coords(*found):
+        found = None
+    return found, name[:200]
+
+
+def _resolve_short_link(url: str) -> str:
+    """Follows a maps.app.goo.gl / goo.gl link to the full Google Maps URL (Google hosts only, 5 hops)."""
+    from urllib.parse import urljoin, urlsplit
+
+    key = f"link|{url}"
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and time_mod.time() - hit[0] < CACHE_SECONDS:
+            return hit[1]
+    current = url
+    for _ in range(5):
+        if (urlsplit(current).hostname or "").lower() not in _SHORT_HOSTS:
+            break  # Reached the full Google Maps link: the location is read from it, the page isn't opened.
+        try:
+            res = httpx.get(current, follow_redirects=False, timeout=8, headers={"User-Agent": "Mozilla/5.0 (FlexRiders)"})
+        except httpx.HTTPError as e:
+            log.warning("maps link failed: %s", e.__class__.__name__)
+            raise GeocoderError("Couldn't open that Google Maps link right now. Please try again.")
+        location = res.headers.get("location")
+        if not res.is_redirect or not location:
+            raise PinError("Couldn't read that Google Maps link. " + PIN_HELP)
+        nxt = urljoin(current, location)
+        if not _MAPS_HOST.match((urlsplit(nxt).hostname or "").lower()):
+            raise PinError("That link doesn't lead to Google Maps. " + PIN_HELP)
+        current = nxt
+    with _cache_lock:
+        _cache[key] = (time_mod.time(), current)
+    return current
+
+
+def _reverse_label(lat: float, lng: float) -> str:
+    """Area name for a point ("Circular Road, Rewari"), or "" when the geocoder can't say."""
+    key = f"rev|{round(lat, 4)},{round(lng, 4)}"
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and time_mod.time() - hit[0] < CACHE_SECONDS:
+            return hit[1]
+        wait = 1.0 - (time_mod.time() - _last_call[0])
+        if wait > 0:
+            time_mod.sleep(wait)
+        _last_call[0] = time_mod.time()
+    url = settings.GEOCODER_URL.rsplit("/", 1)[0] + "/reverse"
+    try:
+        res = httpx.get(url, params={"lat": lat, "lon": lng, "format": "jsonv2", "addressdetails": 1, "zoom": 16},
+                        headers={"User-Agent": settings.GEOCODER_USER_AGENT}, timeout=8)
+        res.raise_for_status()
+        label = _label(res.json())[:200]
+    except (httpx.HTTPError, ValueError, AttributeError):
+        return ""
+    with _cache_lock:
+        _cache[key] = (time_mod.time(), label)
+    return label
+
+
+def _pin_result(lat: float, lng: float, name: str, source: str) -> Dict:
+    place = _reverse_label(lat, lng)
+    label = name or place or "Pinned location"
+    where = f"{lat:.5f}, {lng:.5f}"
+    description = " · ".join(p for p in (source, place if name and place else "", where) if p)
+    return {"label": label[:200], "description": description[:300], "lat": round(lat, 6), "lng": round(lng, 6),
+            "pinned": True}
+
+
+def pin_search(q: str, limit: int, near: Optional[Tuple[float, float]]) -> Optional[List[Dict]]:
+    """Coordinates or a Google Maps link typed into area search → that exact point. None when the text is
+    neither (a normal place search)."""
+    c = coords_in_text(q)
+    if c:
+        return [_pin_result(c[0], c[1], "", "Coordinates")]
+    link = _maps_link(q)
+    if not link:
+        return None
+    host = (link.hostname or "").lower()
+    if not _MAPS_HOST.match(host):
+        raise PinError("Only Google Maps links can be used here. " + PIN_HELP)
+    url = link.geturl()
+    if host in _SHORT_HOSTS:
+        url = _resolve_short_link(url)
+    found, name = _pin_from_url(url)
+    if found:
+        return [_pin_result(found[0], found[1], name, "Google Maps link")]
+    if name:  # A link with only a place name: search that name instead.
+        results = search_areas(name, limit, near)
+        if results:
+            return results
+    raise PinError("This link doesn't include the exact location. " + PIN_HELP)
+
+
 def search_areas(query: str, limit: int = 6, near: Optional[Tuple[float, float]] = None) -> List[Dict]:
     """Real places matching the query: [{"label", "description", "lat", "lng"}]. With `near` (the searcher's
     real location), places within ~45 km come first ("Sector 56" finds the one in your city); otherwise the
-    whole country is searched. Results are cached and calls are spaced to respect the geocoder's policy."""
+    whole country is searched. Results are cached and calls are spaced to respect the geocoder's policy.
+    A Google Maps link or coordinates ("28.1975, 76.6190") give that exact point."""
     q = re.sub(r"\s+", " ", (query or "").strip())
     if len(q) < 3:
         return []
+    pinned = pin_search(q, limit, near)
+    if pinned is not None:
+        return pinned
     if near and valid_coords(*near):
         lat, lng = round(near[0], 2), round(near[1], 2)  # Rounded: cache-friendly and no precise location sent
         local = _geocode(q, limit, {"viewbox": f"{lng - 0.4},{lat + 0.4},{lng + 0.4},{lat - 0.4}", "bounded": 1}, f"{lat},{lng}")

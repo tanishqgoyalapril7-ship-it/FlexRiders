@@ -10,7 +10,7 @@ import { useStyles, useTheme } from '../theme';
 const nearMe = () => getCachedDeviceLocation().then((f) => (f ? { lat: f.latitude, lng: f.longitude } : null)).catch(() => null);
 
 /** Pick one real place as a campaign target: value = {label, lat, lng} | null. */
-export default function TargetAreaField({ value, onChange, placeholder = 'Search area, sector or locality' }) {
+export default function TargetAreaField({ value, onChange, placeholder = 'Search area, or paste a Google Maps link' }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const [q, setQ] = useState('');
@@ -31,7 +31,7 @@ export default function TargetAreaField({ value, onChange, placeholder = 'Search
       try {
         const found = await mobileApi.searchAreas(q.trim(), await nearMe());
         setResults(found);
-        if (!found.length) setError('No places found. Try adding the city.');
+        if (!found.length) setError('No places found. Try adding the city, or paste the Google Maps link of the place.');
       } catch (err) {
         setError(err.message);
       } finally {
@@ -56,7 +56,7 @@ export default function TargetAreaField({ value, onChange, placeholder = 'Search
     <View>
       <View style={styles.search}>
         <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-        <TextInput style={styles.input} value={q} onChangeText={setQ} placeholder={placeholder} placeholderTextColor={colors.textSubtle} autoCorrect={false} />
+        <TextInput style={styles.input} value={q} onChangeText={setQ} placeholder={placeholder} placeholderTextColor={colors.textSubtle} autoCorrect={false} autoCapitalize="none" />
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}

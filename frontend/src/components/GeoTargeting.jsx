@@ -30,7 +30,7 @@ export function AreaSearch({ value, onPick, placeholder = 'Search area, sector o
       try {
         const found = await api.searchAreas(q.trim());
         setResults(found);
-        if (!found.length) setError('No places found. Try adding the city, e.g. "Sector 54 Gurugram".');
+        if (!found.length) setError('No places found. Try adding the city, or paste the Google Maps link of the place.');
       } catch (err) {
         setError(err.message);
         setResults([]);
@@ -97,6 +97,7 @@ export function GeoFields({ form, set }) {
       <div className="form-group">
         <label className="form-label">Target location</label>
         <AreaSearch
+          placeholder="Search an area, or paste a Google Maps link / coordinates"
           value={target}
           onPick={(p) => {
             set('target_lat')(p ? p.lat : null);
@@ -104,7 +105,10 @@ export function GeoFields({ form, set }) {
             if (p) set('location_area')(p.label);
           }}
         />
-        <span className="form-hint">Riders are matched from this point. Leave empty to show the campaign to all eligible riders.</span>
+        <span className="form-hint">
+          Riders are matched from this point. Leave empty to show the campaign to all eligible riders. Can't find a place (a mall, a
+          shop)? Paste its Google Maps link (Share → Copy link) or its coordinates, like 28.1975, 76.6190.
+        </span>
       </div>
       {target ? (
         <div className="form-row geo-grid">

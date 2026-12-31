@@ -216,6 +216,46 @@ def test_geo_search_uses_real_geocoder_results(client, monkeypatch):
     assert client.get(f"{API}/geo/search", params={"q": "cyber city"}).status_code == 503  # No made-up results
 
 
+def test_geo_search_takes_google_maps_links_and_coordinates(client, monkeypatch):
+    geo._cache.clear()
+    monkeypatch.setattr(geo.time_mod, "sleep", lambda s: None)
+    short = "https://maps.app.goo.gl/AbCdEf123"
+    full = ("https://www.google.com/maps/place/PhoneX+Mall,+Rewari/@28.1901,76.6123,17z/"
+            "data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d28.1975!4d76.619?entry=ttu")
+    seen = []
+
+    def fake_get(url, params=None, headers=None, timeout=None, follow_redirects=None):
+        seen.append(url)
+        req = httpx.Request("GET", url)
+        if url == short:
+            return httpx.Response(302, headers={"location": full}, request=req)
+        if url.endswith("/reverse"):
+            return httpx.Response(200, json={"display_name": "Circular Road, Rewari, Haryana, India",
+                                             "address": {"road": "Circular Road", "city": "Rewari"}}, request=req)
+        if url == "https://maps.app.goo.gl/Evil":
+            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest"}, request=req)
+        raise AssertionError(f"unexpected fetch {url}")
+
+    monkeypatch.setattr(geo.httpx, "get", fake_get)
+    search = lambda q: client.get(f"{API}/geo/search", params={"q": q})
+
+    # Short share link → followed to the full link → the place's own pin (not the map view), named after the place.
+    [hit] = search(short).json()
+    assert (hit["lat"], hit["lng"], hit["label"]) == (28.1975, 76.619, "PhoneX Mall, Rewari")
+    assert "Circular Road, Rewari" in hit["description"] and hit["pinned"] is True
+    # Full link pasted directly (no https:// either).
+    assert search(full.replace("https://", "")).json()[0]["lat"] == 28.1975
+    # A dropped-pin link and plain coordinates; with no place name the area name is used.
+    assert search("https://maps.google.com/?q=28.2001,76.6202").json()[0]["label"] == "Circular Road, Rewari"
+    assert search("28.1975, 76.6190").json()[0]["lng"] == 76.619
+    assert search("28.1975° N, 76.6190° E").json()[0]["lat"] == 28.1975
+    # Only Google Maps links; redirects that leave Google are refused; links without a location explain what to do.
+    assert "Only Google Maps links" in search("https://example.com/map?q=28.1,76.6").json()["detail"]
+    assert search("https://maps.app.goo.gl/Evil").status_code == 422
+    assert not any("169.254" in u for u in seen)
+    assert "tap and hold" in search("https://www.google.com/maps/@?api=1&map_action=map").json()["detail"]
+
+
 # ---------------------------------------------------------------------------
 # Brand request → approval → live, isolation and public page
 # ---------------------------------------------------------------------------
