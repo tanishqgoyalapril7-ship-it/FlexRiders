@@ -33,6 +33,10 @@ def record_points(db: Session, assignment: CampaignAssignment, points: List[Dict
     if len(points) > MAX_POINTS_PER_BATCH:
         raise RouteError(f"Send at most {MAX_POINTS_PER_BATCH} points at a time.")
     campaign = assignment.campaign
+    from app.services import feature_service
+
+    if not feature_service.enabled(campaign, "route_tracking"):
+        raise RouteError("Route tracking is off for this campaign.")
     window_start, window_end = fs.rider_window(campaign, assignment)
     now = datetime.utcnow()
     existing = {

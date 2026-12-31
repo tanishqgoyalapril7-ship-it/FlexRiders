@@ -10,6 +10,7 @@ import { formatDate, formatDateRange, formatINR, formatShortDate } from '../util
 import { PickupCard, RequestStatusCard, ReturnCard, useJoinCampaign } from '../components/KitPickup';
 import { TermsCard } from '../components/CampaignTerms';
 import RouteCard from '../components/RouteCard';
+import { acquireLocation } from '../services/locationService';
 import CampaignMapView from '../components/CampaignMapView';
 import { Countdown, distanceLabel, startLabel } from '../components/CampaignBits';
 import { ActiveCampaignView, CampaignInfoView, DailyActivityView, JoinStatusView } from './rider/CampaignViews';
@@ -28,9 +29,25 @@ const DAY_STYLES = {
 // For simulator testing only, EXPO_PUBLIC_ALLOW_GALLERY_IN_DEV=true lets a development build pick from the library.
 const DEV_GALLERY = __DEV__ && process.env.EXPO_PUBLIC_ALLOW_GALLERY_IN_DEV === 'true';
 
-async function takePhoto() {
+// A campaign can allow gallery photos (its "Camera-only photo capture" switch off); then the rider chooses.
+function chooseSource() {
+  return new Promise((resolve) =>
+    Alert.alert('Add your photo', 'Take a new photo or choose one from your gallery.', [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+      { text: 'Gallery', onPress: () => resolve('gallery') },
+      { text: 'Camera', onPress: () => resolve('camera') },
+    ])
+  );
+}
+
+async function takePhoto(features) {
   const options = { mediaTypes: ['images'], quality: 0.6, allowsEditing: false };
   if (DEV_GALLERY) return ImagePicker.launchImageLibraryAsync(options);
+  if (features && features.camera_only === false) {
+    const source = await chooseSource();
+    if (!source) return { canceled: true };
+    if (source === 'gallery') return ImagePicker.launchImageLibraryAsync(options);
+  }
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) throw new Error('Camera access is needed to take your campaign photo. Allow it in Settings.');
   try {
@@ -61,14 +78,16 @@ function PlateNotice({ campaign, styles, colors }) {
     <View style={[styles.plateNotice, { backgroundColor: colors.warningSoft }]}>
       <Ionicons name="car-outline" size={18} color={colors.warning} />
       <Text style={styles.plateText}>
-        Your number plate{campaign.my_vehicle_number ? ` (${campaign.my_vehicle_number})` : ''} must be clearly visible in every Morning, Evening
-        and Night photo. Photos without a readable plate are rejected.
+        Your number plate{campaign.my_vehicle_number ? ` (${campaign.my_vehicle_number})` : ''} must be clearly visible in every campaign
+        photo. Photos without a readable plate are rejected.
       </Text>
     </View>
   );
 }
 
-const SLOT_ICONS = { MORNING: 'sunny-outline', EVENING: 'partly-sunny-outline', NIGHT: 'moon-outline' };
+const SLOT_ICONS = { MORNING: 'sunny-outline', AFTERNOON: 'sunny', EVENING: 'partly-sunny-outline', NIGHT: 'moon-outline' };
+const SLOT_ORDER = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT'];
+const SLOT_LABELS = { MORNING: 'Morning', AFTERNOON: 'Afternoon', EVENING: 'Evening', NIGHT: 'Night' };
 const to12h = (t) => {
   const [h, m] = t.split(':').map(Number);
   return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
@@ -138,19 +157,33 @@ export default function CampaignDetailScreen({ campaignId, locationParams, onBac
   // The hook needs a campaign; before it loads, joining isn't possible anyway.
   const joinFlow = useJoinCampaign(campaign || { id: campaignId, name: 'this campaign' }, refresh);
 
-  // Opens the camera for one slot (Morning / Evening / Night) and uploads the photo to that slot.
+  // Opens the camera for one of the campaign's slots and uploads the photo to that slot. When the campaign
+  // records photo locations, the phone's position is read first (the rider is asked for permission).
   const takeSlotPhoto = async (slot) => {
+    const features = (campaign && campaign.progress && campaign.progress.features) || {};
     try {
-      const result = await takePhoto();
+      let location = null;
+      if (features.photo_location) {
+        const where = await acquireLocation({ prompt: true }).catch(() => null);
+        if (where && where.state === 'AVAILABLE') location = where.fix;
+      }
+      const result = await takePhoto(features);
       if (result.canceled || !result.assets || !result.assets.length) return;
       setBusy(slot.slot);
-      const res = await mobileApi.uploadCampaignProof(campaignId, await shrinkPhoto(result.assets[0]), slot.slot);
-      const taken = (res.slots || []).filter((x) => x.status === 'PENDING' || x.status === 'APPROVED').length;
+      const res = await mobileApi.uploadCampaignProof(campaignId, await shrinkPhoto(result.assets[0]), slot.slot, location);
+      const all = res.slots || [];
+      const needed = res.photos_required || all.length;
+      const taken = all.filter((x) => x.status === 'PENDING' || x.status === 'APPROVED').length;
+      const names = all.map((x) => x.label);
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+      const auto = features.admin_approval === false;
       Alert.alert(
         `${slot.label} photo saved`,
-        taken >= 3
-          ? "All 3 of today's photos are in. The day (and your streak) counts once they're approved."
-          : `${taken} of 3 photos taken today. The day only counts when Morning, Evening and Night are all approved.`
+        taken >= needed
+          ? auto
+            ? `All ${needed} of today's photos are in. Today counts for your streak.`
+            : `All ${needed} of today's photos are in. The day (and your streak) counts once they're approved.`
+          : `${taken} of ${needed} photos taken today. The day only counts when ${needed === 2 ? 'both' : 'all'} ${list} ${auto ? 'are in' : 'are approved'}.`
       );
       await refresh();
     } catch (err) {
@@ -361,8 +394,8 @@ export default function CampaignDetailScreen({ campaignId, locationParams, onBac
                     </Text>
                     <Text style={styles.todayText}>
                       {todayPhotos.completed
-                        ? `All 3 approved: today counts towards your streak and earns ${formatINR(p.daily_rate)}.`
-                        : `Take Morning, Evening and Night photos. The day earns ${formatINR(p.daily_rate)} only when all 3 are approved.`}
+                        ? `All ${p.photos_required} approved: today counts towards your streak and earns ${formatINR(p.daily_rate)}.`
+                        : `Take your ${(todayPhotos.slots || []).map((x) => x.label).join(', ')} photos. The day earns ${formatINR(p.daily_rate)} only when all ${p.photos_required} are approved.`}
                     </Text>
                   </View>
                   <Text style={[styles.photoCount, { color: todayPhotos.completed ? colors.success : colors.text }]}>
@@ -429,7 +462,9 @@ export default function CampaignDetailScreen({ campaignId, locationParams, onBac
             </>
           ) : null}
 
-          {campaign.my_status === 'ACTIVE' && todayPhotos && todayPhotos.in_window ? <RouteCard campaignId={campaign.id} /> : null}
+          {campaign.my_status === 'ACTIVE' && todayPhotos && todayPhotos.in_window && !(p.features && p.features.route_tracking === false) ? (
+            <RouteCard campaignId={campaign.id} features={p.features} />
+          ) : null}
 
           <SectionHeader title="Photo Streak" />
           <Card style={{ gap: 12 }}>
@@ -571,14 +606,14 @@ export default function CampaignDetailScreen({ campaignId, locationParams, onBac
           <SectionHeader title="Daily Photo Slots" />
           <Card style={{ gap: 2 }}>
             <PlateNotice campaign={campaign} styles={styles} colors={colors} />
-            {['MORNING', 'EVENING', 'NIGHT'].map((slot, i) =>
+            {SLOT_ORDER.filter((slot) => slotTimes[slot]).map((slot, i, used) =>
               slotTimes[slot] ? (
-                <View key={slot} style={[styles.slotLine, i === 2 && { borderBottomWidth: 0 }]}>
+                <View key={slot} style={[styles.slotLine, i === used.length - 1 && { borderBottomWidth: 0 }]}>
                   <View style={[styles.slotIcon, { backgroundColor: colors.primarySoft }]}>
                     <Ionicons name={SLOT_ICONS[slot]} size={20} color={colors.primary} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.slotName}>{slot.charAt(0) + slot.slice(1).toLowerCase()}</Text>
+                    <Text style={styles.slotName}>{SLOT_LABELS[slot]}</Text>
                     <Text style={styles.slotWindow}>
                       {to12h(slotTimes[slot][0])} – {to12h(slotTimes[slot][1])}
                     </Text>
@@ -586,7 +621,9 @@ export default function CampaignDetailScreen({ campaignId, locationParams, onBac
                 </View>
               ) : null
             )}
-            <Text style={[styles.todayText, { marginTop: 6 }]}>One photo per slot. All 3 approved = 1 Photo-Day. You'll get a reminder when each slot opens.</Text>
+            <Text style={[styles.todayText, { marginTop: 6 }]}>
+              One photo per slot. All {SLOT_ORDER.filter((slot) => slotTimes[slot]).length} approved = 1 Photo-Day. You'll get a reminder when each slot opens.
+            </Text>
           </Card>
         </>
       ) : null}

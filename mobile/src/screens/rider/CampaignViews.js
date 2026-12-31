@@ -11,12 +11,14 @@ import { Countdown, distanceLabel } from '../../components/CampaignBits';
 import SimpleMap from '../../components/SimpleMap';
 import { kitName } from '../../components/KitPickup';
 import { formatDate, formatINR } from '../../utils';
-import { getRouteState, hasBackgroundPermission, istDate, pauseRoute, startRoute, stopRoute, unpauseRoute } from '../../services/routeTracker';
+import { getRouteState, hasBackgroundPermission, istDate, pauseRoute, routeDisclosure, startRoute, stopRoute, unpauseRoute } from '../../services/routeTracker';
 
 
-const SLOT_ICONS = { MORNING: 'sunny', EVENING: 'partly-sunny', NIGHT: 'moon' };
+const SLOT_ICONS = { MORNING: 'sunny', AFTERNOON: 'sunny-outline', EVENING: 'partly-sunny', NIGHT: 'moon' };
 // Each photo slot keeps one colour everywhere (tiles and Daily Activity), like the store screenshots.
-const SLOT_COLORS = { MORNING: '#F59E0B', EVENING: '#EA580C', NIGHT: '#6366F1' };
+const SLOT_COLORS = { MORNING: '#F59E0B', AFTERNOON: '#EAB308', EVENING: '#EA580C', NIGHT: '#6366F1' };
+const SLOT_ORDER = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT'];
+const SLOT_LABELS = { MORNING: 'Morning', AFTERNOON: 'Afternoon', EVENING: 'Evening', NIGHT: 'Night' };
 const STREAK_ORANGE = '#F97316';
 const to12h = (t) => {
   if (!t) return '';
@@ -62,11 +64,11 @@ function SlotTiles({ campaign }) {
   const w = campaign.photo_slot_windows || {};
   return (
     <View style={s.tiles}>
-      {['MORNING', 'EVENING', 'NIGHT'].map((k) =>
+      {SLOT_ORDER.map((k) =>
         w[k] ? (
           <View key={k} style={s.tile}>
             <Ionicons name={SLOT_ICONS[k]} size={22} color={SLOT_COLORS[k]} />
-            <Text style={s.tileTitle}>{k.charAt(0) + k.slice(1).toLowerCase()}</Text>
+            <Text style={s.tileTitle}>{SLOT_LABELS[k]}</Text>
             <Text style={s.tileSub}>{to12h(w[k][0]).replace(':00', '')} – {to12h(w[k][1]).replace(':00', '')}</Text>
           </View>
         ) : null
@@ -123,7 +125,7 @@ export function CampaignInfoView({ campaign, onBack, onJoin, joining, extras }) 
         <Card style={[s.gap, s.reward]}>
           <Text style={[s.caption, { color: colors.primary }]}>DAILY REWARD</Text>
           <Text style={s.rewardValue}>{formatINR(campaign.daily_rate)} / day</Text>
-          <Text style={[s.body, { color: colors.primary, marginTop: 4 }]}>Paid for every day your Morning, Evening and Night photos are all approved.</Text>
+          <Text style={[s.body, { color: colors.primary, marginTop: 4 }]}>Paid for every day all of your campaign photos are approved.</Text>
         </Card>
         <View style={[s.row2, s.gap]}>
           <Card style={{ flex: 1 }}>
@@ -269,19 +271,24 @@ export function ActiveCampaignView({ campaign, onBack, onDaily, onDetails }) {
       setBusy(false);
     }
   };
+  const features = (campaign.progress && campaign.progress.features) || null;
+  const routeOn = !features || features.route_tracking !== false;
   const begin = async () => {
-    if (await hasBackgroundPermission()) return run(() => startRoute(campaign.id, { askBackground: false }));
-    // Required disclosure before the background-location permission is requested.
+    const notice = routeDisclosure(features);
+    if (notice.background && (await hasBackgroundPermission())) return run(() => startRoute(campaign.id, { askBackground: false, features }));
+    // Required disclosure before location (and background location) is requested: what is collected, when, and who sees it.
     Alert.alert(
       'Location while you ride',
-      'FlexRiders records your location from Start until you Stop (or the campaign day ends), even with the screen off, ' +
-        "to verify your campaign route. The route is shared with the FlexRiders team and this campaign's brand, and " +
-        'your location is never recorded in the background at other times.\n\n' +
-        'Choose "Allow all the time" on the next screen to keep recording with the screen off.',
-      [
-        { text: 'Only while app is open', onPress: () => run(() => startRoute(campaign.id, { askBackground: false })) },
-        { text: 'Continue', onPress: () => run(() => startRoute(campaign.id, { askBackground: true })) },
-      ]
+      notice.message,
+      notice.background
+        ? [
+            { text: 'Only while app is open', onPress: () => run(() => startRoute(campaign.id, { askBackground: false, features })) },
+            { text: 'Continue', onPress: () => run(() => startRoute(campaign.id, { askBackground: true, features })) },
+          ]
+        : [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Start', onPress: () => run(() => startRoute(campaign.id, { askBackground: false, features })) },
+          ]
     );
   };
   const stop = () =>
@@ -330,7 +337,9 @@ export function ActiveCampaignView({ campaign, onBack, onDaily, onDetails }) {
             <Text style={s.statValue}>{route ? `${route.distance_km} km` : '—'}</Text>
           </View>
         </View>
-        {state && state.other ? (
+        {!routeOn ? (
+          <Text style={s.muted}>This campaign doesn’t record your route. Just take your daily photos.</Text>
+        ) : state && state.other ? (
           <Text style={s.muted}>A route is already recording for another campaign.</Text>
         ) : tracking ? (
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -368,7 +377,7 @@ const SLOT_STATE = {
   REJECTED: ['RETAKE', 'danger'],
 };
 
-/** Daily Activity: today's three photo sessions and the week's streak. */
+/** Daily Activity: today's photo sessions (the campaign's own slots) and the week's streak. */
 export function DailyActivityView({ campaign, busy, onTake, onBack, extras }) {
   const s = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -387,6 +396,14 @@ export function DailyActivityView({ campaign, busy, onTake, onBack, extras }) {
         <Card style={[s.gap, { backgroundColor: colors.warningSoft, borderColor: colors.warningSoft }]}>
           <Text style={[s.body, { marginTop: 0, color: colors.text }]}>
             Your number plate{campaign.my_vehicle_number ? ` (${campaign.my_vehicle_number})` : ''} must be readable in every photo.
+          </Text>
+        </Card>
+      ) : null}
+      {p.features && p.features.photo_location ? (
+        <Card style={[s.gap, { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }]}>
+          <Text style={[s.body, { marginTop: 0, color: colors.text }]}>
+            This campaign records where each photo is taken. Your phone asks for location access when you take a photo; the location is seen by the
+            FlexRiders team{p.features.brand_sees_photo_location ? " and this campaign's brand" : ''}. You can still upload if you don't allow it.
           </Text>
         </Card>
       ) : null}

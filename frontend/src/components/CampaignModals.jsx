@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { FeatureEditor, draftCounts, draftPayload, same, toDraft, validateDraft } from './CampaignFeatures';
 import { X, Check, CheckCircle2, XCircle, Clock, ImageOff, Flame, Trophy, CalendarDays, Wallet } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from './Feedback';
@@ -6,12 +7,18 @@ import { KitSettingsEditor, kitToDraft, syncBrandKit } from './BrandKitEditor';
 import { GeoFields } from './GeoTargeting';
 import { formatDate, formatINR, StatusPill, EmptyState, SlotStatuses, VEHICLE_TYPES, CAMPAIGN_CATEGORIES } from './CampaignShared';
 
-const STEPS = ['Basics', 'Slots & Payout', 'T-Shirt / Jacket & Pickup', 'Details'];
+const EDIT_STEPS = ['Basics', 'Slots & Payout', 'T-Shirt / Jacket & Pickup', 'Details'];
+// Creating a campaign adds its features (photo slots, tracking, what the brand sees); after that they're
+// changed from the campaign's Features tab.
+const CREATE_STEPS = [...EDIT_STEPS, 'Features & Tracking'];
 
 const toInputDate = (d) => d.toISOString().slice(0, 10);
 
 const DEFAULT_SLOTS = { MORNING: ['06:00', '11:00'], EVENING: ['12:00', '15:00'], NIGHT: ['17:00', '21:00'] };
-const SLOT_LABELS = { MORNING: 'Morning', EVENING: 'Evening', NIGHT: 'Night' };
+export const SLOT_LABELS = { MORNING: 'Morning', AFTERNOON: 'Afternoon', EVENING: 'Evening', NIGHT: 'Night' };
+// Every photo slot in time order; a campaign uses some of them (chosen in its Features tab).
+export const SLOT_ORDER = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT'];
+const slotsOf = (windows) => SLOT_ORDER.filter((k) => windows && windows[k]);
 const ALL_VEHICLES = VEHICLE_TYPES.map(([value]) => value);
 // Stored empty = every type may join; the form shows that as all boxes ticked.
 const vehicleChoice = (categories) => (categories && categories.length ? categories : ALL_VEHICLES);
@@ -57,6 +64,19 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
   // Only active, admin-created brands can be used; keep the current brand selectable when editing.
   const brandOptions = brands.filter((b) => b.is_active || (editing && b.id === campaign.brand_id));
   const [step, setStep] = useState(0);
+  const STEPS = editing ? EDIT_STEPS : CREATE_STEPS;
+  const [featCfg, setFeatCfg] = useState(null);
+  const [featDraft, setFeatDraft] = useState(null);
+  useEffect(() => {
+    if (editing) return;
+    api
+      .getFeatureCatalog()
+      .then((cfg) => {
+        setFeatCfg(cfg);
+        setFeatDraft(toDraft(cfg));
+      })
+      .catch(() => setFeatCfg(null));
+  }, []);
   const [form, setForm] = useState(() =>
     editing
       ? {
@@ -144,11 +164,17 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
       if (editing && Number(form.total_slots) < campaign.stats.assigned_riders)
         return `Total slots cannot be lower than the ${campaign.stats.assigned_riders} riders already approved.`;
       if (!(Number(form.daily_rate) > 0)) return 'Daily payout must be greater than ₹0.';
-      const order = ['MORNING', 'EVENING', 'NIGHT'].map((k) => form.photo_slot_windows[k]);
+      if (!editing) return ''; // New campaigns choose their photo slots in the Features & Tracking step
+      const used = slotsOf(form.photo_slot_windows);
+      const order = used.map((k) => form.photo_slot_windows[k]);
       for (const [i, [start, end]] of order.entries()) {
-        if (!start || !end || start >= end) return `The ${Object.values(SLOT_LABELS)[i]} slot must end after it starts.`;
-        if (i > 0 && start < order[i - 1][1]) return 'Photo slots can’t overlap: Morning, then Evening, then Night.';
+        if (!start || !end || start >= end) return `The ${SLOT_LABELS[used[i]]} slot must end after it starts.`;
+        if (i > 0 && start < order[i - 1][1]) return `Photo slots can’t overlap: ${used.map((k) => SLOT_LABELS[k]).join(', then ')}.`;
       }
+    }
+    if (index === 4 && featDraft) {
+      const featureError = validateDraft(featDraft);
+      if (featureError) return featureError;
     }
     if (index === 2 && kitDraft.tshirt_required && !kitDraft.size_options.split(',').some((x) => x.trim())) {
       return `Add at least one ${kitDraft.kit_type === 'JACKET' ? 'jacket' : 'T-shirt'} size.`;
@@ -163,7 +189,7 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
   };
 
   const save = async (visibility) => {
-    const message = validate(0) || validate(1) || validate(2);
+    const message = validate(0) || validate(1) || validate(2) || validate(4);
     if (message) {
       setError(message);
       return;
@@ -181,6 +207,8 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
       brand_contract_value: Number(form.brand_contract_value || 0),
       brand_payment_due_date: form.brand_payment_due_date || null,
       name: form.name.trim(),
+      // New campaigns get their slot times from the Features & Tracking step (saved just after).
+      ...(editing ? {} : { photo_slot_windows: null }),
     };
     try {
       let saved = editing
@@ -195,6 +223,14 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
         } catch (err) {
           // The campaign is saved; report the pickup problem so it can be fixed from the Brand Kit tab.
           toast.error(`Campaign saved, but pickup settings weren't: ${err.message}`);
+        }
+      }
+      if (!editing && featCfg && featDraft && !same(featDraft, toDraft(featCfg))) {
+        try {
+          await api.saveCampaignFeatures(saved.id, draftPayload(featDraft));
+        } catch (err) {
+          // The campaign is saved; its features can be fixed from the Features tab.
+          toast.error(`Campaign saved, but its features weren't: ${err.message}. Set them in the campaign's Features tab.`);
         }
       }
       if (!editing && saved.status === 'DRAFT') {
@@ -383,10 +419,18 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
                   <span className="form-hint">Optional. A balance still unpaid after this date shows as Overdue.</span>
                 </div>
               </div>
+              {!editing ? (
+                <div className="form-group">
+                  <label className="form-label">Daily Photo Slots</label>
+                  <span className="form-hint" style={{ marginTop: 0 }}>
+                    Choose the photo slots (Morning, Afternoon, Evening, Night) and their times in step 5, Features & Tracking.
+                  </span>
+                </div>
+              ) : (
               <div className="form-group">
                 <label className="form-label">Daily Photo Slots (IST)</label>
                 <div className="slot-window-grid">
-                  {['MORNING', 'EVENING', 'NIGHT'].map((slot) => (
+                  {slotsOf(form.photo_slot_windows).map((slot) => (
                     <div key={slot} className="slot-window">
                       <strong>{SLOT_LABELS[slot]}</strong>
                       {[0, 1].map((i) => (
@@ -409,9 +453,12 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
                   ))}
                 </div>
                 <span className="form-hint">
-                  One photo per slot; all 3 approved = 1 Photo-Day. Riders get a reminder when each slot opens and before it closes.
+                  One photo per slot; all {slotsOf(form.photo_slot_windows).length} approved = 1 Photo-Day. Riders get a reminder when each
+                  slot opens and before it closes. Choose which slots the campaign uses (Morning, Afternoon, Evening, Night) in its
+                  Features tab.
                 </span>
               </div>
+              )}
               <label className="toggle-row">
                 <input type="checkbox" checked={form.continue_after_fulfillment} onChange={toggle('continue_after_fulfillment')} />
                 <div>
@@ -487,6 +534,23 @@ export function CampaignFormModal({ brands = [], campaign, onClose, onSaved, onC
               )}
             </>
           )}
+          {step === 4 &&
+            (featCfg && featDraft ? (
+              <>
+                <div className="feat-wizard-head">
+                  <span>
+                    Choose what this campaign collects from riders and what its brand sees. Everything starts on the standard set; change
+                    anything later from the campaign’s Features tab.
+                  </span>
+                  <strong>
+                    {draftCounts(featCfg, featDraft).enabled} of {draftCounts(featCfg, featDraft).total} enabled
+                  </strong>
+                </div>
+                <FeatureEditor cfg={featCfg} draft={featDraft} setDraft={setFeatDraft} compact />
+              </>
+            ) : (
+              <EmptyState icon={Clock}>Loading features…</EmptyState>
+            ))}
         </div>
 
         <div className="modal-footer">
@@ -665,6 +729,19 @@ export function PhotoReviewCard({ campaignId, photo, riderName, onPreview, onCha
         </div>
         {riderName ? <span style={{ color: '#64748B' }}>{formatDate(photo.date)}</span> : null}
         {photo.slot_label ? <span style={{ fontWeight: 700, color: '#1D4ED8' }}>{photo.slot_label} photo</span> : null}
+        {photo.location ? (
+          <a
+            href={`https://www.google.com/maps?q=${photo.location.lat},${photo.location.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: '#0369A1', fontWeight: 600 }}
+          >
+            📍 Where taken{photo.location.accuracy_m ? ` (±${Math.round(photo.location.accuracy_m)} m)` : ''}
+            {photo.captured_at
+              ? ` · ${new Date(photo.captured_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+              : ''}
+          </a>
+        ) : null}
         {photo.rider && photo.rider.plate_in_photos ? (
           <span className="plate-check">
             Check number plate: <strong>{photo.rider.vehicle_number || 'not on file'}</strong> ({photo.rider.vehicle_category_label})
@@ -721,7 +798,7 @@ export function RiderActivityModal({ campaignId, assignmentId, onClose, onChange
           if (d.photos.length === 0) {
             return d.photo_url ? [{ ...day, id: null, photo_url: d.photo_url, photo_status: d.photo_status, rejection_reason: d.rejection_reason }] : [];
           }
-          const labels = { MORNING: 'Morning', EVENING: 'Evening', NIGHT: 'Night' };
+          const labels = SLOT_LABELS;
           return d.photos.map((p) => ({
             ...day,
             id: p.id,

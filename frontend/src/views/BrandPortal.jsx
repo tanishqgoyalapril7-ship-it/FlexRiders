@@ -357,16 +357,21 @@ function RidersTab({ id, token, version, onSignedOut }) {
   if (error) return <p className="bp-error">{error}</p>;
   if (!data) return <p className="pub-muted">Loading riders…</p>;
   if (!data.riders.length) return <p className="pub-muted">No riders have joined yet. Riders appear here as soon as they join.</p>;
+  // FlexRiders sets per campaign what is shared here; columns that aren't shared are left out.
+  const show = data.brand_view || {};
+  const activity = show.brand_rider_activity !== false;
+  const vehicle = show.brand_vehicle_type || show.brand_vehicle_number;
   return (
     <div className="bp-table-wrap">
       <table className="bp-table">
         <thead>
           <tr>
             <th>Rider</th>
-            <th>Status</th>
+            {vehicle ? <th>Vehicle</th> : null}
+            {activity ? <th>Status</th> : null}
             <th>Joined</th>
-            <th>Approved days</th>
-            <th>Approved photos</th>
+            {activity ? <th>Approved days</th> : null}
+            {activity ? <th>Approved photos</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -374,12 +379,13 @@ function RidersTab({ id, token, version, onSignedOut }) {
             <tr key={r.assignment_id}>
               <td>
                 <strong>{r.name}</strong>
-                <span className="pub-muted bp-row-meta">{r.rider_id}</span>
+                {r.rider_id ? <span className="pub-muted bp-row-meta">{r.rider_id}</span> : null}
               </td>
-              <td>{r.status_label}</td>
+              {vehicle ? <td>{[r.vehicle_type, r.vehicle_number].filter(Boolean).join(' · ') || '—'}</td> : null}
+              {activity ? <td>{r.status_label}</td> : null}
               <td>{fmtDate(r.joined_at)}</td>
-              <td>{r.approved_days}</td>
-              <td>{r.approved_photos}</td>
+              {activity ? <td>{r.approved_days}</td> : null}
+              {activity ? <td>{r.approved_photos}</td> : null}
             </tr>
           ))}
         </tbody>
@@ -394,6 +400,9 @@ function PhotosTab({ id, token, version, onSignedOut }) {
   const chosen = day || (days && days.days.length ? days.days[0].date : null);
   const [photos, error] = useTabData(chosen ? `/customer/campaigns/${id}/photos?date=${chosen}` : `/customer/campaigns/${id}/photos`, token, version, onSignedOut);
   if (!days) return <p className="pub-muted">Loading photos…</p>;
+  const shown = days.brand_view || {};
+  if (shown.brand_photos === false && shown.brand_daily_report === false)
+    return <p className="pub-muted">Photos aren't shared in the Brand Portal for this campaign. Contact FlexRiders for a report.</p>;
   if (!days.days.length) return <p className="pub-muted">Approved campaign photos appear here once riders' photos are reviewed by FlexRiders.</p>;
   return (
     <>
@@ -405,7 +414,9 @@ function PhotosTab({ id, token, version, onSignedOut }) {
         ))}
       </div>
       {error ? <p className="bp-error">{error}</p> : null}
-      {photos && photos.photos ? (
+      {shown.brand_photos === false ? (
+        <p className="pub-muted">Approved photo counts per day are shown above. The photos themselves aren't shared for this campaign.</p>
+      ) : photos && photos.photos ? (
         <div className="pub-photos">
           {photos.photos.map((p) => (
             <figure key={p.id}>
@@ -415,6 +426,15 @@ function PhotosTab({ id, token, version, onSignedOut }) {
               <figcaption>
                 {p.rider_name}
                 {p.slot_label ? ` · ${p.slot_label}` : ''}
+                {p.uploaded_at ? ` · ${fmtTime(p.uploaded_at)}` : ''}
+                {p.location ? (
+                  <>
+                    {' · '}
+                    <a href={`https://www.google.com/maps?q=${p.location.lat},${p.location.lng}`} target="_blank" rel="noreferrer">
+                      Where taken
+                    </a>
+                  </>
+                ) : null}
               </figcaption>
             </figure>
           ))}
@@ -436,6 +456,8 @@ function MapTab({ id, token, version, onSignedOut }) {
   if (error) return <p className="bp-error">{error}</p>;
   if (!data) return <p className="pub-muted">Loading map…</p>;
   const g = data.geo || {};
+  if (data.brand_view && data.brand_view.brand_routes === false && !g.targeted)
+    return <p className="pub-muted">Rider routes aren't shared in the Brand Portal for this campaign.</p>;
   if (!g.targeted && !data.route_dates.length) return <p className="pub-muted">Rider routes appear here once riders record them during the campaign.</p>;
   return (
     <>
@@ -476,25 +498,34 @@ function ActivityCard({ route: r, day }) {
         <div className="bp-activity-who">
           <strong>{r.rider_name}</strong>
           <span>
-            {fmtDate(day)} · {fmtTime(r.started_at)} – {fmtTime(r.ended_at)}
+            {fmtDate(day)}
+            {r.started_at ? ` · ${fmtTime(r.started_at)} – ${fmtTime(r.ended_at)}` : ''}
           </span>
         </div>
         {r.in_progress ? <span className="bp-live">● Today, in progress</span> : null}
       </header>
-      <div className="bp-stats">
-        <div>
-          <span>Distance</span>
-          <strong>{Number(r.distance_km).toFixed(1)} km</strong>
+      {r.distance_km != null || r.approved_photos != null ? (
+        <div className="bp-stats">
+          {r.distance_km != null ? (
+            <div>
+              <span>Distance</span>
+              <strong>{Number(r.distance_km).toFixed(1)} km</strong>
+            </div>
+          ) : null}
+          {r.duration_min != null ? (
+            <div>
+              <span>Time on road</span>
+              <strong>{fmtDuration(r.duration_min)}</strong>
+            </div>
+          ) : null}
+          {r.approved_photos != null ? (
+            <div>
+              <span>Approved photos</span>
+              <strong>{r.approved_photos}</strong>
+            </div>
+          ) : null}
         </div>
-        <div>
-          <span>Time on road</span>
-          <strong>{fmtDuration(r.duration_min)}</strong>
-        </div>
-        <div>
-          <span>Approved photos</span>
-          <strong>{r.approved_photos}</strong>
-        </div>
-      </div>
+      ) : null}
       <ActivityMap points={r.points} />
     </article>
   );

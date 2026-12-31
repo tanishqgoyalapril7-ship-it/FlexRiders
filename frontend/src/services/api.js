@@ -403,6 +403,11 @@ export const api = {
   getAdjustments: (id) => fetchWithAuth(`/campaigns/${id}/adjustments`),
   resolveAdjustment: (id, adjustmentId, status, note) =>
     fetchWithAuth(`/campaigns/${id}/adjustments/${adjustmentId}/resolve`, { method: 'POST', body: JSON.stringify({ status, note }) }),
+  // Campaign Features & Tracking Configuration (one per campaign).
+  getFeatureCatalog: () => fetchWithAuth('/campaigns/feature-catalog'),
+  getCampaignFeatures: (id) => fetchWithAuth(`/campaigns/${id}/features`),
+  saveCampaignFeatures: (id, data) => fetchWithAuth(`/campaigns/${id}/features`, { method: 'PUT', body: JSON.stringify(data) }),
+  resetCampaignFeatures: (id) => fetchWithAuth(`/campaigns/${id}/features`, { method: 'DELETE' }),
   getBrandKit: (id) => fetchWithAuth(`/campaigns/${id}/brand-kit`),
   updateBrandKit: (id, data) => fetchWithAuth(`/campaigns/${id}/brand-kit`, { method: 'PUT', body: JSON.stringify(data) }),
   addPickupLocation: (id, data) => fetchWithAuth(`/campaigns/${id}/pickup-locations`, { method: 'POST', body: JSON.stringify(data) }),

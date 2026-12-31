@@ -151,8 +151,12 @@ def totals(rows: List[Dict], brand_fin: Optional[Dict] = None) -> Dict:
 
 def payments(db: Session, campaigns: List[Campaign], brand: Optional[Brand] = None, is_filtered: bool = False) -> List[Dict]:
     """Money from the customer (brand payment records) and payouts made to riders, newest first."""
+    from app.services import feature_service
+
     ids = [c.id for c in campaigns]
     names = {c.id: c.name for c in campaigns}
+    # Rider names only for campaigns whose configuration shares them with the brand.
+    show_names = {c.id: feature_service.enabled(c, "brand_rider_name") for c in campaigns}
     
     brand_records_query = db.query(BrandPaymentRecord)
     if is_filtered:
@@ -196,7 +200,7 @@ def payments(db: Session, campaigns: List[Campaign], brand: Optional[Brand] = No
             "reference": p.transaction_id or p.payment_reference,
             "note": p.notes,
             "status": p.status,
-            "rider_name": p.rider.full_name if p.rider else None,
+            "rider_name": p.rider.full_name if p.rider and show_names.get(p.campaign_id, True) else None,
         }
         for p in (db.query(Payment).filter(Payment.campaign_id.in_(ids)).all() if ids else [])
     ]

@@ -42,7 +42,7 @@ def due_notifications(now_ist: datetime, windows: Dict[str, tuple], submitted: s
     SLOT_REMINDER_MINUTES). Slots with a pending or approved photo get nothing."""
     clock = now_ist.strftime("%H:%M")
     due = []
-    for slot in PhotoSlot.ALL:
+    for slot in windows:  # The campaign's own slots, in time order
         if slot in submitted:
             continue
         start, end = windows[slot]
@@ -87,7 +87,7 @@ def run_once(db: Session, now_utc: Optional[datetime] = None) -> int:
             rider = assignment.rider
             if not rider or not rider.user_id:
                 continue
-            view = svc.slot_view(activities.get(assignment.id))
+            view = svc.slot_view(activities.get(assignment.id), tuple(windows))
             submitted = {slot for slot, photo in view.items() if photo is not None and photo.status != PhotoStatus.REJECTED}
             for slot, kind in due_notifications(now_ist, windows, submitted):
                 due.append((rider, slot, kind, f"SLOT_{kind}:{assignment.id}:{today.isoformat()}:{slot}"))

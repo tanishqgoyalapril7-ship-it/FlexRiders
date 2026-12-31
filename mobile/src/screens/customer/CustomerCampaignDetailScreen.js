@@ -221,16 +221,27 @@ function RidersPanel({ campaignId }) {
           <Text style={styles.riderIndex}>{i + 1}</Text>
           <View style={{ flex: 1 }}>
             <Text style={styles.riderName}>{r.name}</Text>
-            <Text style={styles.riderMeta}>
-              {r.rider_id} · {r.approved_days} approved day{r.approved_days === 1 ? '' : 's'} · {r.approved_photos} approved photo{r.approved_photos === 1 ? '' : 's'}
-            </Text>
+            {/* FlexRiders sets per campaign what is shared with the brand; hidden details are left out. */}
+            {riderMeta(r) ? <Text style={styles.riderMeta}>{riderMeta(r)}</Text> : null}
           </View>
-          <Text style={[styles.riderStatus, { color: r.status === 'ACTIVE' ? colors.success : colors.textMuted }]}>{r.status_label}</Text>
+          {r.status_label ? (
+            <Text style={[styles.riderStatus, { color: r.status === 'ACTIVE' ? colors.success : colors.textMuted }]}>{r.status_label}</Text>
+          ) : null}
         </View>
       ))}
     </Card>
   );
 }
+
+const riderMeta = (r) =>
+  [
+    r.rider_id,
+    [r.vehicle_type, r.vehicle_number].filter(Boolean).join(' '),
+    r.approved_days != null ? `${r.approved_days} approved day${r.approved_days === 1 ? '' : 's'}` : null,
+    r.approved_photos != null ? `${r.approved_photos} approved photo${r.approved_photos === 1 ? '' : 's'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /** Approved photos only, grouped by day. */
 function PhotosPanel({ campaignId }) {
@@ -281,7 +292,7 @@ function PhotosPanel({ campaignId }) {
                 <TouchableOpacity key={p.id} style={styles.photoCell} onPress={() => setViewing(p)}>
                   <Image source={{ uri: assetUrl(p.photo_url) }} style={styles.photo} />
                   <Text style={styles.photoCaption} numberOfLines={1}>
-                    {[p.rider_name, p.slot_label].filter(Boolean).join(' · ')}
+                    {[p.rider_name, p.slot_label, p.uploaded_at ? clock(p.uploaded_at) : null].filter(Boolean).join(' · ')}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -367,17 +378,18 @@ function ActivityCard({ route: r, day }) {
         <View style={{ flex: 1 }}>
           <Text style={styles.activityName} numberOfLines={1}>{r.rider_name}</Text>
           <Text style={styles.activityWhen}>
-            {formatDate(day)} · {clock(r.started_at)} – {clock(r.ended_at)}
+            {formatDate(day)}
+            {r.started_at ? ` · ${clock(r.started_at)} – ${clock(r.ended_at)}` : ''}
           </Text>
         </View>
         {r.in_progress ? <Text style={styles.inProgress}>● In progress</Text> : null}
       </View>
       <View style={styles.stats}>
         {[
-          ['Distance', `${Number(r.distance_km).toFixed(1)} km`],
-          ['Time on road', fmtDuration(r.duration_min)],
-          ['Approved photos', String(r.approved_photos)],
-        ].map(([label, value]) => (
+          r.distance_km != null ? ['Distance', `${Number(r.distance_km).toFixed(1)} km`] : null,
+          r.duration_min != null ? ['Time on road', fmtDuration(r.duration_min)] : null,
+          r.approved_photos != null ? ['Approved photos', String(r.approved_photos)] : null,
+        ].filter(Boolean).map(([label, value]) => (
           <View key={label} style={{ flex: 1 }}>
             <Text style={styles.statLabel}>{label}</Text>
             <Text style={styles.statValue}>{value}</Text>

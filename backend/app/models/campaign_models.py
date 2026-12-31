@@ -77,16 +77,25 @@ class PhotoStatus:
 
 
 class PhotoSlot:
-    """The three daily photo slots. All three approved = 1 completed Photo-Day.
+    """The daily photo slots. A campaign uses some of them (see feature_service.photo_slots); all of its
+    slots approved = 1 completed Photo-Day.
 
-    DEFAULT_WINDOWS apply unless a campaign sets its own (Campaign.photo_slot_windows). Windows drive the
-    slot reminders; uploads are only restricted to them when ENFORCE_PHOTO_SLOT_WINDOWS is on."""
+    Campaigns without a feature configuration use the original three (LEGACY: Morning, Evening, Night) with
+    DEFAULT_WINDOWS. Campaigns whose slots include Afternoon use FOUR_SLOT_WINDOWS as defaults, since the
+    original "Evening" window (12:00-15:00) is really the afternoon. A campaign's own windows
+    (Campaign.photo_slot_windows) override either. Windows drive the slot reminders; uploads are only
+    restricted to them when ENFORCE_PHOTO_SLOT_WINDOWS is on."""
     MORNING = "MORNING"
+    AFTERNOON = "AFTERNOON"
     EVENING = "EVENING"
     NIGHT = "NIGHT"
-    ALL = (MORNING, EVENING, NIGHT)
-    LABELS = {MORNING: "Morning", EVENING: "Evening", NIGHT: "Night"}
+    ALL = (MORNING, AFTERNOON, EVENING, NIGHT)  # In time order
+    LEGACY = (MORNING, EVENING, NIGHT)
+    LABELS = {MORNING: "Morning", AFTERNOON: "Afternoon", EVENING: "Evening", NIGHT: "Night"}
     DEFAULT_WINDOWS = {MORNING: ("06:00", "11:00"), EVENING: ("12:00", "15:00"), NIGHT: ("17:00", "21:00")}
+    FOUR_SLOT_WINDOWS = {
+        MORNING: ("06:00", "11:00"), AFTERNOON: ("11:00", "15:00"), EVENING: ("15:00", "19:00"), NIGHT: ("19:00", "22:00"),
+    }
 
 
 class RequestLabels:
@@ -314,6 +323,7 @@ class Campaign(Base):
     assignments = relationship("CampaignAssignment", back_populates="campaign")
     extensions = relationship("CampaignExtension", back_populates="campaign", order_by="CampaignExtension.start_date")
     brand_kit = relationship("CampaignBrandKit", back_populates="campaign", uselist=False)
+    feature_config = relationship("CampaignFeatureConfig", back_populates="campaign", uselist=False)
 
 
 class CampaignApplication(Base):
@@ -432,9 +442,15 @@ class CampaignActivityPhoto(Base):
     content_hash = Column(String(64), nullable=True, index=True)
     status = Column(String(20), default=PhotoStatus.PENDING, nullable=False, index=True)
     rejection_reason = Column(String(255), nullable=True)
-    # MORNING / EVENING / NIGHT. Null only for photos uploaded before slots existed.
+    # MORNING / AFTERNOON / EVENING / NIGHT. Null only for photos uploaded before slots existed.
     slot = Column(String(10), nullable=True)
     uploaded_at = Column(DateTime, default=datetime.utcnow)
+    # Where and when the phone took the photo, sent by the app when the campaign has "Photo location" on.
+    # Null when the feature is off, on older app versions, or when the phone had no location fix.
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    location_accuracy_m = Column(Float, nullable=True)
+    captured_at = Column(DateTime, nullable=True)  # UTC, from the device
     reviewed_at = Column(DateTime, nullable=True)
     reviewed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
@@ -718,3 +734,26 @@ class CampaignTermsAcceptance(Base):
     terms = relationship("CampaignTerms")
 
     __table_args__ = (UniqueConstraint("terms_id", "rider_id", name="uq_terms_acceptance_once"),)
+
+
+class CampaignFeatureConfig(Base):
+    """Which features, proof and tracking one campaign uses (see feature_service.CATALOG).
+
+    One row per campaign, never shared: changing it affects only that campaign. A campaign without a row
+    behaves exactly as campaigns did before configurations existed (feature_service defaults)."""
+
+    __tablename__ = "campaign_feature_configs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    campaign_id = Column(Integer, ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    # JSON {"<feature key>": true/false, ...}; keys not stored use the catalog default.
+    features = Column(Text, nullable=False, default="{}")
+    # JSON list of the campaign's photo slots in time order, e.g. ["MORNING", "AFTERNOON", "EVENING"].
+    photo_slots = Column(Text, nullable=True)
+    # Seconds between route GPS fixes the app asks for (the phone may deliver them less often).
+    tracking_interval_sec = Column(Integer, nullable=True)
+    updated_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    campaign = relationship("Campaign", back_populates="feature_config")

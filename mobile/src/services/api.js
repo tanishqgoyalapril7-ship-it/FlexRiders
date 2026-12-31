@@ -353,10 +353,17 @@ export const mobileApi = {
 
   withdrawCampaignRequest: (campaignId) => authedPost(`/riders/me/campaigns/${campaignId}/withdraw`),
 
-  uploadCampaignProof: async (campaignId, photo, slot) => {
+  uploadCampaignProof: async (campaignId, photo, slot, location) => {
     const form = new FormData();
     form.append('photo', { uri: photo.uri, name: photo.fileName || 'proof.jpg', type: photo.mimeType || 'image/jpeg' });
-    if (slot) form.append('slot', slot); // MORNING / EVENING / NIGHT
+    if (slot) form.append('slot', slot); // The campaign's own slots: MORNING / AFTERNOON / EVENING / NIGHT
+    // Where the photo was taken: only sent when the campaign has Photo location on.
+    if (location && location.latitude != null) {
+      form.append('latitude', String(location.latitude));
+      form.append('longitude', String(location.longitude));
+      if (location.accuracy != null) form.append('accuracy', String(location.accuracy));
+      form.append('captured_at', new Date(location.timestamp || Date.now()).toISOString());
+    }
     return uploadForm(`/riders/me/campaigns/${campaignId}/activity`, form, {
       fallback: 'Could not upload your photo',
       tooLarge: 'This photo is too large to upload. Please take it again.',

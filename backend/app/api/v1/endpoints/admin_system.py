@@ -138,7 +138,7 @@ def system_settings(admin: User = Depends(get_current_admin)):
     return [
         {"group": "Riders", "label": "Rider ID prefix", "value": "SR-"},
         {"group": "Riders", "label": "Brand assignment", "value": "One current brand per rider"},
-        {"group": "Campaigns", "label": "Photos per completed rider-day", "value": "3 (Morning, Evening, Night)"},
+        {"group": "Campaigns", "label": "Photos per completed rider-day", "value": "Set per campaign (default 3: Morning, Evening, Night)"},
         {"group": "Campaigns", "label": "Photo slot time windows", "value": "Enforced" if settings.ENFORCE_PHOTO_SLOT_WINDOWS else "Shown, not enforced"},
         {"group": "Campaigns", "label": "Photo slot reminders", "value": f"On ({settings.SLOT_REMINDER_MINUTES} min before close)" if settings.SLOT_NOTIFICATIONS_ENABLED else "Off"},
         {"group": "Campaigns", "label": "Default T-shirt return incentive", "value": f"₹{settings.TSHIRT_RETURN_INCENTIVE_DEFAULT:,.0f}"},

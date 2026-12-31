@@ -116,10 +116,28 @@ export async function flushRoute() {
   }
 }
 
-async function startForegroundWatch() {
+// How often to ask for a fix: the campaign's "Location update frequency" (15 s before it was configurable).
+// Android and iOS treat it as a hint and may deliver fixes less often (screen off, battery saver).
+const intervalMs = (state) => Math.max(15, Number((state && state.intervalSec) || 15)) * 1000;
+
+function backgroundOptions(state) {
+  return {
+    accuracy: Location.Accuracy.High,
+    timeInterval: intervalMs(state),
+    distanceInterval: 20,
+    pausesUpdatesAutomatically: false,
+    showsBackgroundLocationIndicator: true,
+    foregroundService: {
+      notificationTitle: 'Recording your campaign route',
+      notificationBody: 'Your location is shared with FlexRiders until you end the route.',
+    },
+  };
+}
+
+async function startForegroundWatch(state) {
   if (foregroundWatch) return;
   foregroundWatch = await Location.watchPositionAsync(
-    { accuracy: Location.Accuracy.High, timeInterval: 15000, distanceInterval: 20 },
+    { accuracy: Location.Accuracy.High, timeInterval: intervalMs(state || (await getRouteState())), distanceInterval: 20 },
     (loc) =>
       handleLocations([loc]).then(() => {
         // Upload while recording in the foreground too (at most every 30 s), so the admin map stays current
@@ -141,9 +159,40 @@ export async function hasBackgroundPermission() {
   }
 }
 
+/** The notice shown before Start (Google Play requires it before background location is requested).
+ *  Says exactly what this campaign collects and who sees it. */
+export function routeDisclosure(features) {
+  const background = !features || features.background_tracking !== false;
+  const sharedWith =
+    features && features.brand_sees_route === false
+      ? 'The route is seen only by the FlexRiders team, to verify your campaign riding.'
+      : "The route is shared with the FlexRiders team and this campaign's brand to verify your campaign riding.";
+  if (!background) {
+    return {
+      background,
+      message:
+        'FlexRiders records your location while the app is open, from the moment you tap Start until you tap Stop ' +
+        `(or the campaign day ends). ${sharedWith} Nothing is recorded when the app is closed or at other times.`,
+    };
+  }
+  return {
+    background,
+    message:
+      'FlexRiders collects your location to record your campaign route, even when the app is closed or not in use, ' +
+      `from the moment you tap Start until you tap Stop (or the campaign day ends). ${sharedWith} ` +
+      'It is never collected in the background at other times.\n\n' +
+      'On the next screen, choose "Allow all the time" to keep recording with the screen off. ' +
+      'If you don’t, the route records only while the app is open.',
+  };
+}
+
 /** Starts recording today's route. Throws with a readable message if location isn't allowed.
- *  askBackground: the rider has seen the in-app disclosure and agreed to screen-off recording. */
-export async function startRoute(campaignId, { askBackground = true } = {}) {
+ *  askBackground: the rider has seen the in-app disclosure and agreed to screen-off recording.
+ *  features: the campaign's settings (background_tracking, tracking_interval_sec); a campaign with
+ *  background tracking off records only while the app is open, and background permission is never asked. */
+export async function startRoute(campaignId, { askBackground = true, features = null } = {}) {
+  const allowBackground = !features || features.background_tracking !== false;
+  const intervalSec = (features && features.tracking_interval_sec) || 15;
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== 'granted') {
     throw new Error('Location access is needed to record your route. Allow it in Settings.');
@@ -158,30 +207,22 @@ export async function startRoute(campaignId, { askBackground = true } = {}) {
   // Leftover points from an earlier session never belong to this route.
   await AsyncStorage.removeItem(QUEUE_KEY);
   // Save the route first so the very first fixes are kept.
-  const state = { campaignId, day: istDate(), startedAt: new Date().toISOString(), mode: 'foreground' };
+  const state = { campaignId, day: istDate(), startedAt: new Date().toISOString(), mode: 'foreground', intervalSec, allowBackground };
   await AsyncStorage.setItem(STATE_KEY, JSON.stringify(state));
   let mode = 'foreground';
-  try {
-    // Only ever asked after the rider agreed to the disclosure shown by RouteCard.
-    const bg = askBackground ? await Location.requestBackgroundPermissionsAsync() : await Location.getBackgroundPermissionsAsync();
-    if (bg.status === 'granted') {
-      await Location.startLocationUpdatesAsync(TASK_NAME, {
-        accuracy: Location.Accuracy.High,
-        timeInterval: 15000,
-        distanceInterval: 20,
-        pausesUpdatesAutomatically: false,
-        showsBackgroundLocationIndicator: true,
-        foregroundService: {
-          notificationTitle: 'Recording your campaign route',
-          notificationBody: 'Your location is shared with FlexRiders until you end the route.',
-        },
-      });
-      mode = 'background';
+  if (allowBackground) {
+    try {
+      // Only ever asked after the rider agreed to the disclosure shown before Start.
+      const bg = askBackground ? await Location.requestBackgroundPermissionsAsync() : await Location.getBackgroundPermissionsAsync();
+      if (bg.status === 'granted') {
+        await Location.startLocationUpdatesAsync(TASK_NAME, backgroundOptions(state));
+        mode = 'background';
+      }
+    } catch {
+      mode = 'foreground'; // Background updates not available (e.g. Expo Go): record while the app is open
     }
-  } catch {
-    mode = 'foreground'; // Background updates not available (e.g. Expo Go): record while the app is open
   }
-  if (mode === 'foreground') await startForegroundWatch();
+  if (mode === 'foreground') await startForegroundWatch(state);
   state.mode = mode;
   await AsyncStorage.setItem(STATE_KEY, JSON.stringify(state));
   return state;
@@ -213,7 +254,7 @@ export async function resumeRoute() {
     await stopRoute();
     return null;
   }
-  if (state.mode === 'foreground' && !state.paused) await startForegroundWatch();
+  if (state.mode === 'foreground' && !state.paused) await startForegroundWatch(state);
   return state;
 }
 
@@ -250,23 +291,13 @@ export async function unpauseRoute() {
   let mode = 'foreground';
   if (state.mode === 'background') {
     try {
-      await Location.startLocationUpdatesAsync(TASK_NAME, {
-        accuracy: Location.Accuracy.High,
-        timeInterval: 15000,
-        distanceInterval: 20,
-        pausesUpdatesAutomatically: false,
-        showsBackgroundLocationIndicator: true,
-        foregroundService: {
-          notificationTitle: 'Recording your campaign route',
-          notificationBody: 'Your location is shared with FlexRiders until you end the route.',
-        },
-      });
+      await Location.startLocationUpdatesAsync(TASK_NAME, backgroundOptions(state));
       mode = 'background';
     } catch {
       mode = 'foreground';
     }
   }
-  if (mode === 'foreground') await startForegroundWatch();
+  if (mode === 'foreground') await startForegroundWatch(state);
   const next = { ...state, paused: false, mode };
   await AsyncStorage.setItem(STATE_KEY, JSON.stringify(next));
   return next;

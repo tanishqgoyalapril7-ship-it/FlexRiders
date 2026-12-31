@@ -6,8 +6,10 @@ import json
 import os
 import re
 import uuid
-from datetime import date, datetime, timedelta
-from typing import Optional, Tuple
+from datetime import date, datetime, timedelta, timezone
+from typing import Dict, List, Optional, Tuple
+
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, or_
@@ -474,6 +476,10 @@ def _photo_dict(photo: CampaignActivityPhoto) -> dict:
         "slot_label": PhotoSlot.LABELS.get(photo.slot) if photo.slot else None,
         "uploaded_at": photo.uploaded_at,
         "reviewed_at": photo.reviewed_at,
+        # Where and when the phone took it (campaigns with Photo location on; null otherwise).
+        "location": {"lat": photo.latitude, "lng": photo.longitude, "accuracy_m": photo.location_accuracy_m}
+        if photo.latitude is not None and photo.longitude is not None else None,
+        "captured_at": photo.captured_at.isoformat() + "Z" if photo.captured_at else None,
         "day_status": activity.status,
         "day_valid": counts["valid"],
         "day_pending": counts["pending"],
@@ -704,6 +710,14 @@ def create_campaign(
     if payload.visibility == CampaignVisibility.PUBLIC:
         _run(lambda: svc.publish_campaign(db, campaign, admin))
     return _campaign_dict(db, campaign)
+
+
+@router.get("/feature-catalog")
+def campaign_feature_catalog(admin: User = Depends(get_current_admin)):
+    """Every feature with its default, for choosing features while creating a campaign."""
+    from app.services import feature_service
+
+    return feature_service.admin_view(None)
 
 
 @router.get("/{campaign_id}")
@@ -1097,7 +1111,7 @@ def public_campaign(slug: str, db: Session = Depends(get_db)):
         "eligible_vehicles": _vehicle_label(campaign),
         "requirements": [line.strip() for line in (campaign.rules or "").splitlines() if line.strip()],
         "photo_slots": [
-            {"slot": slot, "label": PhotoSlot.LABELS[slot], "start": windows[slot][0], "end": windows[slot][1]} for slot in PhotoSlot.ALL
+            {"slot": slot, "label": PhotoSlot.LABELS[slot], "start": w[0], "end": w[1]} for slot, w in windows.items()
         ],
         "tshirt": {
             "required": ks.kit_required(campaign),
@@ -1115,7 +1129,12 @@ def public_campaign(slug: str, db: Session = Depends(get_db)):
 
 
 def _public_photos(db: Session, campaign: Campaign, limit: int = 12, before_id: Optional[int] = None) -> dict:
-    """Approved proof photos only (never pending or rejected), without rider identity."""
+    """Approved proof photos only (never pending or rejected), without rider identity. None when the
+    campaign doesn't share photos with its brand (its "Brand sees approved photos" switch)."""
+    from app.services import feature_service
+
+    if not feature_service.enabled(campaign, "brand_photos"):
+        return {"total": 0, "items": [], "next_before_id": None}
     query = db.query(CampaignActivityPhoto).filter(
         CampaignActivityPhoto.campaign_id == campaign.id, CampaignActivityPhoto.status == PhotoStatus.APPROVED
     )
@@ -1981,7 +2000,12 @@ def my_route(
 async def submit_daily_proof(
     campaign_id: int,
     photo: UploadFile = File(...),
-    slot: Optional[str] = Form(None),  # MORNING / EVENING / NIGHT
+    slot: Optional[str] = Form(None),  # MORNING / AFTERNOON / EVENING / NIGHT (the campaign's own slots)
+    # Where and when the photo was taken; sent by the app when the campaign has Photo location on.
+    latitude: Optional[float] = Form(None),
+    longitude: Optional[float] = Form(None),
+    accuracy: Optional[float] = Form(None),
+    captured_at: Optional[datetime] = Form(None),
     rider: Rider = Depends(get_current_rider),
     db: Session = Depends(get_db),
 ):
@@ -2000,15 +2024,23 @@ async def submit_daily_proof(
     # campaign-proofs/<campaign>/<rider>/<random>.jpg: grouped for browsing; the random name means a retake
     # never overwrites a rejected photo (its history stays), and duplicates are caught by content hash.
     photo_url = _store_image(content, extension, f"campaign-proofs/{campaign_id}/{rider.id}")
-    activity = _run(lambda: svc.submit_activity(db, assignment, photo_url, content_hash, slot))
+    location = None
+    if latitude is not None and longitude is not None and -90 <= latitude <= 90 and -180 <= longitude <= 180:
+        if captured_at is not None and captured_at.tzinfo is not None:
+            captured_at = captured_at.astimezone(timezone.utc).replace(tzinfo=None)
+        location = {"latitude": latitude, "longitude": longitude, "accuracy": accuracy, "captured_at": captured_at}
+    activity = _run(lambda: svc.submit_activity(db, assignment, photo_url, content_hash, slot, location))
+    from app.services import feature_service
     from app.services.realtime_service import broadcast_admin_update
 
     broadcast_admin_update(assignment.campaign, "photo_submitted")
-    when = {"MORNING": "Morning", "EVENING": "Evening", "NIGHT": "Night"}.get(slot or "", "Campaign")
+    when = PhotoSlot.LABELS.get(slot or "", "Campaign")
+    needs_review = feature_service.enabled(assignment.campaign, "admin_approval")
     svc.send_notification(
         db=db, is_admin=True, category="PHOTO", reference_id=str(assignment.campaign.id),
         title=f"Photo uploaded: {rider.full_name}",
-        message=f"{when} photo for {assignment.campaign.name} is waiting for verification.",
+        message=f"{when} photo for {assignment.campaign.name} "
+        + ("is waiting for verification." if needs_review else "was approved automatically (admin approval is off)."),
         dedupe_key=f"PHOTO:{activity.id}:{slot or '-'}:{content_hash[:12]}",
     )
     counts = svc.photo_counts(activity)
@@ -2030,6 +2062,54 @@ async def submit_daily_proof(
 # ---------------------------------------------------------------------------
 # Admin: fulfilment, recovery, extensions, brand money, brand kit, corrections
 # ---------------------------------------------------------------------------
+
+class FeatureConfigUpdate(BaseModel):
+    features: Dict[str, bool] = {}
+    photo_slots: List[str]
+    photo_slot_windows: Optional[Dict[str, List[str]]] = None
+    tracking_interval_sec: Optional[int] = None
+
+
+@router.get("/{campaign_id}/features")
+def campaign_features(campaign_id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """This campaign's Features & Tracking Configuration (only this campaign; there is no global setting)."""
+    from app.services import feature_service
+
+    return feature_service.admin_view(_get_campaign(db, campaign_id))
+
+
+@router.put("/{campaign_id}/features")
+def update_campaign_features(
+    campaign_id: int, payload: FeatureConfigUpdate, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)
+):
+    from app.services import feature_service
+
+    campaign = _get_campaign(db, campaign_id)
+    try:
+        feature_service.save(db, campaign, admin, payload.features, payload.photo_slots,
+                             payload.photo_slot_windows, payload.tracking_interval_sec)
+    except (feature_service.FeatureError, svc.CampaignError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    from app.services.realtime_service import broadcast_campaign_update
+
+    broadcast_campaign_update(campaign, "features_updated")
+    db.refresh(campaign)
+    return feature_service.admin_view(campaign)
+
+
+@router.delete("/{campaign_id}/features")
+def reset_campaign_features(campaign_id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """Back to the default features for this campaign only."""
+    from app.services import feature_service
+
+    campaign = _get_campaign(db, campaign_id)
+    feature_service.reset(db, campaign, admin)
+    from app.services.realtime_service import broadcast_campaign_update
+
+    broadcast_campaign_update(campaign, "features_updated")
+    db.refresh(campaign)
+    return feature_service.admin_view(campaign)
+
 
 @router.get("/{campaign_id}/fulfillment")
 def campaign_fulfillment(

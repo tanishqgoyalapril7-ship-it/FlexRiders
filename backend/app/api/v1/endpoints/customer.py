@@ -38,6 +38,7 @@ from app.schemas.customer_schemas import (
 from app.services import campaign_service as svc
 from app.services import fulfillment_service as fs
 from app.services import geo_service as geo
+from app.services import feature_service
 from app.services import storage_service as storage
 from app.services.audit_service import log_admin_action
 from app.services.notification_service import send_notification
@@ -833,11 +834,19 @@ def update_customer_profile(
 
 # ==================== 8. CAMPAIGN MONITORING (own campaigns only) ====================
 
+def _brand_rider_name(rider, show: dict, number: Optional[int] = None) -> str:
+    """The rider's name for the brand, or a neutral label when the campaign hides names from the brand."""
+    if show["brand_rider_name"]:
+        return rider.full_name
+    return f"Rider {number}" if number else "Rider"
+
+
 @router.get("/campaigns/{id}/riders")
 def customer_campaign_riders(id: int, customer: User = Depends(get_current_customer), db: Session = Depends(get_db)):
     """Riders taking part in the brand's own campaign: name, rider ID, participation and approved photos.
     No phone numbers, payment details or other private rider data."""
     campaign = _own_campaign(db, customer, id)
+    show = feature_service.flags(campaign)  # What this campaign's brand may see (set per campaign by admins)
     approved = dict(
         db.query(CampaignActivityPhoto.rider_id, func.count(CampaignActivityPhoto.id))
         .filter(CampaignActivityPhoto.campaign_id == campaign.id, CampaignActivityPhoto.status == PhotoStatus.APPROVED)
@@ -845,26 +854,32 @@ def customer_campaign_riders(id: int, customer: User = Depends(get_current_custo
         .all()
     )
     labels = {"ASSIGNED": "Joined", "ACTIVE": "Active", "COMPLETED": "Completed", "REMOVED": "Removed", "CANCELLED": "Cancelled"}
-    rows = [
-        {
+    rows = []
+    assignments = db.query(CampaignAssignment).filter(CampaignAssignment.campaign_id == campaign.id).order_by(CampaignAssignment.assigned_at).all()
+    for number, a in enumerate((a for a in assignments if a.rider), start=1):
+        row = {
             "assignment_id": a.id,
-            "rider_id": a.rider.rider_id,
-            "name": a.rider.full_name,
-            "status": a.status,
-            "status_label": labels.get(a.status, a.status.title()),
+            "rider_id": a.rider.rider_id if show["brand_rider_id"] else None,
+            "name": _brand_rider_name(a.rider, show, number),
+            "vehicle_type": VehicleCategory.LABELS.get(a.rider.vehicle_category) if show["brand_vehicle_type"] and a.rider.vehicle_category else None,
+            "vehicle_number": a.rider.vehicle_number if show["brand_vehicle_number"] else None,
             "joined_at": a.assigned_at,
             "ended_at": a.ended_at,
-            "approved_days": a.payout.eligible_days if a.payout else 0,
-            "approved_photos": approved.get(a.rider_id, 0),
         }
-        for a in db.query(CampaignAssignment).filter(CampaignAssignment.campaign_id == campaign.id).order_by(CampaignAssignment.assigned_at).all()
-        if a.rider
-    ]
+        if show["brand_rider_activity"]:
+            row.update({
+                "status": a.status,
+                "status_label": labels.get(a.status, a.status.title()),
+                "approved_days": a.payout.eligible_days if a.payout else 0,
+                "approved_photos": approved.get(a.rider_id, 0),
+            })
+        rows.append(row)
     return {
         "campaign_code": svc.campaign_code(campaign.id),
         "required_riders": campaign.total_slots,
         "joined_riders": svc.slots_used(db, campaign.id),
         "riders": rows,
+        "brand_view": feature_service.brand_view(campaign),
     }
 
 
@@ -880,6 +895,9 @@ def customer_campaign_photos(
     from app.models.campaign_models import CampaignDailyActivity, PhotoSlot
 
     campaign = _own_campaign(db, customer, id)
+    show = feature_service.flags(campaign)
+    if not show["brand_photos"] and not show["brand_daily_report"]:
+        return {"days": [], "photos": [], "date": day.isoformat() if day else None, "brand_view": feature_service.brand_view(campaign)}
     base = (
         db.query(CampaignActivityPhoto, CampaignDailyActivity.activity_date)
         .join(CampaignDailyActivity, CampaignActivityPhoto.activity_id == CampaignDailyActivity.id)
@@ -894,15 +912,24 @@ def customer_campaign_photos(
             .order_by(CampaignDailyActivity.activity_date.desc())
             .all()
         )
-        return {"days": [{"date": d.isoformat(), "approved_photos": n} for d, n in counts]}
+        return {"days": [{"date": d.isoformat(), "approved_photos": n} for d, n in counts], "brand_view": feature_service.brand_view(campaign)}
+    if not show["brand_photos"]:
+        return {"date": day.isoformat(), "photos": [], "brand_view": feature_service.brand_view(campaign)}
     rows = base.filter(CampaignDailyActivity.activity_date == day).order_by(CampaignActivityPhoto.id).all()
     return {
         "date": day.isoformat(),
         "photos": [
-            {"id": p.id, "photo_url": p.photo_url, "rider_name": p.activity.rider.full_name if p.activity.rider else None,
-             "slot_label": PhotoSlot.LABELS.get(p.slot) if p.slot else None, "uploaded_at": p.uploaded_at}
+            {"id": p.id, "photo_url": p.photo_url,
+             "rider_name": _brand_rider_name(p.activity.rider, show) if p.activity.rider else None,
+             "slot_label": PhotoSlot.LABELS.get(p.slot) if p.slot else None,
+             # UTC, marked as such so browsers show the rider's local time correctly.
+             "uploaded_at": (p.captured_at or p.uploaded_at).isoformat() + "Z"
+             if show["brand_photo_time"] and (p.captured_at or p.uploaded_at) else None,
+             "location": {"lat": p.latitude, "lng": p.longitude}
+             if show["brand_photo_location"] and p.latitude is not None and p.longitude is not None else None}
             for p, _ in rows
         ],
+        "brand_view": feature_service.brand_view(campaign),
     }
 
 
@@ -921,7 +948,11 @@ def customer_campaign_map(
     from app.services import route_service as routes
 
     campaign = _own_campaign(db, customer, id)
-    data = {"geo": _geo_dict(db, campaign), "route_dates": routes.route_dates(db, campaign), "routes": []}
+    show = feature_service.flags(campaign)
+    if not show["brand_routes"]:
+        return {"geo": _geo_dict(db, campaign), "route_dates": [], "routes": [], "brand_view": feature_service.brand_view(campaign)}
+    data = {"geo": _geo_dict(db, campaign), "route_dates": routes.route_dates(db, campaign), "routes": [],
+            "brand_view": feature_service.brand_view(campaign)}
     if day:
         photos = dict(
             db.query(CampaignActivityPhoto.rider_id, func.count(CampaignActivityPhoto.id))
@@ -934,14 +965,18 @@ def customer_campaign_map(
         in_progress = day >= fs.today_ist()
         data["date"] = day.isoformat()
         data["routes"] = []
-        for r in routes.routes_for_day(db, campaign, day):
+        for number, r in enumerate(routes.routes_for_day(db, campaign, day), start=1):
             rider = r["rider"] or {}
             started, ended = (datetime.fromisoformat(r[k].rstrip("Z")) for k in ("started_at", "ended_at"))
+            stats = show["brand_route_stats"]
             data["routes"].append({
-                "rider_name": rider.get("full_name"), "rider_code": rider.get("rider_id"), "points": r["points"],
-                "started_at": r["started_at"], "ended_at": r["ended_at"], "distance_km": r["distance_km"],
-                "duration_min": int((ended - started).total_seconds() // 60),
-                "approved_photos": photos.get(rider.get("id"), 0), "in_progress": in_progress,
+                "rider_name": rider.get("full_name") if show["brand_rider_name"] else f"Rider {number}",
+                "rider_code": rider.get("rider_id") if show["brand_rider_id"] else None, "points": r["points"],
+                "started_at": r["started_at"] if stats else None, "ended_at": r["ended_at"] if stats else None,
+                "distance_km": r["distance_km"] if stats else None,
+                "duration_min": int((ended - started).total_seconds() // 60) if stats else None,
+                "approved_photos": photos.get(rider.get("id"), 0) if show["brand_rider_activity"] else None,
+                "in_progress": in_progress,
             })
     return data
 

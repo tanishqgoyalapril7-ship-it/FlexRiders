@@ -708,20 +708,46 @@ def _log_change(db: Session, activity: CampaignDailyActivity, old_status: Option
 # Photo Streaks: Morning + Evening + Night photos approved on one date = 1 completed rider-day
 # ---------------------------------------------------------------------------
 
-def photos_required() -> int:
-    return len(PhotoSlot.ALL)
+def _rider_features(campaign: Campaign) -> dict:
+    from app.services import feature_service
+
+    return feature_service.rider_view(campaign)
+
+
+def campaign_slots(campaign: Optional[Campaign]) -> tuple:
+    """The campaign's photo slots in time order (see feature_service)."""
+    from app.services import feature_service
+
+    return feature_service.photo_slots(campaign)
+
+
+def _activity_campaign(activity: Optional[CampaignDailyActivity]) -> Optional[Campaign]:
+    if activity is None:
+        return None
+    return activity.assignment.campaign if activity.assignment is not None else None
+
+
+def photos_required(campaign: Optional[Campaign] = None) -> int:
+    return len(campaign_slots(campaign))
 
 
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
+def default_windows(slots: tuple) -> dict:
+    """Default times for these slots: the original ones, or the four-slot ones once Afternoon is used."""
+    base = PhotoSlot.FOUR_SLOT_WINDOWS if PhotoSlot.AFTERNOON in slots else PhotoSlot.DEFAULT_WINDOWS
+    return {slot: base.get(slot, PhotoSlot.FOUR_SLOT_WINDOWS[slot]) for slot in slots}
+
+
 def slot_windows(campaign: Optional[Campaign] = None) -> dict:
-    """Time window (IST, "HH:MM") per slot: the campaign's own windows, else the defaults."""
-    windows = dict(PhotoSlot.DEFAULT_WINDOWS)
+    """Time window (IST, "HH:MM") per slot the campaign uses, in time order: its own windows, else the defaults."""
+    slots = campaign_slots(campaign)
+    windows = default_windows(slots)
     if campaign is not None and campaign.photo_slot_windows:
         try:
             stored = json.loads(campaign.photo_slot_windows)
-            for slot in PhotoSlot.ALL:
+            for slot in slots:
                 if slot in stored:
                     windows[slot] = tuple(stored[slot])
         except (ValueError, TypeError):
@@ -729,40 +755,45 @@ def slot_windows(campaign: Optional[Campaign] = None) -> dict:
     return windows
 
 
-def validate_slot_windows(windows: Optional[Dict]) -> Optional[str]:
-    """Checks admin-entered windows and returns them as stored JSON (None = defaults)."""
+def validate_slot_windows(windows: Optional[Dict], slots: Optional[tuple] = None) -> Optional[str]:
+    """Checks entered windows for these slots (default: the slots the form sent, in time order) and returns
+    them as stored JSON (None = defaults)."""
     if not windows:
         return None
+    if slots is None:
+        slots = tuple(s for s in PhotoSlot.ALL if s in windows) or PhotoSlot.LEGACY
     clean = {}
-    for slot in PhotoSlot.ALL:
+    for slot in slots:
         pair = windows.get(slot)
         if not pair or len(pair) != 2 or not all(isinstance(t, str) and _TIME.match(t) for t in pair):
             raise CampaignError(f"Enter the {PhotoSlot.LABELS[slot]} slot as start and end times (HH:MM).")
         if pair[0] >= pair[1]:
             raise CampaignError(f"The {PhotoSlot.LABELS[slot]} slot must end after it starts.")
         clean[slot] = [pair[0], pair[1]]
-    ordered = [clean[s] for s in PhotoSlot.ALL]
+    ordered = [clean[s] for s in slots]
     for earlier, later in zip(ordered, ordered[1:]):
         if later[0] < earlier[1]:
-            raise CampaignError("Photo slots can't overlap: Morning, then Evening, then Night.")
-    if {s: tuple(v) for s, v in clean.items()} == PhotoSlot.DEFAULT_WINDOWS:
+            raise CampaignError("Photo slots can't overlap: " + ", then ".join(PhotoSlot.LABELS[s] for s in slots) + ".")
+    if {s: tuple(v) for s, v in clean.items()} == default_windows(slots):
         return None
     return json.dumps(clean)
 
 
-def slot_view(activity: Optional[CampaignDailyActivity]) -> dict:
-    """The photo shown in each slot: its live (pending/approved) photo, else its latest rejected one.
-    Photos taken before slots existed fill the remaining slots in upload order (duplicates once)."""
-    view = {slot: None for slot in PhotoSlot.ALL}
+def slot_view(activity: Optional[CampaignDailyActivity], slots: Optional[tuple] = None) -> dict:
+    """The photo shown in each of the campaign's slots: its live (pending/approved) photo, else its latest
+    rejected one. Photos taken before slots existed fill the remaining slots in upload order (duplicates once)."""
+    if slots is None:
+        slots = campaign_slots(_activity_campaign(activity))
+    view = {slot: None for slot in slots}
     if not activity or not activity.photos:
         return view
     photos = list(activity.photos)  # Upload order (the relationship is ordered by id; new photos are appended)
-    for slot in PhotoSlot.ALL:
+    for slot in slots:
         in_slot = [p for p in photos if p.slot == slot]
         live = [p for p in in_slot if p.status != PhotoStatus.REJECTED]
         view[slot] = (live or in_slot or [None])[-1]
     seen = {p.content_hash or p.photo_url for p in view.values() if p is not None and p.status != PhotoStatus.REJECTED}
-    free = [slot for slot in PhotoSlot.ALL if view[slot] is None or view[slot].status == PhotoStatus.REJECTED]
+    free = [slot for slot in slots if view[slot] is None or view[slot].status == PhotoStatus.REJECTED]
     for p in photos:
         if p.slot is not None or not free:
             continue
@@ -784,8 +815,11 @@ def slot_status(photo) -> str:
 
 
 def slot_rows(activity: Optional[CampaignDailyActivity], campaign: Optional[Campaign] = None) -> list:
-    """Morning / Evening / Night with each slot's photo and status, for the apps."""
-    view, windows = slot_view(activity), slot_windows(campaign)
+    """The campaign's slots (Morning, Afternoon, Evening, Night as configured) with each slot's photo and
+    status, for the apps."""
+    campaign = campaign if campaign is not None else _activity_campaign(activity)
+    slots = campaign_slots(campaign)
+    view, windows = slot_view(activity, slots), slot_windows(campaign)
     return [
         {
             "slot": slot,
@@ -796,14 +830,16 @@ def slot_rows(activity: Optional[CampaignDailyActivity], campaign: Optional[Camp
             "photo_url": view[slot].photo_url if view[slot] else None,
             "rejection_reason": view[slot].rejection_reason if view[slot] and view[slot].status == PhotoStatus.REJECTED else None,
         }
-        for slot in PhotoSlot.ALL
+        for slot in slots
     ]
 
 
-def photo_counts(activity: Optional[CampaignDailyActivity]) -> dict:
+def photo_counts(activity: Optional[CampaignDailyActivity], campaign: Optional[Campaign] = None) -> dict:
     """Photo tallies for one rider-day. Valid = approved photos with distinct content, so a
     duplicate image never counts twice and extra photos never count beyond one day."""
-    required = photos_required()
+    campaign = campaign if campaign is not None else _activity_campaign(activity)
+    slots = campaign_slots(campaign)
+    required = len(slots)
     if not activity:
         return {"required": required, "valid": 0, "pending": 0, "rejected": 0, "uploaded": 0}
     if not activity.photos:
@@ -816,8 +852,8 @@ def photo_counts(activity: Optional[CampaignDailyActivity]) -> dict:
             "rejected": 1 if activity.photo_status == PhotoStatus.REJECTED else 0,
             "uploaded": 1 if activity.photo_url else 0,
         }
-    # Valid = slots holding an approved photo: at most one per slot, so at most 3 per day.
-    view = slot_view(activity)
+    # Valid = slots holding an approved photo: at most one per slot, so at most one per slot per day.
+    view = slot_view(activity, slots)
     return {
         "required": required,
         "valid": sum(1 for p in view.values() if p is not None and p.status == PhotoStatus.APPROVED),
@@ -888,7 +924,8 @@ def check_photo_upload(db: Session, assignment: CampaignAssignment, content_hash
         .filter(CampaignDailyActivity.assignment_id == assignment.id, CampaignDailyActivity.activity_date == today)
         .first()
     )
-    required = photos_required()
+    slots = campaign_slots(campaign)
+    required = len(slots)
     if activity:
         if activity.status == ActivityStatus.EXCUSED:
             raise CampaignError("Today is marked as an excused absence.")
@@ -897,15 +934,17 @@ def check_photo_upload(db: Session, assignment: CampaignAssignment, content_hash
             raise CampaignError(f"Today's {required} photos are already approved. See you tomorrow!")
         if activity.photos and counts["valid"] + counts["pending"] >= required:
             raise CampaignError(f"You've uploaded {required} photos for today. Wait for review; rejected photos can be replaced.")
-    view = slot_view(activity)
-    open_slots = [s for s in PhotoSlot.ALL if slot_status(view[s]) in ("NOT_STARTED", PhotoStatus.REJECTED)]
+    view = slot_view(activity, slots)
+    open_slots = [s for s in slots if slot_status(view[s]) in ("NOT_STARTED", PhotoStatus.REJECTED)]
     if slot is None:
         if not open_slots:
             raise CampaignError("All of today's photo slots are taken.")
         slot = open_slots[0]
     slot = slot.upper()
-    if slot not in PhotoSlot.ALL:
-        raise CampaignError("Choose the Morning, Evening or Night photo slot.")
+    if slot not in slots:
+        names = [PhotoSlot.LABELS[s] for s in slots]
+        listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+        raise CampaignError(f"This campaign doesn't use that photo slot. Choose the {listed} slot.")
     if slot not in open_slots:
         state = "approved" if slot_status(view[slot]) == PhotoStatus.APPROVED else "waiting for review"
         raise CampaignError(f"Today's {PhotoSlot.LABELS[slot]} photo is already {state}.")
@@ -930,10 +969,18 @@ def check_photo_upload(db: Session, assignment: CampaignAssignment, content_hash
 
 
 def submit_activity(
-    db: Session, assignment: CampaignAssignment, photo_url: str, content_hash: Optional[str] = None, slot: Optional[str] = None
+    db: Session, assignment: CampaignAssignment, photo_url: str, content_hash: Optional[str] = None, slot: Optional[str] = None,
+    location: Optional[Dict] = None,
 ) -> CampaignDailyActivity:
-    """Adds today's photo for one slot. The day completes once all three slots are approved."""
+    """Adds today's photo for one slot. The day completes once all of the campaign's slots are approved.
+
+    location ({latitude, longitude, accuracy, captured_at}) is stored only when the campaign has Photo
+    location on. When the campaign has Admin photo approval off, the photo is approved on upload."""
+    from app.services import feature_service
+
     slot = check_photo_upload(db, assignment, content_hash, slot)
+    campaign = assignment.campaign
+    features = feature_service.flags(campaign)
     today = today_ist()
     activity = (
         db.query(CampaignDailyActivity)
@@ -954,18 +1001,30 @@ def submit_activity(
     else:
         _adopt_legacy_photo(db, activity)
 
-    activity.photos.append(
-        CampaignActivityPhoto(
-            campaign_id=assignment.campaign_id,
-            rider_id=assignment.rider_id,
-            photo_url=photo_url,
-            content_hash=content_hash,
-            status=PhotoStatus.PENDING,
-            slot=slot,
-        )
+    photo = CampaignActivityPhoto(
+        campaign_id=assignment.campaign_id,
+        rider_id=assignment.rider_id,
+        photo_url=photo_url,
+        content_hash=content_hash,
+        status=PhotoStatus.PENDING,
+        slot=slot,
     )
+    if features["photo_location"] and location:
+        photo.latitude, photo.longitude = location.get("latitude"), location.get("longitude")
+        photo.location_accuracy_m = location.get("accuracy")
+        photo.captured_at = location.get("captured_at")
+    activity.photos.append(photo)
     activity.photo_url = photo_url  # Latest photo, kept for older clients
     activity.submitted_at = datetime.utcnow()
+    if not features["admin_approval"]:
+        # No admin review for this campaign: the photo counts as soon as it's uploaded.
+        old_status, old_earned = activity.status, activity.earned_amount
+        photo.status = PhotoStatus.APPROVED
+        photo.reviewed_at = datetime.utcnow()
+        derive_day_status(activity)
+        _after_day_change(db, activity, old_status, old_earned, "Photo auto-approved (admin approval is off for this campaign)", None)
+        db.refresh(activity)
+        return activity
     derive_day_status(activity)
     db.commit()
     db.refresh(activity)
@@ -1590,7 +1649,7 @@ def rider_progress(assignment: CampaignAssignment, today: Optional[date] = None,
         else:
             status = "MISSED"
         approved = bool(activity and activity.photo_status == PhotoStatus.APPROVED)
-        counts = photo_counts(activity)
+        counts = photo_counts(activity, campaign)
         days.append(
             {
                 "date": current.isoformat(),
@@ -1655,7 +1714,7 @@ def rider_progress(assignment: CampaignAssignment, today: Optional[date] = None,
     )
     today_entry = next((d for d in days if d["date"] == today_iso), None)
     today_activity = by_date.get(today)
-    today_counts = photo_counts(today_activity)
+    today_counts = photo_counts(today_activity, campaign)
 
     payout = assignment.payout
     earned = payout.total_amount if payout else 0.0
@@ -1682,7 +1741,9 @@ def rider_progress(assignment: CampaignAssignment, today: Optional[date] = None,
         "total_photo_streak_days": completed_days,
         "streak_broken": current_streak == 0 and streak_broken_on is not None,
         "streak_broken_on": streak_broken_on,
-        "photos_required": photos_required(),
+        "photos_required": photos_required(campaign),
+        # Which of this campaign's features the rider app shows (photo slots, camera, GPS, route tracking).
+        "features": _rider_features(campaign),
         "today_photos": {
             "date": today_iso,
             "in_window": today_entry is not None,
@@ -1692,8 +1753,8 @@ def rider_progress(assignment: CampaignAssignment, today: Optional[date] = None,
             "windows_enforced": settings.ENFORCE_PHOTO_SLOT_WINDOWS,
         },
         "completion_pct": round(completed_days / closed_days * 100, 1) if closed_days else None,
-        "photos_submitted": sum(photo_counts(a)["uploaded"] for a in assignment.activities),
-        "photos_approved": sum(photo_counts(a)["valid"] for a in assignment.activities),
+        "photos_submitted": sum(photo_counts(a, campaign)["uploaded"] for a in assignment.activities),
+        "photos_approved": sum(photo_counts(a, campaign)["valid"] for a in assignment.activities),
         "daily_rate": assignment.daily_rate,
         "earned": earned,
         "paid": paid,

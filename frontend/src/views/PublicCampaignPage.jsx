@@ -221,7 +221,7 @@ export default function PublicCampaignPage({ slug }) {
               <ol className="pub-steps">
                 <li>Install the FlexRiders app and register (or log in).</li>
                 <li>Open this campaign under Campaigns and tap Join Campaign{data.tshirt.required ? `, choosing your ${(data.tshirt.kit_name || 'T-shirt') === 'Jacket' ? 'jacket' : 'T-shirt'} size` : ''}.</li>
-                <li>Once approved, submit your Morning, Evening and Night photos every campaign day.</li>
+                <li>Once approved, submit a photo in each of the campaign’s daily photo slots every campaign day.</li>
               </ol>
               <a className="pub-cta" href={data.app_link}>
                 <Smartphone size={18} /> Join in the FlexRiders app

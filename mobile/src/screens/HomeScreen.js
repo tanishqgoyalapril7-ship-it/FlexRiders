@@ -295,6 +295,7 @@ function ActiveCard({ campaign: c, pending, onOpen }) {
 
 const SLOT_ORDER = [
   ['MORNING', 'Morning'],
+  ['AFTERNOON', 'Afternoon'],
   ['EVENING', 'Evening'],
   ['NIGHT', 'Night'],
 ];

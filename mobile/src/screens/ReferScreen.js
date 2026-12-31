@@ -9,7 +9,7 @@ import { formatDate, formatINR } from '../utils';
 const STEPS = [
   ['share-social-outline', 'Share your code or link with a friend'],
   ['person-add-outline', 'They register with your referral code'],
-  ['flame-outline', 'They complete their first Photo Streak (Morning, Evening and Night approved)'],
+  ['flame-outline', 'They complete their first Photo Streak (all of a day’s campaign photos approved)'],
   ['wallet-outline', 'You get the reward in your earnings'],
 ];
 

@@ -37,7 +37,8 @@ import { DangerDialog, toast } from '../components/Feedback';
 import { JoinRequestsTable } from '../components/JoinRequests';
 // The map (Leaflet) only loads when an admin opens a route.
 const RouteMapModal = React.lazy(() => import('../components/RouteMap').then((m) => ({ default: m.RouteMapModal })));
-import { ConfirmDialog, CampaignFormModal, PLATE_NOT_VISIBLE, PhotoLightbox, PhotoReviewCard, RiderActivityModal } from '../components/CampaignModals';
+import { ConfirmDialog, CampaignFormModal, PLATE_NOT_VISIBLE, PhotoLightbox, PhotoReviewCard, RiderActivityModal, SLOT_LABELS, SLOT_ORDER } from '../components/CampaignModals';
+import { FeatureConfigPanel, FeatureSummaryCard } from '../components/CampaignFeatures';
 import { GeoPanel, ReviewDialog } from '../components/GeoTargeting';
 import { subscribeCampaignSignals } from '../services/realtime';
 import { CampaignStatusPill, EmptyState, SlotProgress, SlotStatuses, StatCard, StatusPill, VEHICLE_TYPES, formatDate, formatINR, vehicleLabel } from '../components/CampaignShared';
@@ -65,6 +66,7 @@ const TABS = [
   ['kit', 'Brand Kit'],
   ['terms', 'Terms'],
   ['offer', 'Redeem Offer'],
+  ['features', 'Features'],
   ['financials', 'Financials'],
   ['history', 'History'],
 ];
@@ -682,6 +684,8 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
             <StatCard title="Payout Paid" value={formatINR(s.total_payout_paid)} icon={BadgeCheck} color="#10B981" background="#ECFDF5" />
           </div>
 
+          <FeatureSummaryCard campaignId={campaign.id} onOpen={() => setTab('features')} />
+
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 20 }}>
             <div className="card">
               <div className="card-header-bar">
@@ -701,11 +705,11 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
               )}
               <div className="card-title-text" style={{ margin: '18px 0 8px' }}>Photo timings (IST)</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {['MORNING', 'EVENING', 'NIGHT'].map((slot) => {
-                  const w = (campaign.photo_slot_windows || {})[slot] || [];
+                {SLOT_ORDER.filter((slot) => (campaign.photo_slot_windows || {})[slot]).map((slot) => {
+                  const w = campaign.photo_slot_windows[slot];
                   return (
                     <span key={slot} className="status-pill pill-gray" style={{ textTransform: 'none' }}>
-                      {slot.charAt(0) + slot.slice(1).toLowerCase()}: {w[0] || '—'} – {w[1] || '—'}
+                      {SLOT_LABELS[slot]}: {w[0] || '—'} – {w[1] || '—'}
                     </span>
                   );
                 })}
@@ -968,7 +972,7 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
           <div className="card-header-bar">
             <span className="card-title-text">Rider Payouts</span>
             <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
-              Earned = approved Photo-Days (Morning, Evening and Night all approved) × daily rate. Same figures as the rider app.
+              Earned = approved Photo-Days (all of the campaign's photo slots approved) × daily rate. Same figures as the rider app.
             </span>
           </div>
           <div className="table-responsive">
@@ -1074,6 +1078,7 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
       {tab === 'kit' && <BrandKitPanel campaignId={campaign.id} />}
       {tab === 'terms' && <TermsPanel campaignId={campaign.id} />}
       {tab === 'offer' && <OfferPanel campaign={campaign} />}
+      {tab === 'features' && <FeatureConfigPanel campaign={campaign} onChanged={load} />}
       {tab === 'financials' && <FinancialsPanel campaignId={campaign.id} fulfillment={fulfillment} onChanged={reload} />}
       {tab === 'history' && <HistoryPanel campaign={campaign} />}
 

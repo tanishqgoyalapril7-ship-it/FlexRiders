@@ -590,7 +590,7 @@ def campaign_fulfillment(db: Session, campaign: Campaign, today: Optional[date] 
         "daily_average": round(actual_to_date / elapsed, 2) if elapsed else None,
         "delivery_status": delivery_status,
         "excused_rider_days": excused_days,
-        "photos_per_day": len(PhotoSlot.ALL),
+        "photos_per_day": len(_campaign_photo_slots(campaign)),
         "active_riders": len(current),
         "riders_behind_target": sum(1 for a in current if riders[a.id]["behind_target"]),
         "inactive_riders": sum(1 for a in current if riders[a.id]["inactive"]),
@@ -655,3 +655,9 @@ def create_snapshot(db: Session, campaign: Campaign) -> CampaignFulfillmentSnaps
     db.add(snapshot)
     db.commit()
     return snapshot
+
+
+def _campaign_photo_slots(campaign) -> tuple:
+    from app.services import feature_service
+
+    return feature_service.photo_slots(campaign)
