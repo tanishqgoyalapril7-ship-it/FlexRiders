@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // - iOS Simulator: 127.0.0.1 connects to localhost
 // - Physical Devices: use your computer's local Wi-Fi IP
 // Release builds never fall back to a development address: without EXPO_PUBLIC_API_URL they use the live API.
-const PRODUCTION_API_URL = 'https://flexriders-api.vercel.app/api/v1';
+const PRODUCTION_API_URL = 'https://flexriders.in/api/v1';
 // While developing, the app is loaded from Metro on the computer, so the computer's current Wi-Fi address is
 // in the bundle URL. A local API address (192.168.x.x etc.) follows it, so a new Wi-Fi address doesn't break login.
 const LAN_HOST = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;

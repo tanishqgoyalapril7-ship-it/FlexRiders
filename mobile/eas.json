@@ -13,7 +13,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://flexriders-api.vercel.app/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://flexriders.in/api/v1"
       }
     },
     "production": {
@@ -24,7 +24,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://flexriders-api.vercel.app/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://flexriders.in/api/v1"
       }
     }
   },

@@ -1,0 +1,28 @@
+{
+  // flexriders.in on Cloudflare Workers (free plan): website + dashboard as static assets, API proxied.
+  // Build the assets with ./build.sh, then deploy with `npx wrangler deploy` (Node 22+).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flexriders-web",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "account_id": "26a6877272bf03f3112735e11dff8483",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // The Worker decides for the API and dashboard paths; the website's files are served straight from the
+    // asset store (free, not counted as Worker requests), with the hardening headers from public/_headers.
+    "run_worker_first": ["/api/*", "/uploads/*", "/admin", "/admin/*", "/brand", "/brand/*", "/campaign/*"]
+  },
+  "vars": {
+    // Set once the API server is up (Oracle Cloud + Cloudflare Tunnel).
+    "API_ORIGIN": "https://flexriders-api.onrender.com"
+  },
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "flexriders.in", "custom_domain": true },
+    { "pattern": "www.flexriders.in", "custom_domain": true }
+  ]
+}
