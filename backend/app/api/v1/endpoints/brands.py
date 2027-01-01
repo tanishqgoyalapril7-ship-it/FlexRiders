@@ -219,6 +219,11 @@ def update_brand(
         if value is not None:
             setattr(brand, field, _clean(value))
     if brand_in.is_active is not None:
+        if brand.is_active and brand_in.is_active is False:
+            try:
+                das.guard_review_login(das.brand_logins(db, brand), "deactivated")
+            except das.DataAdminError as e:
+                raise HTTPException(status_code=409, detail=str(e))
         # Deactivating only blocks new assignments; current and past assignments are kept.
         brand.is_active = brand_in.is_active
     if brand_in.contract_amount is not None:

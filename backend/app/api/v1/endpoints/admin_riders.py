@@ -26,6 +26,16 @@ from typing import List, Optional
 router = APIRouter()
 
 
+def _guard_review(rider, action: str) -> None:
+    from app.services import data_admin_service as das_
+
+    if rider is not None:
+        try:
+            das_.guard_review_login([rider.user], action)
+        except das_.DataAdminError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+
+
 @router.get("", response_model=List[RiderResponse])
 def get_all_riders(
     search: Optional[str] = None,
@@ -269,6 +279,7 @@ def reject_rider(
     rider = db.query(Rider).filter(Rider.id == id).first()
     if not rider:
         raise HTTPException(status_code=404, detail="Rider not found")
+    _guard_review(rider, "rejected")
 
     rider.status = RiderStatus.REJECTED
     rider.rejection_reason = update.reason or "Application did not meet requirements"
@@ -310,6 +321,7 @@ def suspend_rider(
     rider = db.query(Rider).filter(Rider.id == id).first()
     if not rider:
         raise HTTPException(status_code=404, detail="Rider not found")
+    _guard_review(rider, "suspended")
 
     rider.status = RiderStatus.SUSPENDED
     rider.suspension_reason = update.reason or "Suspended by admin"
@@ -512,6 +524,7 @@ def reset_rider_password(id: int, db: Session = Depends(get_db), admin: User = D
     from app.api.v1.endpoints.password import set_password
 
     rider = _get_rider(db, id)
+    _guard_review(rider, "given a new password")
     user = rider.user
     if not user or user.role != UserRole.RIDER:
         raise HTTPException(status_code=400, detail="This rider has no login to reset.")

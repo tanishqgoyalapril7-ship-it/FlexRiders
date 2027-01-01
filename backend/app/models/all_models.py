@@ -55,6 +55,9 @@ class User(Base):
     password_changed_at = Column(DateTime, nullable=True)
     # Set by an admin password reset: the rider must choose a new password before using the app.
     must_change_password = Column(Boolean, default=False, nullable=False, server_default="false")
+    # The demo login in Play Console "Sign in details": Google signs in with it to review every app update,
+    # so the admin panel can't delete, deactivate, suspend or reset it.
+    is_review_account = Column(Boolean, default=False, nullable=False, server_default="false")
     email_verified_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

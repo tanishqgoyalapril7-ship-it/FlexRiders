@@ -100,7 +100,24 @@ def rider_impact(db: Session, rider: Rider) -> Dict:
     }
 
 
+REVIEW_LOGIN_MESSAGE = ("This is the Google Play review login (Play Console → Sign in details). Google signs in with it "
+                        "to approve every app update, so it can't be {action} from the admin panel.")
+
+
+def guard_review_login(users, action: str) -> None:
+    """Admin actions that would break the Play review login are refused (the account itself can still delete
+    itself in the app, as Google's account-deletion rules require)."""
+    if any(u is not None and getattr(u, "is_review_account", False) for u in users):
+        raise DataAdminError(REVIEW_LOGIN_MESSAGE.format(action=action))
+
+
+def brand_logins(db: Session, brand: Brand) -> List[User]:
+    return db.query(User).filter(User.role == UserRole.CUSTOMER, User.brand_id == brand.id).all()
+
+
 def hard_delete_rider(db: Session, rider: Rider, admin: Optional[User], reason: str = "") -> None:
+    if admin is not None:
+        guard_review_login([rider.user], "deleted")
     impact = rider_impact(db, rider)
     if not impact["can_hard_delete"]:
         raise DataAdminError(
@@ -130,6 +147,8 @@ def hard_delete_rider(db: Session, rider: Rider, admin: Optional[User], reason: 
 
 def archive_rider(db: Session, rider: Rider, admin: Optional[User], reason: str) -> Rider:
     """Soft delete: hides the rider and blocks login, ends current brand/campaign, keeps all history."""
+    if admin is not None:
+        guard_review_login([rider.user], "archived")
     from app.services import campaign_service as svc  # Local import avoids a circular import
 
     if rider.archived_at:
@@ -285,6 +304,7 @@ def _unlink_enquiries(db: Session, brand_ids: Optional[List[int]]) -> None:
 
 
 def hard_delete_brand(db: Session, brand: Brand, admin: User) -> None:
+    guard_review_login(brand_logins(db, brand), "deleted")
     impact = brand_impact(db, brand)
     if not impact["can_hard_delete"]:
         raise DataAdminError("This brand has campaigns, rider assignments or payments. Deactivate it instead to keep that history.")
@@ -528,6 +548,9 @@ def reset_data(db: Session, scope: str, confirmation: str, admin: User) -> Dict:
         raise DataAdminError("Unknown reset scope.")
     if (confirmation or "").strip() != RESET_CONFIRMATION:
         raise DataAdminError(f'Type {RESET_CONFIRMATION} to confirm the reset.')
+    if scope in ("brands", "riders", "all") and db.query(User.id).filter(User.is_review_account.is_(True)).first():
+        raise DataAdminError("This reset would delete the Google Play review login(s) Google uses to approve app updates. "
+                             "Reset campaigns or campaign activity instead.")
 
     try:
         if scope == "campaign_activity":
