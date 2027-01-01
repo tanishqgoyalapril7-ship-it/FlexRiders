@@ -38,6 +38,7 @@ import CustomerSignupScreen from './src/screens/customer/CustomerSignupScreen';
 import GuestScreen from './src/screens/GuestScreen';
 import OfferScreen from './src/screens/OfferScreen';
 import PayoutSetupScreen from './src/screens/rider/PayoutSetupScreen';
+import { checkForAppUpdate } from './src/services/appUpdate';
 
 // Background refresh while the app is open. Rider actions (join, upload, payout…) refresh right away, so this only
 // picks up changes made elsewhere (admin approvals, payouts). Paused while the app is in the background.
@@ -223,6 +224,17 @@ function RiderApp() {
   const [otpLogin, setOtpLogin] = useState(false); // Only where the server allows it (local development)
   useEffect(() => {
     mobileApi.getAppConfig().then((c) => setOtpLogin(c.otp_login === true)).catch(() => {});
+  }, []);
+  // Google Play in-app update: when the app opens and whenever it comes back to the foreground.
+  const translateRef = useRef(translate);
+  translateRef.current = translate;
+  useEffect(() => {
+    const t = (s) => translateRef.current(s);
+    checkForAppUpdate(t).catch(() => {});
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') checkForAppUpdate(t).catch(() => {});
+    });
+    return () => sub.remove();
   }, []);
   const [loginWithOtp, setLoginWithOtp] = useState(false);
   const [tab, setTab] = useState('home');

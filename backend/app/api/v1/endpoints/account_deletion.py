@@ -62,6 +62,8 @@ def app_config():
         "sms_code_length": sms_service.code_length(),
         # OTP login: real SMS codes via the gateway, or the fixed code in local development.
         "otp_login": sms_service.configured() or bool(settings.ENABLE_OTP_LOGIN and not settings.VERCEL),
+        # Android app builds older than this must update before use (0 = none forced).
+        "android_min_version_code": max(0, int(settings.ANDROID_MIN_VERSION_CODE or 0)),
         # Platform Terms & Privacy the registration checkbox refers to.
         **consent_service.current(),
     }

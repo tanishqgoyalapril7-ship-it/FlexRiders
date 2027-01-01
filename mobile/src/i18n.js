@@ -212,6 +212,13 @@ const HI = {
   'Total Earned': 'कुल कमाई',
   'Share Invite Link': 'आमंत्रण लिंक साझा करें',
   'Clear All': 'सब हटाएँ',
+  'Update ready': 'अपडेट तैयार है',
+  'The new version of FlexRiders has downloaded. Restart the app to finish updating.': 'FlexRiders का नया वर्ज़न डाउनलोड हो गया है। अपडेट पूरा करने के लिए ऐप दोबारा शुरू करें।',
+  Later: 'बाद में',
+  'Restart now': 'अभी दोबारा शुरू करें',
+  'Update required': 'अपडेट ज़रूरी है',
+  'This version of FlexRiders no longer works. Please update the app from the Play Store to continue.': 'FlexRiders का यह वर्ज़न अब काम नहीं करता। जारी रखने के लिए Play Store से ऐप अपडेट करें।',
+  Update: 'अपडेट करें',
 };
 
 const LanguageContext = createContext({ lang: 'en', setLang: () => {}, t: (s) => s });

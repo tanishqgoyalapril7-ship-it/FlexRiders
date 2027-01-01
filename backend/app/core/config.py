@@ -173,6 +173,9 @@ class Settings(BaseSettings):
     # Brand sign-up asks for an SMS code on the mobile number only when this is on (off: 10-digit number is enough,
     # same as rider sign-up). OTP login and password reset still use SMS codes either way.
     PHONE_CODE_AT_SIGNUP: bool = False
+    # Android builds below this versionCode must update before use (the app shows Google's full-screen update).
+    # 0 = no version is forced; newer versions on Play are still offered as an optional update.
+    ANDROID_MIN_VERSION_CODE: int = 0
     # Website chat: new visitor messages are also emailed here (optional), and replies link back to the site.
     CHAT_ALERT_EMAIL: str = ""
     WEBSITE_URL: str = "https://flexriders.in"
