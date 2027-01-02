@@ -298,3 +298,25 @@ def test_brand_can_log_in_with_email_sent_as_email_field(client, db_session):
     assert ok.status_code == 200, ok.text
     assert client.post(f"{API}/auth/login", json={"email": email, "password": "wrong"}).status_code == 401
     assert client.post(f"{API}/auth/login", json={"password": "brandPass1"}).status_code == 400
+
+
+def test_date_filter_uses_india_days(client, db_session, admin, signals):
+    """Dates are India days: a chat at 01:30 IST on 11 March (20:00 UTC on 10 March) belongs to 11 March."""
+    from datetime import datetime
+
+    _, rh = _rider(client, "Night Rider")
+    cid = client.post(f"{R}/conversations", json={"subject": "Late night question", "message": "hi"}, headers=rh).json()["id"]
+    db_session.query(SupportConversation).filter(SupportConversation.id == cid).update(
+        {SupportConversation.updated_at: datetime(2031, 3, 10, 20, 0)}, synchronize_session=False)
+    db_session.commit()
+    ids = lambda **p: [c["id"] for c in client.get(f"{A}/conversations", params=p, headers=admin).json()["conversations"]]
+    assert cid in ids(date_from="2031-03-11", date_to="2031-03-11")
+    assert cid not in ids(date_from="2031-03-10", date_to="2031-03-10")
+    assert cid not in ids(date_from="2031-03-12")
+    # Last moment of an India day (23:59 IST = 18:29 UTC) is still that day; 18:30 UTC is the next one.
+    for utc, day, other in ((datetime(2031, 3, 11, 18, 29, 59), "2031-03-11", "2031-03-12"),
+                            (datetime(2031, 3, 11, 18, 30), "2031-03-12", "2031-03-11")):
+        db_session.query(SupportConversation).filter(SupportConversation.id == cid).update(
+            {SupportConversation.updated_at: utc}, synchronize_session=False)
+        db_session.commit()
+        assert cid in ids(date_from=day, date_to=day) and cid not in ids(date_from=other, date_to=other)

@@ -8,7 +8,7 @@ Resolve (the rider may still reply, which reopens it), Close (read-only for the 
 History is never deleted by status changes. Every change sends a data-free realtime signal to the rider's
 channel and the admin inbox channel.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from sqlalchemy import func, or_
@@ -19,6 +19,7 @@ from app.models.all_models import Brand, Rider, SupportConversation, SupportMess
 from app.models.campaign_models import Campaign, CampaignApplication, CampaignAssignment
 from app.services import realtime_service as rt
 from app.services.audit_service import log_admin_action
+from app.services.fulfillment_service import IST_OFFSET
 from app.services.notification_service import send_notification
 
 MAX_MESSAGE = 2000
@@ -324,10 +325,12 @@ def admin_query(db: Session, status=None, campaign_id=None, rider_id=None, assig
         query = query.filter(SupportConversation.assigned_admin_id.is_(None))
     elif assigned_admin_id:
         query = query.filter(SupportConversation.assigned_admin_id == assigned_admin_id)
+    # Admins pick India dates; times are stored in UTC, so an India day runs from 18:30 UTC the day before.
     if date_from:
-        query = query.filter(SupportConversation.updated_at >= datetime.combine(date_from, datetime.min.time()))
+        query = query.filter(SupportConversation.updated_at >= datetime.combine(date_from, datetime.min.time()) - IST_OFFSET)
     if date_to:
-        query = query.filter(SupportConversation.updated_at <= datetime.combine(date_to, datetime.max.time()))
+        end = datetime.combine(date_to + timedelta(days=1), datetime.min.time()) - IST_OFFSET
+        query = query.filter(SupportConversation.updated_at < end)
     if search and search.strip():
         term = f"%{search.strip()}%"
         query = query.filter(or_(Brand.name.ilike(term), Rider.full_name.ilike(term), Rider.mobile_number.ilike(term), Rider.rider_id.ilike(term),
