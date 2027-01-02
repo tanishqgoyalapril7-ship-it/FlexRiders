@@ -653,6 +653,12 @@ export default function App() {
     }
   };
 
+  // A WhatsApp invite was opened: show "Invited <date>" at once, without reloading the rider list.
+  const markWhatsappInvited = (id, at) => {
+    setRiders((list) => list.map((r) => (r.id === id ? { ...r, whatsapp_invited_at: at } : r)));
+    setInspectedRider((r) => (r && r.id === id ? { ...r, whatsapp_invited_at: at } : r));
+  };
+
   const handleViewRiderFull = async (r) => {
     try {
       setInspectedRider(await api.getRiderDetail(r.id));
@@ -681,6 +687,7 @@ export default function App() {
     onEditRider: setRiderForm,
     onDeleteRider: handleDeleteRider,
     onRestoreRider: handleRestoreRider,
+    onWhatsappInvited: markWhatsappInvited,
   };
 
   return (
@@ -870,6 +877,7 @@ export default function App() {
           onDelete={handleDeleteRider}
           onRestore={handleRestoreRider}
           onAddToCampaign={setCampaignFor}
+          onWhatsappInvited={markWhatsappInvited}
         />
       )}
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, UserPlus } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, UserPlus, MessageCircle } from 'lucide-react';
+import { WhatsAppBulkInvite, WhatsAppInviteButton, invitedLabel } from '../components/WhatsAppInvite';
 import { RiderAvatar } from '../components/AdminCrud';
 import { useCityName } from '../components/CitySwitcher';
 import { VEHICLE_TYPES, vehicleLabel } from '../components/CampaignShared';
@@ -27,8 +28,10 @@ export default function RidersView({
   onEditRider,
   onDeleteRider,
   onRestoreRider,
+  onWhatsappInvited,
   showTabs = true,
 }) {
+  const [bulkInvite, setBulkInvite] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const cityName = useCityName(); // City is chosen in the top bar
   const [vehicleFilter, setVehicleFilter] = useState('ALL');
@@ -55,10 +58,16 @@ export default function RidersView({
           <h1 className="page-title">Riders Management</h1>
           <p className="page-subtitle">Review applications, assign brands, and manage rider fleet</p>
         </div>
-        <button className="btn-primary" onClick={onAddNewRider}>
-          <UserPlus size={16} />
-          <span>Add New Rider</span>
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn-whatsapp" onClick={() => setBulkInvite(true)} title="Send the WhatsApp community invite to many riders">
+            <MessageCircle size={16} />
+            <span>WhatsApp Invites</span>
+          </button>
+          <button className="btn-primary" onClick={onAddNewRider}>
+            <UserPlus size={16} />
+            <span>Add New Rider</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -139,6 +148,7 @@ export default function RidersView({
                       <div>
                         <div style={{ fontWeight: 600 }}>{r.full_name}</div>
                         <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>{r.mobile_number}</div>
+                        {r.whatsapp_invited_at ? <div className="wa-invited">{invitedLabel(r.whatsapp_invited_at)}</div> : null}
                       </div>
                     </div>
                   </td>
@@ -184,6 +194,7 @@ export default function RidersView({
                         </button>
                       ) : (
                         <>
+                          <WhatsAppInviteButton rider={r} onInvited={onWhatsappInvited} compact />
                           <button className="btn-sm-view" onClick={() => onEditRider(r)} title="Edit rider" aria-label={`Edit ${r.full_name}`}>
                             <Pencil size={13} />
                           </button>
@@ -234,6 +245,7 @@ export default function RidersView({
           </table>
         </div>
       </div>
+      {bulkInvite ? <WhatsAppBulkInvite riders={riders} onClose={() => setBulkInvite(false)} onInvited={onWhatsappInvited} /> : null}
     </div>
   );
 }

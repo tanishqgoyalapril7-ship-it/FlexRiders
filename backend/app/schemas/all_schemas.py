@@ -487,6 +487,7 @@ class RiderResponse(BaseModel):
     created_at: datetime
     archived_at: Optional[datetime] = None
     archive_reason: Optional[str] = None
+    whatsapp_invited_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 

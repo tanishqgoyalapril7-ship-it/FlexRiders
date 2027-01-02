@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { vehicleLabel } from './CampaignShared';
 import RiderDocuments from './RiderDocuments';
+import { WhatsAppInviteButton } from './WhatsAppInvite';
 import { CityPicker, useCityName } from './CitySwitcher';
 import { X } from 'lucide-react';
 
@@ -179,6 +180,7 @@ export function RiderDetailModal({
   onDelete,
   onRestore,
   onAddToCampaign,
+  onWhatsappInvited,
 }) {
   const cityName = useCityName();
   const [rejectReason, setRejectReason] = useState('');
@@ -358,6 +360,7 @@ export function RiderDetailModal({
                 Edit Details
               </button>
               <ResetPasswordButton rider={rider} />
+              <WhatsAppInviteButton rider={rider} onInvited={onWhatsappInvited} style={{ padding: '8px 14px', fontSize: '0.82rem' }} />
               {canAssign ? (
                 <button className="btn-sm-view" style={{ padding: '8px 14px', fontSize: '0.82rem' }} onClick={() => onAddToCampaign(rider)}>
                   Add to Campaign

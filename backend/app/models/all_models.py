@@ -129,6 +129,8 @@ class Rider(Base):
     # Archived (soft-deleted) riders keep all history but are hidden and can't log in.
     archived_at = Column(DateTime, nullable=True, index=True)
     archive_reason = Column(String(255), nullable=True)
+    # When an admin last opened WhatsApp with the community invite for this rider (dashboard → WhatsApp invite).
+    whatsapp_invited_at = Column(DateTime, nullable=True)
     # Refer & Earn: this rider's own code, and who referred them (set once, at registration).
     referral_code = Column(String(12), unique=True, index=True, nullable=True)
     referred_by_rider_id = Column(Integer, ForeignKey("riders.id"), nullable=True)
@@ -287,6 +289,16 @@ class Notification(Base):
     user = relationship("User", back_populates="notifications")
 
     __table_args__ = (Index("uq_notification_dedupe_key", "dedupe_key", unique=True),)
+
+
+class AppSetting(Base):
+    """Settings an admin changes from the dashboard (key → text), e.g. the WhatsApp community invite link."""
+    __tablename__ = "app_settings"
+
+    key = Column(String(60), primary_key=True)
+    value = Column(Text, nullable=True)
+    updated_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class AuditLog(Base):

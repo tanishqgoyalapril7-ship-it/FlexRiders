@@ -93,6 +93,9 @@ export const api = {
   updateAdminUser: (id, data) => fetchWithAuth(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deactivateAdminUser: (id) => fetchWithAuth(`/admin/users/${id}`, { method: 'DELETE' }),
   getSystemSettings: () => fetchWithAuth('/admin/system/settings'),
+  getWhatsappCommunity: () => fetchWithAuth('/admin/system/whatsapp-community'),
+  saveWhatsappCommunity: (data) => fetchWithAuth('/admin/system/whatsapp-community', { method: 'PUT', body: JSON.stringify(data) }),
+  markWhatsappInvited: (riderId) => fetchWithAuth(`/admin/riders/${riderId}/whatsapp-invite`, { method: 'POST' }),
   getResetPreview: () => fetchWithAuth('/admin/system/reset-preview'),
   resetData: (scope, confirmation) =>
     fetchWithAuth('/admin/system/reset', { method: 'POST', body: JSON.stringify({ scope, confirmation }) }),

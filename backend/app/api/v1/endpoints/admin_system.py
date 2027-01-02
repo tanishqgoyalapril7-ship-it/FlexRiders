@@ -1,7 +1,8 @@
 """Admin accounts, read-only system settings and data reset."""
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin
@@ -151,6 +152,29 @@ def system_settings(admin: User = Depends(get_current_admin)):
         {"group": "Campaigns", "label": "Low sample: fewer than", "value": f"{settings.LOW_SAMPLE_MIN_DAYS} days or {settings.LOW_SAMPLE_MIN_RIDER_DAYS} rider-days"},
         {"group": "Payments", "label": "Payment processing", "value": "Recorded manually (no payment gateway connected)"},
     ]
+
+
+class WhatsAppCommunityIn(BaseModel):
+    invite_link: str = ""
+    message: Optional[str] = None
+
+
+@system_router.get("/whatsapp-community")
+def whatsapp_community(db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """The community invite link and message the WhatsApp invite buttons use."""
+    from app.services import whatsapp_invite_service as wa
+
+    return wa.config(db)
+
+
+@system_router.put("/whatsapp-community")
+def save_whatsapp_community(data: WhatsAppCommunityIn, db: Session = Depends(get_db), admin: User = Depends(require_super_admin)):
+    from app.services import whatsapp_invite_service as wa
+
+    try:
+        return wa.save_config(db, admin, data.invite_link, data.message)
+    except wa.InviteError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @system_router.get("/reset-preview")

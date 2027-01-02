@@ -1,6 +1,7 @@
 import logoDark from '../assets/fr-mark-dark.png';
 import React, { useEffect, useState } from 'react';
 import { Bell, CheckCheck, ChevronRight, Trash2, UserPlus } from 'lucide-react';
+import { WhatsAppSettingsCard } from '../components/WhatsAppInvite';
 import { api } from '../services/api';
 import { AdminUserFormModal, PasswordInput } from '../components/AdminCrud';
 import { DangerDialog, toast } from '../components/Feedback';
@@ -227,6 +228,8 @@ export function SettingsView({ currentAdmin, onDataReset }) {
           </div>
         ))}
       </div>
+
+      <WhatsAppSettingsCard canEdit={isSuper} />
 
       <div className="card danger-zone" style={{ maxWidth: 760 }}>
         <div className="card-header-bar">

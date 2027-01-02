@@ -124,6 +124,7 @@ def get_all_riders(
                 vehicle_category=r.vehicle_category,
                 archived_at=r.archived_at,
                 archive_reason=r.archive_reason,
+                whatsapp_invited_at=r.whatsapp_invited_at,
                 primary_city=r.primary_city,
                 city_id=r.city_id,
                 primary_area=r.primary_area,
@@ -208,6 +209,7 @@ def get_rider_detail(
         vehicle_category=rider.vehicle_category,
         archived_at=rider.archived_at,
         archive_reason=rider.archive_reason,
+        whatsapp_invited_at=rider.whatsapp_invited_at,
         primary_city=rider.primary_city,
         city_id=rider.city_id,
         primary_area=rider.primary_area,
@@ -587,6 +589,18 @@ def archive_rider(id: int, data: ArchiveRequest, db: Session = Depends(get_db), 
     except das.DataAdminError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return get_rider_detail(rider.id, db, admin)
+
+
+@router.post("/{id}/whatsapp-invite")
+def mark_whatsapp_invited(id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """Records that an admin opened WhatsApp with the community invite for this rider."""
+    from app.services import whatsapp_invite_service as wa
+
+    try:
+        rider = wa.mark_invited(db, _get_rider(db, id), admin)
+    except wa.InviteError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"id": rider.id, "whatsapp_invited_at": rider.whatsapp_invited_at}
 
 
 @router.post("/{id}/restore", response_model=RiderDetailResponse)
