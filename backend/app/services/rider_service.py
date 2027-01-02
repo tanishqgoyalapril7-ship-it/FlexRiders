@@ -1,4 +1,5 @@
 from fastapi import HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models.all_models import (
     User,
@@ -17,8 +18,17 @@ from typing import Optional
 SELFIE_FOLDER = "selfies"
 
 
+# Any fixed number: the key of the database lock that hands out rider IDs one at a time.
+RIDER_ID_LOCK = 734001
+
+
 def generate_next_rider_id(db: Session) -> str:
-    """Generate sequential Rider ID like SR-000001, SR-000145"""
+    """Generate sequential Rider ID like SR-000001, SR-000145.
+
+    On PostgreSQL this first takes a lock held until the caller's transaction ends, so two riders signing up at the
+    same moment can't both read the same last ID (the second used to fail on the unique rider_id)."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": RIDER_ID_LOCK})
     last_rider = db.query(Rider).order_by(Rider.id.desc()).first()
     if not last_rider:
         return "SR-000001"
