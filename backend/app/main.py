@@ -1,8 +1,9 @@
+import hmac
 import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, lock_down_public_api, add_missing_columns, ensure_indexes
@@ -38,6 +39,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def origin_guard(request, call_next):
+    """With ORIGIN_SECRET set, only requests that came through the Cloudflare Worker (which adds the secret
+    header and sets X-Forwarded-For from Cloudflare) are served. Direct calls to the hosting address could
+    otherwise fake X-Forwarded-For and dodge the per-address login and SMS limits. /health stays open."""
+    secret = settings.ORIGIN_SECRET
+    if secret and request.url.path != "/health":
+        if not hmac.compare_digest(request.headers.get("x-origin-secret", "").encode(), secret.encode()):
+            return JSONResponse({"detail": "Please use https://flexriders.in"}, status_code=403)
+    return await call_next(request)
+
 
 @app.middleware("http")
 async def admin_city(request, call_next):

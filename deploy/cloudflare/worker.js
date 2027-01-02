@@ -39,6 +39,8 @@ async function proxyApi(request, env, url) {
   headers.set("X-Forwarded-For", ip);
   headers.set("X-Forwarded-Proto", "https");
   headers.set("X-Forwarded-Host", url.host);
+  // Proves to the API that the request came through here; a value sent by the client is never passed on.
+  headers.delete("X-Origin-Secret");
   if (env.ORIGIN_SECRET) headers.set("X-Origin-Secret", env.ORIGIN_SECRET);
   const init = { method: request.method, headers, redirect: "manual" };
   if (!["GET", "HEAD"].includes(request.method)) init.body = request.body;

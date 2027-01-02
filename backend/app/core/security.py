@@ -1,7 +1,7 @@
 import time
 from datetime import datetime, timedelta
 from typing import Any, Union, Optional
-from jose import jwt
+import jwt  # PyJWT
 import bcrypt
 from app.core.config import settings
 

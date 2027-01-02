@@ -682,6 +682,20 @@ async def upload_campaign_banner(
     return _customer_campaign_response(campaign, db)
 
 
+# Campaign briefs and logos brands can attach (extension -> the content type stored with the file).
+DOCUMENT_TYPES = {
+    ".pdf": "application/pdf",
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+MAX_CAMPAIGN_DOCUMENTS = 20
+
+
 @router.post("/campaigns/{id}/documents", response_model=CustomerDocumentItem)
 async def upload_campaign_document(
     id: int,
@@ -698,26 +712,35 @@ async def upload_campaign_document(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
+    current_docs = _parse_json(campaign.documents, [])
+    if len(current_docs) >= MAX_CAMPAIGN_DOCUMENTS:
+        raise HTTPException(status_code=400, detail=f"A campaign can have up to {MAX_CAMPAIGN_DOCUMENTS} documents.")
+    filename = (file.filename or "").strip()
+    ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    # The type is decided here from the extension, never taken from the client, so nothing can be stored
+    # as a web page or script.
+    mime_type = DOCUMENT_TYPES.get(ext)
+    if not mime_type:
+        raise HTTPException(status_code=400, detail="Upload a PDF, image (JPG, PNG, WEBP), Word, Excel or PowerPoint file.")
     content = await file.read()
     if len(content) > 15 * 1024 * 1024:  # 15 MB limit
         raise HTTPException(status_code=400, detail="File size exceeds 15 MB limit.")
 
-    ext = "." + (file.filename.split(".")[-1].lower() if "." in file.filename else "bin")
-    path = storage.save(content, ext, "campaign-documents", file.content_type or "application/octet-stream")
+    path = storage.save(content, ext, "campaign-documents", mime_type)
 
     doc_item = {
-        "name": file.filename or f"document{ext}",
+        "name": filename[:120] or f"document{ext}",
         "path": path,
         "size": len(content),
-        "mime_type": file.content_type,
+        "mime_type": mime_type,
     }
 
-    current_docs = _parse_json(campaign.documents, [])
     current_docs.append(doc_item)
     campaign.documents = json.dumps(current_docs)
     db.commit()
 
-    signed = storage.signed_url(path.replace("/uploads/", ""))
+    # Hosted storage gives a temporary link; local storage serves the /uploads path directly.
+    signed = storage.signed_url(path.replace("/uploads/", "")) if storage.remote() else None
     return CustomerDocumentItem(
         name=doc_item["name"],
         path=path,

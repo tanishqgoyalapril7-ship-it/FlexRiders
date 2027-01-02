@@ -175,6 +175,9 @@ class Settings(BaseSettings):
     # Android builds below this versionCode must update before use (the app shows Google's full-screen update).
     # 0 = no version is forced; newer versions on Play are still offered as an optional update.
     ANDROID_MIN_VERSION_CODE: int = 0
+    # Shared with the Cloudflare Worker (sent as X-Origin-Secret). When set, requests without it are refused,
+    # so the per-address rate limits can't be dodged by calling the hosting address directly. Empty = off.
+    ORIGIN_SECRET: str = ""
     # Website chat: new visitor messages are also emailed here (optional), and replies link back to the site.
     CHAT_ALERT_EMAIL: str = ""
     WEBSITE_URL: str = "https://flexriders.in"

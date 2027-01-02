@@ -20,3 +20,20 @@ def test_socket_address_without_proxy_header():
 def test_unknown_when_nothing_is_known():
     assert client_address(_request(host=None)) == "unknown"
     assert client_address(_request({"X-Forwarded-For": " "}, host=None)) == "unknown"
+
+
+# Origin guard: with ORIGIN_SECRET set, only requests carrying it (added by the Cloudflare Worker) are served.
+from app.core.config import settings  # noqa: E402
+
+
+def test_origin_guard_off_by_default(client):
+    assert client.get("/api/v1/public/app-config").status_code == 200
+
+
+def test_origin_guard_refuses_direct_calls(client, monkeypatch):
+    monkeypatch.setattr(settings, "ORIGIN_SECRET", "test-origin-secret")
+    assert client.get("/api/v1/public/app-config").status_code == 403
+    assert client.get("/api/v1/public/app-config", headers={"X-Origin-Secret": "wrong"}).status_code == 403
+    assert client.post("/api/v1/auth/login", json={"phone": "9000000000", "password": "x"}).status_code == 403
+    assert client.get("/api/v1/public/app-config", headers={"X-Origin-Secret": "test-origin-secret"}).status_code == 200
+    assert client.get("/health").status_code == 200  # uptime checks stay open
