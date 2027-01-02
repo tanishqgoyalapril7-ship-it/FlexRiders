@@ -25,10 +25,12 @@ def engine_options(url: str, production: bool, always_on: bool):
         # Serverless: many short-lived instances. Don't hold idle connections; use Supabase's transaction
         # pooler (port 6543) in DATABASE_URL so each request borrows a pooled connection.
         return {"poolclass": NullPool}, {"connect_timeout": 15}
-    # Supabase's session pooler allows 15 clients per project; stay well under it so the
-    # server, tests and scripts can run side by side.
+    # Supabase's session pooler allows 15 clients per project. Use up to 13 and leave 2 for the cron jobs,
+    # scripts and psql. 8 (5+3) was too few on Render free's 0.15 CPU: on 2 Jan 2027 requests held
+    # connections long enough that a third of them timed out waiting, where per-request connections
+    # (up to 15) had served the same traffic without errors.
     # A request waits at most 10s for a free connection, so slow periods fail fast instead of piling up.
-    return {"pool_size": 5, "max_overflow": 3, "pool_recycle": 300, "pool_timeout": 10}, {"connect_timeout": 15}
+    return {"pool_size": 10, "max_overflow": 3, "pool_recycle": 300, "pool_timeout": 10}, {"connect_timeout": 15}
 
 
 pool_args, connect_args = engine_options(database_url, bool(settings.VERCEL), bool(os.environ.get("RENDER")))
