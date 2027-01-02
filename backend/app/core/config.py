@@ -177,6 +177,13 @@ class Settings(BaseSettings):
     ANDROID_MIN_VERSION_CODE: int = 0
     # Shared with the Cloudflare Worker (sent as X-Origin-Secret). When set, requests without it are refused,
     # so the per-address rate limits can't be dodged by calling the hosting address directly. Empty = off.
+    # Official WhatsApp Business API (Meta Cloud API) for "Send on WhatsApp" in the dashboard: a permanent
+    # System User access token and the Phone number ID (Meta → WhatsApp → API Setup). Secrets: set them in the
+    # host's environment only. Empty = the feature shows setup steps instead of sending.
+    WHATSAPP_API_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_API_VERSION: str = "v24.0"
+    WHATSAPP_API_BASE_URL: str = "https://graph.facebook.com"  # changed only for local testing
     ORIGIN_SECRET: str = ""
     # Website chat: new visitor messages are also emailed here (optional), and replies link back to the site.
     CHAT_ALERT_EMAIL: str = ""

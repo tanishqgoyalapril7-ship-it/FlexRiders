@@ -13,6 +13,7 @@ from app.models.all_models import User
 from app.schemas.all_schemas import AdminUserCreate, AdminUserUpdate, ResetRequest
 from app.services import announcement_service as ann
 from app.services import data_admin_service as das
+from app.services import whatsapp_api_service as wapi
 from app.services.audit_service import log_admin_action
 
 users_router = APIRouter()
@@ -209,3 +210,66 @@ def announce_riders(payload: AnnouncementIn, db: Session = Depends(get_db), admi
     except ann.AnnouncementError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"recipients": sent, "sent": sent}
+
+
+# --- Send on WhatsApp (official WhatsApp Business API) -----------------------------------------------------
+class WhatsAppApiSettingsIn(BaseModel):
+    template_name: str = ""
+    language: str = "en"
+    name_param: bool = True  # the template's body has {{1}} for the rider's first name
+    daily_limit: int = 250
+
+
+class WhatsAppApiTestIn(BaseModel):
+    phone: str = ""
+
+
+class WhatsAppApiBroadcastIn(BaseModel):
+    statuses: Optional[List[str]] = None
+    preview: bool = False  # True: only count who would get it
+
+
+def _wapi(fn):
+    try:
+        return fn()
+    except wapi.WhatsAppApiError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@system_router.get("/whatsapp-api")
+def whatsapp_api_status(db: Session = Depends(get_db), admin: User = Depends(require_super_admin)):
+    return wapi.status(db)
+
+
+@system_router.put("/whatsapp-api")
+def whatsapp_api_save(payload: WhatsAppApiSettingsIn, db: Session = Depends(get_db),
+                      admin: User = Depends(require_super_admin)):
+    _wapi(lambda: wapi.save_template_config(db, admin, payload.template_name, payload.language,
+                                            payload.name_param, payload.daily_limit))
+    return wapi.status(db)
+
+
+@system_router.post("/whatsapp-api/test")
+def whatsapp_api_test(payload: WhatsAppApiTestIn, db: Session = Depends(get_db),
+                      admin: User = Depends(require_super_admin)):
+    return _wapi(lambda: wapi.send_test(db, admin, payload.phone))
+
+
+@system_router.post("/whatsapp-api/broadcast")
+def whatsapp_api_broadcast(payload: WhatsAppApiBroadcastIn, db: Session = Depends(get_db),
+                           admin: User = Depends(require_super_admin)):
+    """Queues the approved template for every matching rider not already sent it. With preview, only counts."""
+    n = _wapi(lambda: wapi.queue_broadcast(db, admin, payload.statuses, payload.preview))
+    return {"recipients": n, "queued": 0 if payload.preview else n}
+
+
+@system_router.post("/whatsapp-api/cancel")
+def whatsapp_api_cancel(db: Session = Depends(get_db), admin: User = Depends(require_super_admin)):
+    return {"cancelled": wapi.cancel_queued(db, admin)}
+
+
+@system_router.post("/whatsapp-api/resume")
+def whatsapp_api_resume(admin: User = Depends(require_super_admin)):
+    """Clears a pause after the admin fixed the problem (e.g. a new token or an approved template)."""
+    wapi.resume()
+    return {"resumed": True}

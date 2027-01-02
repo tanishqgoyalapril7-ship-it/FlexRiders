@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, lock_down_public_api, add_missing_columns, ensure_indexes
 from app.api.v1.api import api_router
-from app.services import city_service, slot_reminder_service, storage_service
+from app.services import city_service, slot_reminder_service, storage_service, whatsapp_api_service
 from app.services.campaign_service import backfill_live_dates
 
 _migrate = settings.RUN_STARTUP_MIGRATIONS.lower()
@@ -104,6 +104,8 @@ elif os.path.isdir(settings.UPLOAD_DIR):
 def start_slot_reminders():
     # Photo slot open / closing-soon notifications (and campaigns going live on their start date).
     slot_reminder_service.start_background_loop(SessionLocal)
+    # Official WhatsApp Business API sends queued from the dashboard (only when the API is connected).
+    whatsapp_api_service.start_background_loop(SessionLocal)
 
 
 @app.get("/", include_in_schema=False)

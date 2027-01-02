@@ -301,6 +301,24 @@ class AppSetting(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class WhatsAppMessage(Base):
+    """One rider's message through the official WhatsApp Business API (an approved Meta template).
+    QUEUED → SENT or FAILED (CANCELLED if an admin stops the send first); sent a few at a time in the background."""
+    __tablename__ = "whatsapp_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    rider_id = Column(Integer, ForeignKey("riders.id"), nullable=False, index=True)
+    phone = Column(String(20), nullable=False)
+    template_name = Column(String(120), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="QUEUED", index=True)
+    error = Column(Text, nullable=True)
+    wa_message_id = Column(String(120), nullable=True)
+    claimed_at = Column(DateTime, nullable=True)  # when a sender picked it up (SENDING)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    sent_at = Column(DateTime, nullable=True, index=True)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
