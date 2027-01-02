@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, UserPlus, MessageCircle, CheckCheck } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, UserPlus, MessageCircle, CheckCheck, Megaphone } from 'lucide-react';
+import AnnounceRiders from '../components/AnnounceRiders';
 import { ConfirmDialog } from '../components/CampaignModals';
 import { WhatsAppBulkInvite, WhatsAppInviteButton, invitedLabel } from '../components/WhatsAppInvite';
 import { RiderAvatar } from '../components/AdminCrud';
@@ -31,10 +32,12 @@ export default function RidersView({
   onDeleteRider,
   onRestoreRider,
   onWhatsappInvited,
+  canAnnounce = false,
   showTabs = true,
 }) {
   const [bulkInvite, setBulkInvite] = useState(false);
   const [approvingAll, setApprovingAll] = useState(false);
+  const [announcing, setAnnouncing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const cityName = useCityName(); // City is chosen in the top bar
   const [vehicleFilter, setVehicleFilter] = useState('ALL');
@@ -68,6 +71,12 @@ export default function RidersView({
             <button className="btn-approve-all" onClick={() => setApprovingAll(true)} title="Approve every pending rider shown below">
               <CheckCheck size={16} />
               <span>Approve All ({approvable.length})</span>
+            </button>
+          ) : null}
+          {canAnnounce ? (
+            <button className="btn-secondary" onClick={() => setAnnouncing(true)} title="Send a message to every rider in the app" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Megaphone size={16} />
+              <span>Send to All Riders</span>
             </button>
           ) : null}
           <button className="btn-whatsapp" onClick={() => setBulkInvite(true)} title="Send the WhatsApp community invite to many riders">
@@ -256,6 +265,7 @@ export default function RidersView({
           </table>
         </div>
       </div>
+      {announcing ? <AnnounceRiders onClose={() => setAnnouncing(false)} /> : null}
       {approvingAll ? (
         <ConfirmDialog
           title="Approve all pending riders"

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
 import { EmptyState, FilterPills, IconButton, toneColors } from '../components/ui';
@@ -70,13 +70,18 @@ export default function NotificationsScreen({ notifications, onBack, onMarkAllRe
               <Text style={styles.group}>{group}</Text>
               {items.map((n) => {
                 const tone = toneColors(colors, n.tone);
-                const opens = (n.campaignId && onOpenCampaign) || (n.supportId && onOpenSupport);
+                const opens = n.link || (n.campaignId && onOpenCampaign) || (n.supportId && onOpenSupport);
+                const open = () => {
+                  if (n.link) Linking.openURL(n.link).catch(() => {});
+                  else if (n.supportId) onOpenSupport(n.supportId);
+                  else onOpenCampaign(n.campaignId);
+                };
                 return (
                   <TouchableOpacity
                     key={n.id}
                     style={styles.card}
                     disabled={!opens}
-                    onPress={() => (n.supportId ? onOpenSupport(n.supportId) : onOpenCampaign(n.campaignId))}
+                    onPress={open}
                     onLongPress={() => setConfirm({ notification: n })}
                     activeOpacity={0.8}
                   >
@@ -89,6 +94,7 @@ export default function NotificationsScreen({ notifications, onBack, onMarkAllRe
                         <Text style={styles.time}>{ago(n.createdAt) || n.timeLabel}</Text>
                       </View>
                       <Text style={styles.message}>{n.message}</Text>
+                      {n.link ? <Text style={styles.linkHint}>Tap to open</Text> : null}
                     </View>
                     <View style={{ alignItems: 'center', gap: 10 }}>
                       {n.unread ? <View style={styles.unreadDot} /> : null}
@@ -136,6 +142,7 @@ const makeStyles = (c) =>
     icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     title: { fontSize: 16, fontWeight: '800', color: c.text, flex: 1 },
     message: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 20 },
+    linkHint: { fontSize: 13, color: c.primary, fontWeight: '600', marginTop: 6 },
     time: { fontSize: 12, color: c.textMuted },
     clear: { color: c.primary, fontWeight: '700', fontSize: 15 },
     unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.primary, marginTop: 6 },

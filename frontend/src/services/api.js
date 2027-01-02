@@ -95,6 +95,7 @@ export const api = {
   getSystemSettings: () => fetchWithAuth('/admin/system/settings'),
   getWhatsappCommunity: () => fetchWithAuth('/admin/system/whatsapp-community'),
   saveWhatsappCommunity: (data) => fetchWithAuth('/admin/system/whatsapp-community', { method: 'PUT', body: JSON.stringify(data) }),
+  announceRiders: (data) => fetchWithAuth('/admin/system/announce-riders', { method: 'POST', body: JSON.stringify(data) }),
   bulkApproveRiders: (ids) => fetchWithAuth('/admin/riders/bulk-approve', { method: 'POST', body: JSON.stringify({ ids }) }),
   markWhatsappInvited: (riderId) => fetchWithAuth(`/admin/riders/${riderId}/whatsapp-invite`, { method: 'POST' }),
   getResetPreview: () => fetchWithAuth('/admin/system/reset-preview'),

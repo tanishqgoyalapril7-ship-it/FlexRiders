@@ -690,6 +690,7 @@ export default function App() {
     onViewRider: handleViewRiderFull,
     onApproveRider: handleApproveRider,
     onApproveRiders: handleApproveRiders,
+    canAnnounce: currentAdmin?.role === 'SUPER_ADMIN',
     onRejectRider: handleRejectRider,
     onAddNewRider: () => setRiderForm({}),
     onAssignBrand: (r) => setAssignTarget({ rider: r }),

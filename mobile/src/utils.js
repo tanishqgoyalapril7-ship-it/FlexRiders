@@ -19,11 +19,18 @@ export const getInitials = (name) =>
 
 
 // Icon and colour tone for a notification, based on the backend's category.
+// The first https link in a notification (e.g. the WhatsApp community invite), so tapping the notification opens it.
+export function firstLink(text = '') {
+  const m = String(text || '').match(/https:\/\/[^\s<>"']+/);
+  return m ? m[0].replace(/[.,!?)]+$/, '') : null;
+}
+
 export function notificationStyle(category, title = '') {
   if (category === 'PAYMENT') return { icon: 'cash-outline', tone: 'success' };
   if (category === 'BRAND' || title.includes('Brand')) return { icon: 'briefcase-outline', tone: 'primary' };
   if (category === 'REGISTRATION') return { icon: 'person-add-outline', tone: 'primary' };
   if (category === 'CAMPAIGN') return { icon: 'megaphone-outline', tone: 'primary' };
+  if (category === 'ANNOUNCEMENT') return { icon: 'logo-whatsapp', tone: 'success' };
   return { icon: 'notifications-outline', tone: 'warning' };
 }
 

@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { getAuthRole, getAuthToken, loadStoredToken, mobileApi, setAuthToken } from './src/services/api';
 import { ThemeProvider, useStyles, useTheme } from './src/theme';
-import { formatDate, formatDateTime, notificationStyle } from './src/utils';
+import { firstLink, formatDate, formatDateTime, notificationStyle } from './src/utils';
 import { BootSplash, BRAND_SLIDES, LanguageScreen, LocationPrompt, RIDER_SLIDES, RoleChoiceScreen, StartScreen, Walkthrough } from './src/screens/onboarding/Onboarding';
 import RiderSignup from './src/screens/onboarding/RiderSignup';
 import TshirtScreen from './src/screens/rider/TshirtScreen';
@@ -158,6 +158,8 @@ const toNotification = (n) => ({
   campaignId: n.category === 'CAMPAIGN' && /^\d+$/.test(n.reference_id || '') ? Number(n.reference_id) : null,
   // Support replies open that conversation.
   supportId: n.category === 'SUPPORT' && /^\d+$/.test(n.reference_id || '') ? Number(n.reference_id) : null,
+  // Announcements (e.g. "Join our WhatsApp community") open the link they carry.
+  link: n.category === 'ANNOUNCEMENT' ? firstLink(n.message) : null,
   unread: !n.is_read,
   timeLabel: formatDateTime(n.created_at),
   createdAt: n.created_at,

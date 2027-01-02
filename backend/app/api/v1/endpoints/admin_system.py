@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.core.security import UserRole, get_password_hash
 from app.models.all_models import User
 from app.schemas.all_schemas import AdminUserCreate, AdminUserUpdate, ResetRequest
+from app.services import announcement_service as ann
 from app.services import data_admin_service as das
 from app.services.audit_service import log_admin_action
 
@@ -188,3 +189,23 @@ def reset(data: ResetRequest, db: Session = Depends(get_db), admin: User = Depen
         return das.reset_data(db, data.scope, data.confirmation, admin)
     except das.DataAdminError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+# --- Send to all riders (in-app notification) ---------------------------------------------------------------
+class AnnouncementIn(BaseModel):
+    title: str = ""
+    message: str = ""
+    statuses: Optional[List[str]] = None
+    preview: bool = False  # True: only count who would get it
+
+
+@system_router.post("/announce-riders")
+def announce_riders(payload: AnnouncementIn, db: Session = Depends(get_db), admin: User = Depends(require_super_admin)):
+    """Dashboard → Riders → Send to all riders. With preview, only returns how many riders it would reach."""
+    try:
+        if payload.preview:
+            return {"recipients": len(ann.recipients(db, payload.statuses)), "sent": 0}
+        sent = ann.send(db, admin, payload.title, payload.message, payload.statuses)
+    except ann.AnnouncementError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"recipients": sent, "sent": sent}
