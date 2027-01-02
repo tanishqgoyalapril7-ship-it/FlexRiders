@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
-import { formatDateRange, formatINR } from '../utils';
-import { BrandAvatar, PrimaryButton } from './ui';
+import { formatINR } from '../utils';
+import { PrimaryButton } from './ui';
 
 export const distanceLabel = (km) => (km == null ? null : km < 1 ? `${Math.round(km * 1000)} m away` : `${km.toFixed(1)} km away`);
 

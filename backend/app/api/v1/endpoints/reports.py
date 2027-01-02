@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 from app.core.database import get_db
@@ -357,11 +357,11 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
     campaign_rows = []
     for c in campaigns:
         slots = used.get(c.id, 0)
-        status = c.status
-        if status in CampaignStatus.PUBLISHED:  # Same rule as sync_campaign_status, without writing
-            status = CampaignStatus.FULL if slots >= svc.slot_capacity(c) else CampaignStatus.ACTIVE if c.start_date <= today else CampaignStatus.OPEN
-        elif status == CampaignStatus.DRAFT:
-            status = "APPROVED"  # Approved brand campaign, not live until published
+        campaign_status = c.status
+        if campaign_status in CampaignStatus.PUBLISHED:  # Same rule as sync_campaign_status, without writing
+            campaign_status = CampaignStatus.FULL if slots >= svc.slot_capacity(c) else CampaignStatus.ACTIVE if c.start_date <= today else CampaignStatus.OPEN
+        elif campaign_status == CampaignStatus.DRAFT:
+            campaign_status = "APPROVED"  # Approved brand campaign, not live until published
         contracted = fs.contracted_rider_days(c)
         # Delivered = approved days, one per rider per date, on eligible dates (as the Delivery tab counts).
         delivered = min(sum(1 for _, day in approved_days.get(c.id, ()) if fs.is_eligible_date(c, day)), contracted)
@@ -371,7 +371,7 @@ def operations_overview(db: Session = Depends(get_db), admin: User = Depends(get
                 "name": c.name,
                 "brand": c.brand.name if c.brand else "",
                 "brand_logo": c.brand.logo if c.brand else None,
-                "status": status,
+                "status": campaign_status,
                 "required_riders": c.total_slots,
                 "assigned_riders": slots,
                 "contracted_rider_days": contracted,

@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.models.all_models import Rider, RiderDocument, RiderBrandAssignment, Payment, PaymentStatus, Notification
+from app.models.all_models import Rider, Payment
 from app.schemas.all_schemas import (
     RiderDetailResponse,
     RiderProfileUpdateRequest,
@@ -9,7 +9,6 @@ from app.schemas.all_schemas import (
     PaymentMonthlySummary,
     PaymentResponse,
     DocumentResponse,
-    NotificationResponse,
 )
 from app.api.deps import get_current_rider
 from app.core.security import verify_password
@@ -18,8 +17,7 @@ from app.services import data_admin_service as das
 from app.services import campaign_service as svc
 from datetime import datetime
 from app.services.payment_service import calculate_rider_earnings
-from typing import List, Optional
-from sqlalchemy import desc
+from typing import Optional
 
 router = APIRouter()
 

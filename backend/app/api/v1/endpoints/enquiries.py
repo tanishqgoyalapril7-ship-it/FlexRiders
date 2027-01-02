@@ -22,6 +22,7 @@ from app.models.all_models import Brand, BrandEnquiry, EnquiryStatus, User
 from app.services import email_service as mail
 from app.services.audit_service import log_admin_action
 from app.services.notification_service import send_notification
+from app.core.client_address import client_address
 
 public_router = APIRouter()
 admin_router = APIRouter()
@@ -70,9 +71,7 @@ def _clean(value: Optional[str]) -> Optional[str]:
 
 
 def _client_key(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    address = forwarded.split(",")[0].strip() or (request.client.host if request.client else "") or "unknown"
-    return hmac.new(settings.SECRET_KEY.encode(), f"enquiry:{address}".encode(), hashlib.sha256).hexdigest()[:40]
+    return hmac.new(settings.SECRET_KEY.encode(), f"enquiry:{client_address(request)}".encode(), hashlib.sha256).hexdigest()[:40]
 
 
 @public_router.post("/enquiries")

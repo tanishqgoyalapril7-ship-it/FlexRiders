@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { KeyboardView } from '../components/ds';
 import { Ionicons } from '@expo/vector-icons';
 import { supportApi } from '../services/api';
@@ -7,7 +7,7 @@ import { subscribeSignals } from '../services/realtime';
 import { useStyles, useTheme } from '../theme';
 import { Card, EmptyState, PrimaryButton, ScreenHeader, SectionHeader } from '../components/ui';
 import { formatDateTime } from '../utils';
-import SupportChat, { StatusChip, STATUS_TONE, RIDER_LABELS } from './SupportChat';
+import SupportChat, { StatusChip } from './SupportChat';
 
 // Quick starts: tapping one prefills the subject of a new conversation.
 const TOPICS = [

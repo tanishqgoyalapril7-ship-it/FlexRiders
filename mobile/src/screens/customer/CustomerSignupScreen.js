@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';
 import { Button, Field, Header, LinkText, Screen, Title } from '../../components/ds';

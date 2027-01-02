@@ -1,14 +1,14 @@
 // Verification Status (documents + profile review) and Select Working Areas. Both are used right after
 // sign-up and from the You tab.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { getCachedDeviceLocation } from '../../services/locationService';
 
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
-import { Badge, Button, Card, Chip, Empty, Header, Screen } from '../../components/ds';
+import { Badge, Button, Card, Chip, Header, Screen } from '../../components/ds';
 import { ID_TYPES, pickDocument } from './RiderSignup';
 import { vehicleProofDocType } from '../../components/formFields';
 import { MAX_WORKING_AREAS } from '../../components/WorkingAreasEditor';

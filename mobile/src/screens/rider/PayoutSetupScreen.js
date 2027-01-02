@@ -1,7 +1,7 @@
 // Payout details, asked once at the first payout instead of at sign-up: the UPI ID the money goes to, and an
 // ID proof (Aadhaar, PAN, driving licence…) the payments team checks before paying. Vehicle proof is optional.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';

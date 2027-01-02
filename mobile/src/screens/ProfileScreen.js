@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../theme';
-import { Card, OutlineButton, PrimaryButton, ScreenHeader, SectionHeader, StatusBadge } from '../components/ui';
+import { PrimaryButton, ScreenHeader } from '../components/ui';
 import { AutocompleteField, DateOfBirthField, FieldLabel, VehicleCategoryField, ageOn, vehicleCategoryLabel } from '../components/formFields';
 import ConfirmSheet from '../components/ConfirmSheet';
 import { Badge, Button, Header, IconChip, Section, KeyboardView } from '../components/ds';

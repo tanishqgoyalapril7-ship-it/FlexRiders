@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CreditCard, Plus, Download, CheckCircle, XCircle, Search, Filter } from 'lucide-react';
+import { Plus, Download, CheckCircle, Search } from 'lucide-react';
 
 export default function PaymentsView({
   payments = [],

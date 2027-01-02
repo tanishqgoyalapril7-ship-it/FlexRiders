@@ -35,7 +35,6 @@ from app.models.campaign_models import (
     CampaignStatus,
     FinancialAdjustment,
     PayoutStatus,
-    PhotoSlot,
     PhotoStatus,
 )
 
@@ -629,7 +628,7 @@ def create_snapshot(db: Session, campaign: Campaign) -> CampaignFulfillmentSnaps
     full = sum(1 for a in assignments if perf[a.id]["approved_days_so_far"] >= perf[a.id]["target_days"] > 0)
     data = {
         "campaign": campaign.name,
-        "brand": campaign.brand.name if campaign.brand else None,
+        "brand_name": campaign.brand.name if campaign.brand else None,
         "final_status": f["delivery_status"],
         "closed_as": campaign.status,
         "closed_at": datetime.utcnow().isoformat(),

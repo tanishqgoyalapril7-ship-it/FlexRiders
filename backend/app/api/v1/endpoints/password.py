@@ -23,6 +23,7 @@ from app.models.all_models import Brand, Rider, User
 from app.schemas.all_schemas import normalize_email
 from app.services import email_service as mail
 from app.services import sms_service as sms
+from app.core.client_address import client_address
 
 router = APIRouter()
 
@@ -56,8 +57,7 @@ class ChangeIn(BaseModel):
 
 
 def _client(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return mail.client_key(forwarded.split(",")[0].strip() or (request.client.host if request.client else "") or "unknown")
+    return mail.client_key(client_address(request))
 
 
 RESET_ROLES = (UserRole.RIDER, UserRole.CUSTOMER)  # Riders and brands reset their own password; admins never

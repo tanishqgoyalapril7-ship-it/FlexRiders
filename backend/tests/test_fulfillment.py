@@ -328,6 +328,9 @@ def test_closing_snapshot_is_immutable(db_session, admin):
     data = json.loads(snapshot.data)
     assert data["contracted_rider_days"] == 10 and data["delivered_rider_days"] == 5
     assert data["final_status"] == "COMPLETED_WITH_SHORTFALL"
+    # The brand's name and the brand money figures are separate keys (the name used to be overwritten).
+    assert data["brand_name"] == (campaign.brand.name if campaign.brand else None)
+    assert isinstance(data["brand"], dict) and "contract_value" in data["brand"]
 
     # A later correction changes live figures but never the snapshot.
     first = a.activities[0]

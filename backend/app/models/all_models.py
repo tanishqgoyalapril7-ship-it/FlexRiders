@@ -8,7 +8,6 @@ from sqlalchemy import (
     ForeignKey,
     Float,
     Text,
-    Enum,
     Index,
 )
 from sqlalchemy.orm import relationship

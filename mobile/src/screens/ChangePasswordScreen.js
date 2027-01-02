@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { mobileApi } from '../services/api';
 import { useStyles } from '../theme';
 import { OutlineButton, PrimaryButton } from '../components/ui';

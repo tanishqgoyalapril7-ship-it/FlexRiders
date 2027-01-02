@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_customer, get_db
 from app.core.config import settings
 from app.core.security import create_access_token, get_password_hash, UserRole
-from app.models.all_models import AuditLog, Brand, Notification, User
+from app.models.all_models import Brand, Notification, User
 from app.models.campaign_models import (
     Campaign,
     CampaignActivityPhoto,

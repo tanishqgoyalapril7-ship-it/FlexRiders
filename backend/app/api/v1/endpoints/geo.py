@@ -13,6 +13,7 @@ from app.api.deps import get_current_rider
 from app.core.database import get_db
 from app.models.all_models import Rider, RiderWorkingArea
 from app.services import geo_service as geo
+from app.core.client_address import client_address
 
 router = APIRouter()
 rider_router = APIRouter()
@@ -23,8 +24,7 @@ _recent: Dict[str, Deque[float]] = {}
 
 
 def _client_key(request: Request) -> str:
-    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (request.client.host if request.client else "")
-    return hashlib.sha256(ip.encode()).hexdigest()[:32]
+    return hashlib.sha256(client_address(request).encode()).hexdigest()[:32]
 
 
 @router.get("/search")

@@ -2,7 +2,7 @@
 // map, and Daily Activity. Every value comes from the campaign record, the rider's own route points or
 // today's photo slots.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { assetUrl, mobileApi } from '../../services/api';
 import { useStyles, useTheme } from '../../theme';

@@ -22,7 +22,6 @@ from app.models.campaign_models import (
     CampaignAssignment,
     CampaignDailyActivity,
     ActivityChangeLog,
-    CampaignBrandKit,
     CampaignPayout,
     CampaignStatus,
     KitStatus,

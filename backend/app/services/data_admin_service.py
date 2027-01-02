@@ -4,15 +4,12 @@ Rule of thumb: a record is hard-deleted only when nothing historical (payments, 
 activity, photos, brand money, assignments) depends on it. Otherwise it is archived / deactivated /
 cancelled so reports, payouts and fulfilment figures stay intact.
 """
-import os
-import shutil
 from datetime import datetime
 from typing import Dict, List, Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.security import UserRole
 from app.models.all_models import (
     RiderReferral,

@@ -1,11 +1,11 @@
 // Before sign-in: boot splash, first-launch walkthrough, language, Rider/Brand choice; and the location
 // pre-prompt shown once after sign-up (the OS prompt only appears when the rider taps Allow).
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Easing, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Dimensions, Easing, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStyles, useTheme } from '../../theme';
 import { useT } from '../../i18n';
-import { Button, Header, Screen, AuthLayout, IconChip } from '../../components/ds';
+import { Button, Header, Screen } from '../../components/ds';
 
 /** Launch screen. It opens exactly like the native splash (same background and logo, same size), then the
  * logo lifts, the wordmark and tagline slide in and three dots pulse while the saved session loads. */

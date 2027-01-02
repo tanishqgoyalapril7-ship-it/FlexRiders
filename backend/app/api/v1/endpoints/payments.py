@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from app.core.database import get_db
-from app.models.all_models import Payment, Rider, Brand, User, PaymentStatus
-from app.schemas.all_schemas import PaymentCancel, PaymentCreate, PaymentEdit, PaymentUpdate, PaymentResponse
+from app.models.all_models import Payment, Rider, User, PaymentStatus
+from app.schemas.all_schemas import PaymentCancel, PaymentCreate, PaymentEdit, PaymentResponse
 from app.api.deps import get_current_admin
 from app.services import city_service as cs
 from app.services.payment_service import create_payment, process_payment_transaction

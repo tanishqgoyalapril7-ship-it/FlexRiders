@@ -1,16 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { DatePickerField, TimePickerField, parseDate, toISODate } from '../../components/PickerFields';
-import {
-  Alert,
-  Image,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { mobileApi } from '../../services/api';
@@ -20,7 +10,7 @@ import { Card } from '../../components/ui';
 import { Button, Header, KeyboardView } from '../../components/ds';
 import CampaignPlanner from '../../components/CampaignPlanner';
 import { shrinkDocument } from '../onboarding/RiderSignup';
-import { computeDurationDays, computeEndDate, formatINR } from '../../utils';
+import { computeDurationDays, formatINR } from '../../utils';
 
 // Same choices as the admin's campaign form.
 const VEHICLES = [

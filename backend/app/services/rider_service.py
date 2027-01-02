@@ -1,21 +1,17 @@
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 from app.models.all_models import (
     User,
     Rider,
     RiderDocument,
-    Brand,
-    RiderBrandAssignment,
     RiderStatus,
 )
 from app.schemas.all_schemas import RiderRegistrationRequest
 from app.core.config import settings
 from app.core.security import get_password_hash, UserRole
 from app.services.notification_service import send_notification
-from app.services.audit_service import log_admin_action
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional
 
 # Private folder for driver selfies. Never served through the public /uploads route.
 SELFIE_FOLDER = "selfies"

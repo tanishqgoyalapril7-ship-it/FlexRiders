@@ -12,7 +12,7 @@ import hashlib
 import hmac
 import logging
 from datetime import datetime
-from typing import Any, Dict, Iterable, Optional
+from typing import Dict, Iterable
 
 import httpx
 

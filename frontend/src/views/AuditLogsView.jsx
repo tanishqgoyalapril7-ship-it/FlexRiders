@@ -1,5 +1,4 @@
 import React from 'react';
-import { ShieldCheck, Clock, User, HardDrive } from 'lucide-react';
 
 export default function AuditLogsView({ auditLogs = [] }) {
   return (

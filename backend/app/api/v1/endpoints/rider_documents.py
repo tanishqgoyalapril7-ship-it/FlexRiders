@@ -1,6 +1,5 @@
 """Rider identity and vehicle documents: the rider uploads them from the app (after creating the account),
 admins verify or reject them. Files are private: served only through these authenticated endpoints."""
-from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile

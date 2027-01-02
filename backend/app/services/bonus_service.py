@@ -96,7 +96,6 @@ def add_bonus(db: Session, campaign: Campaign, admin: User, assignment_id: int, 
     db.commit()
     db.refresh(payment)
 
-    paid_text = "paid" if already_paid else "added to your wallet"
     log_admin_action(
         db=db, admin_user=admin, action="RIDER_BONUS_ADDED", target_type="PAYMENT", target_id=str(payment.id),
         details=f"Bonus ₹{amount:,.0f} {'(already paid) ' if already_paid else ''}for {rider.full_name} ({rider.rider_id}) "

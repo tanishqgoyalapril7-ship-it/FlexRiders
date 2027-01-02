@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import or_, desc
 from app.core.database import get_db
-from app.models.all_models import Rider, RiderDocument, RiderBrandAssignment, User, RiderStatus
+from app.models.all_models import Rider, RiderBrandAssignment, User, RiderStatus
 from app.schemas.all_schemas import (
     AdminRiderCreate,
     AdminRiderUpdate,

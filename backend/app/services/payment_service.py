@@ -1,9 +1,8 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import func
-from app.models.all_models import Payment, Rider, Brand, User, PaymentStatus
+from app.models.all_models import Payment, Rider, User, PaymentStatus
 from app.services.notification_service import send_notification
 from app.services.audit_service import log_admin_action
-from datetime import datetime, date
+from datetime import datetime
 import random
 import string
 from typing import Optional, Dict, Any

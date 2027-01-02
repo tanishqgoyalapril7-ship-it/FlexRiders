@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { mobileApi } from '../services/api';
 import { useStyles, useTheme } from '../theme';
 import { Card } from './ui';
-import { computeDurationDays, computeEndDate, formatDateRange, formatINR } from '../utils';
+import { computeEndDate, formatDateRange, formatINR } from '../utils';
 
 const BUDGET_PRESETS = [10000, 25000, 50000, 100000];
 const DURATION_PRESETS = [7, 14, 21, 30];

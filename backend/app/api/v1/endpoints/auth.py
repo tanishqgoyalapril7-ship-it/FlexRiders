@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.security import verify_password, get_password_hash, create_access_token, UserRole
+from app.core.security import verify_password, create_access_token, UserRole
 from app.core.config import settings
 from app.models.all_models import User, Rider, Brand
 from app.schemas.all_schemas import Token, LoginRequest, OTPRequest, OTPVerifyRequest, RiderRegistrationRequest

@@ -6,7 +6,7 @@ Admin: configure the optional offer on a campaign (the approval queue is in this
 """
 import hashlib
 from datetime import date, datetime, timedelta
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import Response
@@ -29,6 +29,7 @@ from app.services import offer_service as svc
 from app.services import storage_service as storage
 from app.services.audit_service import log_admin_action
 from app.services.notification_service import send_notification
+from app.core.client_address import client_address
 
 public_router = APIRouter()
 admin_router = APIRouter()
@@ -41,8 +42,7 @@ SUBMITTED_MESSAGE = (
 
 
 def _address(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "") or "unknown"
+    return client_address(request)
 
 
 def _bad(e: Exception) -> HTTPException:

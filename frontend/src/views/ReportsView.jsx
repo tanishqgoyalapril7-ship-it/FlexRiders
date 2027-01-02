@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileSpreadsheet, Download, Users, CreditCard, BarChart2 } from 'lucide-react';
+import { Download, Users, CreditCard } from 'lucide-react';
 import { api } from '../services/api';
 import { toast } from '../components/Feedback';
 

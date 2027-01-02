@@ -3,7 +3,7 @@ import { api } from '../services/api';
 import { vehicleLabel } from './CampaignShared';
 import RiderDocuments from './RiderDocuments';
 import { CityPicker, useCityName } from './CitySwitcher';
-import { X, CheckCircle, XCircle, AlertTriangle, FileText, Check, Shield } from 'lucide-react';
+import { X } from 'lucide-react';
 
 /** Issues a temporary password (shown once) for a rider who can't reset by email. */
 function ResetPasswordButton({ rider }) {
