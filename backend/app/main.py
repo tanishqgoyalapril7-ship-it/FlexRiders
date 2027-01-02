@@ -112,7 +112,9 @@ def root_redirect():
 
 
 @app.get("/health", tags=["Health"])
-def health_check():
+async def health_check():
+    # async: answered on the event loop, so Render's 5-second health check still gets a reply when every
+    # worker thread is busy waiting on the database (a sync handler queued behind them and got the server restarted).
     return {
         "status": "healthy",
         "service": settings.PROJECT_NAME,
