@@ -1976,3 +1976,23 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .bonus-actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
 .bonus-actions .form-hint { margin-right: auto; }
 @media (max-width: 900px) { .bonus-form { grid-template-columns: 1fr; } }
+
+/* Notification cards and bell-menu items open the record they are about. */
+.notif-open {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.notif-open:hover .notif-open-hint,
+.notif-open:focus-visible .notif-open-hint { color: #2563EB; }
+.notif-open:hover > div:first-child { color: #2563EB !important; }
+.notif-open:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+.notif-open-hint { color: #94A3B8; font-weight: 600; }

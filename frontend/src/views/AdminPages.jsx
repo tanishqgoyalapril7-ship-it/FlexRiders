@@ -1,6 +1,6 @@
 import logoDark from '../assets/fr-mark-dark.png';
 import React, { useEffect, useState } from 'react';
-import { Bell, CheckCheck, Trash2, UserPlus } from 'lucide-react';
+import { Bell, CheckCheck, ChevronRight, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../services/api';
 import { AdminUserFormModal, PasswordInput } from '../components/AdminCrud';
 import { DangerDialog, toast } from '../components/Feedback';
@@ -293,7 +293,7 @@ export function SettingsView({ currentAdmin, onDataReset }) {
 // Notifications
 // ---------------------------------------------------------------------------
 
-export function NotificationsView({ notifications, onChanged }) {
+export function NotificationsView({ notifications, onChanged, onOpen }) {
   const [danger, setDanger] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const readCount = notifications.filter((n) => n.is_read).length;
@@ -378,14 +378,17 @@ export function NotificationsView({ notifications, onChanged }) {
                   gap: 12,
                 }}
               >
-                <div style={{ flex: 1 }}>
+                <button type="button" className="notif-open" style={{ flex: 1 }} onClick={() => onOpen && onOpen(n)} title="Open">
                   <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0F172A' }}>
                     {!n.is_read ? <span className="notification-dot" style={{ position: 'static', display: 'inline-block', marginRight: 6 }} /> : null}
                     {n.title}
                   </div>
                   <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: 3 }}>{n.message}</div>
-                  <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginTop: 4 }}>{new Date(n.created_at).toLocaleString()}</div>
-                </div>
+                  <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginTop: 4 }}>
+                    {new Date(n.created_at).toLocaleString()}
+                    {onOpen ? <span className="notif-open-hint"> · Open <ChevronRight size={12} style={{ verticalAlign: '-2px' }} /></span> : null}
+                  </div>
+                </button>
                 <span className="status-pill pill-approved">{n.category}</span>
                 {!n.is_read ? (
                   <button className="btn-sm-view" onClick={() => api.markNotificationRead(n.id).then(onChanged).catch((err) => toast.error(err.message))}>

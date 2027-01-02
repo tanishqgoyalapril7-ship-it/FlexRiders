@@ -261,7 +261,7 @@ function ShareCampaignCard({ campaign, onChanged }) {
   );
 }
 
-export default function CampaignDetailView({ campaignId, brands = [], onBack, onViewRider, onChanged }) {
+export default function CampaignDetailView({ campaignId, brands = [], onBack, backLabel = 'All campaigns', onViewRider, onChanged }) {
   const [campaign, setCampaign] = useState(null);
   const [riders, setRiders] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -365,7 +365,7 @@ export default function CampaignDetailView({ campaignId, brands = [], onBack, on
       <div>
         <button className="card-action-link" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
           <ArrowLeft size={15} />
-          All campaigns
+          {backLabel}
         </button>
         <div className="card">
           <div className="campaign-header-card">

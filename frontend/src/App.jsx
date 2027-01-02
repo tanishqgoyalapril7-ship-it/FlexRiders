@@ -182,10 +182,42 @@ export default function App() {
   // open (a stronger chime for website enquiries/chats), with a toast and the unread count in the tab title.
   const seenNotifRef = useRef(null);
   const [popups, setPopups] = useState([]);
-  const openNotification = (n) => {
+  // Opens the record a notification is about: the rider (with documents), the campaign, or the brand.
+  // Kinds without a single record (enquiries, support, offers, photos, payments…) open their page.
+  const openNotification = async (n) => {
     setPopups((list) => list.filter((p) => p.id !== n.id));
-    (n.ids || [n.id]).filter((id) => typeof id === 'number').forEach((id) => api.markNotificationRead(id).catch(() => {}));
-    setActiveView(viewFor(n));
+    const ids = (n.ids || [n.id]).filter((id) => typeof id === 'number');
+    ids.forEach((id) => api.markNotificationRead(id).catch(() => {}));
+    if (ids.length) setNotifications((list) => list.map((x) => (ids.includes(x.id) ? { ...x, is_read: true } : x)));
+    const view = viewFor(n);
+    const ref = n.reference_id == null ? '' : String(n.reference_id);
+    const numeric = /^\d+$/.test(ref);
+    if (view === 'riders' && ref) {
+      // New-rider alerts carry the rider code (SR-000048); document and vehicle alerts carry the rider's id.
+      const known = riders.find((r) => r.rider_id === ref || String(r.id) === ref);
+      const id = known ? known.id : numeric ? Number(ref) : null;
+      setRiderFilter('ALL');
+      setActiveView('riders');
+      if (id == null) return toast.error('This rider could not be found. They may have been deleted.');
+      try {
+        setInspectedRider(await api.getRiderDetail(id));
+      } catch (e) {
+        toast.error(e.message || 'This rider could not be opened.');
+      }
+      return;
+    }
+    if (view === 'campaign-requests' && numeric) {
+      setSelectedCampaignId(Number(ref));
+      setCampaignBackView(activeViewRef.current === 'notifications' ? 'notifications' : 'campaign-requests');
+      setActiveView('campaign-detail');
+      return;
+    }
+    if (view === 'brands' && numeric) {
+      setCustomerId(Number(ref));
+      setActiveView('customer');
+      return;
+    }
+    setActiveView(view);
   };
   const openRef = useRef(openNotification);
   openRef.current = openNotification;
@@ -681,6 +713,7 @@ export default function App() {
           adminUser={currentAdmin}
           onLogout={logout}
           onViewAllNotifications={() => setActiveView('notifications')}
+          onOpenNotification={openNotification}
         />
         <React.Fragment key={cityKey}>
 
@@ -741,7 +774,7 @@ export default function App() {
           />
         )}
 
-        {activeView === 'notifications' && <NotificationsView notifications={notifications} onChanged={refreshAllData} />}
+        {activeView === 'notifications' && <NotificationsView notifications={notifications} onChanged={refreshAllData} onOpen={openNotification} />}
 
         {activeView === 'campaigns' && (
           <CampaignsView
@@ -761,6 +794,7 @@ export default function App() {
             key={selectedCampaignId}
             campaignId={selectedCampaignId}
             brands={brands}
+            backLabel={{ notifications: 'Notifications', customer: 'Brand', 'campaign-requests': 'Campaign requests' }[campaignBackView] || 'All campaigns'}
             onBack={() => {
               setActiveView(campaignBackView);
               setCampaignBackView('campaigns');

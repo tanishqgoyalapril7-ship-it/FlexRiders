@@ -13,6 +13,7 @@ export default function Topbar({
   adminUser,
   onLogout,
   onViewAllNotifications,
+  onOpenNotification,
 }) {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const [sound, setSound] = useState(soundOn());
@@ -126,10 +127,20 @@ export default function Topbar({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '280px', overflowY: 'auto' }}>
                 {notifications.length === 0 ? <div style={{ fontSize: '0.8rem', color: '#94A3B8' }}>No notifications.</div> : null}
                 {notifications.slice(0, 5).map((n) => (
-                  <div key={n.id} style={{ fontSize: '0.8rem', padding: '6px 0', borderBottom: '1px solid #F1F5F9' }}>
+                  <button
+                    type="button"
+                    key={n.id}
+                    className="notif-open"
+                    title="Open"
+                    onClick={() => {
+                      setShowNotifDropdown(false);
+                      onOpenNotification && onOpenNotification(n);
+                    }}
+                    style={{ fontSize: '0.8rem', padding: '6px 4px', borderBottom: '1px solid #F1F5F9' }}
+                  >
                     <div style={{ fontWeight: 600, color: '#0F172A' }}>{n.title}</div>
                     <div style={{ color: '#64748B', fontSize: '0.74rem' }}>{n.message}</div>
-                  </div>
+                  </button>
                 ))}
               </div>
               <button
