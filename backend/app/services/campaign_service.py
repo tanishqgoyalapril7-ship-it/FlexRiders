@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.models.all_models import Rider, RiderStatus, User
@@ -43,6 +43,16 @@ from app.services.payment_service import create_payment, process_payment_transac
 ELIGIBLE_RIDER_STATUSES = (RiderStatus.APPROVED, RiderStatus.ACTIVE)
 
 
+# Campaign lists build every row from these relations: load them in one batched query each instead of
+# one query per campaign (every query is a round trip to the database).
+LIST_LOAD = (
+    selectinload(Campaign.assignments),
+    selectinload(Campaign.extensions),
+    selectinload(Campaign.brand_kit),
+    selectinload(Campaign.feature_config),
+)
+
+
 class CampaignError(ValueError):
     """A business-rule violation, reported to the client as a 400 response."""
 
@@ -65,12 +75,19 @@ def slots_used(db: Session, campaign_id: int) -> int:
 def slots_reserved(db: Session, campaign_id: int) -> int:
     """Slots taken: riders in the campaign plus pending join requests, which hold a slot until an admin
     approves (it becomes an assignment), rejects or the rider withdraws (the slot frees up)."""
+    # Both counts in one query (one round trip to the database instead of two).
+    used = (
+        db.query(func.count(CampaignAssignment.id))
+        .filter(CampaignAssignment.campaign_id == campaign_id, CampaignAssignment.status.in_(AssignmentStatus.SLOT_HOLDING))
+        .scalar_subquery()
+    )
     pending = (
         db.query(func.count(CampaignApplication.id))
         .filter(CampaignApplication.campaign_id == campaign_id, CampaignApplication.status == ApplicationStatus.REQUESTED)
-        .scalar()
+        .scalar_subquery()
     )
-    return slots_used(db, campaign_id) + pending
+    used_n, pending_n = db.query(used, pending).one()
+    return (used_n or 0) + (pending_n or 0)
 
 
 def remaining_slots(db: Session, campaign: Campaign) -> int:
@@ -1782,13 +1799,13 @@ def rider_progress(assignment: CampaignAssignment, today: Optional[date] = None,
 
 
 def campaign_stats(db: Session, campaign: Campaign) -> dict:
-    used = slots_used(db, campaign.id)
     assignment_counts = dict(
         db.query(CampaignAssignment.status, func.count(CampaignAssignment.id))
         .filter(CampaignAssignment.campaign_id == campaign.id)
         .group_by(CampaignAssignment.status)
         .all()
     )
+    used = sum(n for status, n in assignment_counts.items() if status in AssignmentStatus.SLOT_HOLDING)  # = slots_used()
     requested = (
         db.query(func.count(CampaignApplication.id))
         .filter(CampaignApplication.campaign_id == campaign.id, CampaignApplication.status == ApplicationStatus.REQUESTED)

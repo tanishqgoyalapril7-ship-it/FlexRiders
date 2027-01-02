@@ -365,7 +365,7 @@ def list_customer_campaigns(
             )
         )
 
-    campaigns = [svc.sync_campaign_status(db, c) for c in query.order_by(Campaign.created_at.desc()).all()]
+    campaigns = [svc.sync_campaign_status(db, c) for c in query.options(*svc.LIST_LOAD).order_by(Campaign.created_at.desc()).all()]
     if wanted:
         campaigns = [c for c in campaigns if svc.brand_status(c)["key"] in wanted]
     return [_customer_campaign_response(c, db) for c in campaigns]

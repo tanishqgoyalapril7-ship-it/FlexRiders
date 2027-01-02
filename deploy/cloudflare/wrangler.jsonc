@@ -13,7 +13,7 @@
     "not_found_handling": "404-page",
     // The Worker decides for the API and dashboard paths; the website's files are served straight from the
     // asset store (free, not counted as Worker requests), with the hardening headers from public/_headers.
-    "run_worker_first": ["/api/*", "/uploads/*", "/admin", "/admin/*", "/brand", "/brand/*", "/campaign/*"]
+    "run_worker_first": ["/api/*", "/uploads/*", "/models/*", "/admin", "/admin/*", "/brand", "/brand/*", "/campaign/*"]
   },
   "vars": {
     // Set once the API server is up (Oracle Cloud + Cloudflare Tunnel).

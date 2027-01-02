@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, selectinload
 
 from app.api.deps import get_current_admin, get_current_rider
 from app.services import city_service as cs
@@ -261,7 +261,8 @@ def _campaign_dict(db: Session, campaign: Campaign, with_stats: bool = True) -> 
 
 def _geo_dict(db: Session, campaign: Campaign) -> dict:
     """Target, radii and what the expansion engine is doing (same values for admin, brand and riders)."""
-    remaining = svc.remaining_slots(db, campaign)
+    reserved = svc.slots_reserved(db, campaign.id)
+    remaining = max(svc.slot_capacity(campaign) - reserved, 0)  # = svc.remaining_slots(), without counting twice
     state = geo.expansion_state(campaign, remaining, accepting=campaign.status == CampaignStatus.OPEN)
     return {
         "targeted": geo.is_targeted(campaign),
@@ -278,7 +279,7 @@ def _geo_dict(db: Session, campaign: Campaign) -> dict:
         "expansion_label": state["label"],
         "next_expansion_at": state["next_expansion_at"],
         "required_riders": svc.slot_capacity(campaign),
-        "filled_riders": svc.slots_reserved(db, campaign.id),
+        "filled_riders": reserved,
     }
 
 
@@ -569,7 +570,7 @@ def list_campaigns(
         query = query.filter(Campaign.start_date >= start_from)
     if end_to:
         query = query.filter(Campaign.end_date <= end_to)
-    campaigns = [svc.sync_campaign_status(db, c) for c in query.order_by(Campaign.start_date.desc(), Campaign.id.desc()).all()]
+    campaigns = [svc.sync_campaign_status(db, c) for c in query.options(*svc.LIST_LOAD).order_by(Campaign.start_date.desc(), Campaign.id.desc()).all()]
     if status and status != "ALL":
         campaigns = [c for c in campaigns if c.status == status]
     if vehicle and vehicle != "ALL":
@@ -1387,6 +1388,13 @@ def list_campaign_riders(campaign_id: int, db: Session = Depends(get_db), admin:
     assignments = (
         db.query(CampaignAssignment)
         .filter(CampaignAssignment.campaign_id == campaign_id)
+        # Each row reads the rider, their days with photos and their payout: load those in a few
+        # batched queries instead of several per rider (every query is a round trip to the database).
+        .options(
+            selectinload(CampaignAssignment.rider),
+            selectinload(CampaignAssignment.activities).selectinload(CampaignDailyActivity.photos),
+            selectinload(CampaignAssignment.payout),
+        )
         .order_by(CampaignAssignment.assigned_at.desc())
         .all()
     )
@@ -1422,7 +1430,12 @@ def list_photos(
 ):
     """Every proof photo (3 per completed rider-day). Legacy single-photo days are listed as one row each."""
     _get_campaign(db, campaign_id)
-    query = db.query(CampaignActivityPhoto).filter(CampaignActivityPhoto.campaign_id == campaign_id)
+    query = db.query(CampaignActivityPhoto).filter(CampaignActivityPhoto.campaign_id == campaign_id).options(
+        # Batched: each photo row reads its day, that day's rider, assignment and sibling photos.
+        selectinload(CampaignActivityPhoto.activity).selectinload(CampaignDailyActivity.rider),
+        selectinload(CampaignActivityPhoto.activity).selectinload(CampaignDailyActivity.assignment),
+        selectinload(CampaignActivityPhoto.activity).selectinload(CampaignDailyActivity.photos),
+    )
     if status and status != "ALL":
         query = query.filter(CampaignActivityPhoto.status == status)
     rows = [_photo_dict(p) for p in query.all()]
@@ -1501,7 +1514,13 @@ def reject_activity(
 @router.get("/{campaign_id}/payouts")
 def list_payouts(campaign_id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
     _get_campaign(db, campaign_id)
-    payouts = db.query(CampaignPayout).filter(CampaignPayout.campaign_id == campaign_id).order_by(CampaignPayout.id).all()
+    payouts = (
+        db.query(CampaignPayout)
+        .filter(CampaignPayout.campaign_id == campaign_id)
+        .options(selectinload(CampaignPayout.rider), selectinload(CampaignPayout.assignment))
+        .order_by(CampaignPayout.id)
+        .all()
+    )
     return [_payout_dict(p) for p in payouts]
 
 
@@ -1768,7 +1787,7 @@ def rider_campaigns(
         vehicle_open = or_(vehicle_open, ("," + Campaign.eligible_vehicle_categories + ",").like(f"%,{rider.vehicle_category},%"))
     # Riders only discover campaigns once their profile is approved.
     approval_message = svc.approval_block_message(rider)
-    candidates = [] if approval_message else query.filter(vehicle_open).order_by(Campaign.start_date, Campaign.id).all()
+    candidates = [] if approval_message else query.filter(vehicle_open).options(*svc.LIST_LOAD).order_by(Campaign.start_date, Campaign.id).all()
     active = svc.current_assignment(db, rider.id)
     public, hidden, cards = [], {}, []
     for c in candidates:

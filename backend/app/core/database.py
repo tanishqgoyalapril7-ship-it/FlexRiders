@@ -1,3 +1,5 @@
+import os
+
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -11,22 +13,25 @@ if database_url.startswith("postgres://"):
 if database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
-connect_args = {}
-if database_url.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+def engine_options(url: str, production: bool, always_on: bool):
+    """(pool_args, connect_args) for create_engine.
 
-pool_args = {}
-if settings.VERCEL and not database_url.startswith("sqlite"):
-    # Serverless: many short-lived instances. Don't hold idle connections; use Supabase's transaction
-    # pooler (port 6543) in DATABASE_URL so each request borrows a pooled connection.
-    pool_args = {"poolclass": NullPool}
-    connect_args = {"connect_timeout": 15}
-elif not database_url.startswith("sqlite"):
+    production: VERCEL=1 (the name is historical: it means "production"). always_on: an always-running
+    server (Render sets RENDER=true). Only real serverless hosting skips the pool: on an always-running
+    server a fresh database connection per request costs ~0.3-0.6 s of TCP/TLS/login before the first query."""
+    if url.startswith("sqlite"):
+        return {}, {"check_same_thread": False}
+    if production and not always_on:
+        # Serverless: many short-lived instances. Don't hold idle connections; use Supabase's transaction
+        # pooler (port 6543) in DATABASE_URL so each request borrows a pooled connection.
+        return {"poolclass": NullPool}, {"connect_timeout": 15}
     # Supabase's session pooler allows 15 clients per project; stay well under it so the
-    # dev server, tests and scripts can run side by side.
+    # server, tests and scripts can run side by side.
     # A request waits at most 10s for a free connection, so slow periods fail fast instead of piling up.
-    pool_args = {"pool_size": 5, "max_overflow": 3, "pool_recycle": 300, "pool_timeout": 10}
-    connect_args = {"connect_timeout": 15}
+    return {"pool_size": 5, "max_overflow": 3, "pool_recycle": 300, "pool_timeout": 10}, {"connect_timeout": 15}
+
+
+pool_args, connect_args = engine_options(database_url, bool(settings.VERCEL), bool(os.environ.get("RENDER")))
 
 engine = create_engine(
     database_url,

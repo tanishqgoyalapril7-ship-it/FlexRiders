@@ -20,7 +20,7 @@ const MODELS: Record<Kind, { url: string; length: number; flip: boolean; label: 
 
 };
 
-type Api = { show: (kind: Kind) => void; brand: (b: Brand) => void };
+type Api = { show: (kind: Kind) => void; brand: (b: Brand) => void; preload: (kind: Kind) => void };
 
 function webglAvailable() {
   try {
@@ -236,7 +236,9 @@ export default function Showroom3D() {
 
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      // Phones: a little lower pixel density (about 25% fewer pixels to shade each frame); desktops as before.
+      const phone = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 1.75));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.1;
@@ -632,9 +634,18 @@ export default function Showroom3D() {
       const v = new THREE.Vector3();
       const normal = new THREE.Vector3();
       const toCamera = new THREE.Vector3();
+      let lastDraw = 0;
       const frame = (now: number) => {
         raf = 0;
         if (disposed || !visible || document.hidden) return;
+        // While the vehicle is only turning slowly by itself, 30 frames a second look the same and cost
+        // half the work; dragging, the brand preview and the entrance animation stay at full rate.
+        const idling = !dragging && now >= focusUntil && now - shownAt > 900;
+        if (idling && now - lastDraw < 1000 / 30 - 2) {
+          raf = requestAnimationFrame(frame);
+          return;
+        }
+        lastDraw = now;
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
         if (!dragging && now < focusUntil) {
@@ -719,6 +730,8 @@ export default function Showroom3D() {
 
       api.current = {
         show: (k) => void show(k).catch(() => setFailed(true)),
+        // The bike (with its rider) is only fetched when a visitor shows interest in it: most never switch.
+        preload: (k) => void load(k).catch(() => {}),
         brand: (b) => {
           brandNow = b;
           if (panelTex) {
@@ -743,8 +756,6 @@ export default function Showroom3D() {
       if (disposed) return;
       setReady(true);
       kick();
-      // Fetch the bike once the first model is up, so switching is instant.
-      window.setTimeout(() => void load("bike").catch(() => {}), 1500);
 
       cleanup = () => {
         cancelAnimationFrame(raf);
@@ -813,7 +824,16 @@ export default function Showroom3D() {
         <div className={s.controls}>
           <div className={s.toggle} role="group" aria-label="Vehicle">
             {(Object.keys(MODELS) as Kind[]).map((k) => (
-              <button key={k} type="button" className={kind === k ? s.on : ""} aria-pressed={kind === k} onClick={() => choose(k)}>
+              <button
+                key={k}
+                type="button"
+                className={kind === k ? s.on : ""}
+                aria-pressed={kind === k}
+                onClick={() => choose(k)}
+                onPointerEnter={() => api.current?.preload(k)}
+                onFocus={() => api.current?.preload(k)}
+                onTouchStart={() => api.current?.preload(k)}
+              >
                 {MODELS[k].label}
               </button>
             ))}

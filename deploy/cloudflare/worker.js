@@ -49,6 +49,22 @@ async function proxyApi(request, env, url) {
   return res;
 }
 
+/** 3D models (/models/*.glb): the pre-compressed copy (built by build.sh) when the browser takes gzip. */
+async function serveModel(request, env, url) {
+  if (/\bgzip\b/.test(request.headers.get("Accept-Encoding") || "")) {
+    const gz = await env.ASSETS.fetch(new Request(new URL(url.pathname + ".gz", url), request));
+    if (gz.ok || gz.status === 304) {
+      const headers = new Headers(gz.headers);
+      headers.set("Content-Type", "model/gltf-binary");
+      headers.set("Content-Encoding", "gzip");
+      headers.set("Vary", "Accept-Encoding");
+      // "manual": the body is already gzip; Cloudflare must pass it on as it is.
+      return new Response(gz.status === 304 ? null : gz.body, { status: gz.status, headers, encodeBody: "manual" });
+    }
+  }
+  return env.ASSETS.fetch(request);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -58,6 +74,7 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (isApi(path)) return harden(await proxyApi(request, env, url), path);
+    if (path.startsWith("/models/") && path.endsWith(".glb")) return harden(await serveModel(request, env, url), path);
 
     if (isDashboard(path)) {
       // Files (scripts, icons, service worker) are served as they are; every other dashboard address
