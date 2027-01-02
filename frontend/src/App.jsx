@@ -360,6 +360,14 @@ export default function App() {
     }
   };
 
+  // Pending Approval → Approve all (one request for the whole list).
+  const handleApproveRiders = async (ids) => {
+    const res = await api.bulkApproveRiders(ids);
+    const skipped = res.skipped ? ` ${res.skipped} were no longer pending.` : '';
+    toast.success(`${res.approved} rider${res.approved === 1 ? '' : 's'} approved.${skipped}`);
+    await refreshAllData();
+  };
+
   const handleRejectRider = (idOrRider, presetReason) => {
     const rider = riderById(idOrRider);
     if (presetReason) {
@@ -681,6 +689,7 @@ export default function App() {
     archivedRiders,
     onViewRider: handleViewRiderFull,
     onApproveRider: handleApproveRider,
+    onApproveRiders: handleApproveRiders,
     onRejectRider: handleRejectRider,
     onAddNewRider: () => setRiderForm({}),
     onAssignBrand: (r) => setAssignTarget({ rider: r }),

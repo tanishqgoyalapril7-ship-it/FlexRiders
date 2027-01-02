@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Search, Eye, Pencil, Trash2, UserPlus, MessageCircle } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, UserPlus, MessageCircle, CheckCheck } from 'lucide-react';
+import { ConfirmDialog } from '../components/CampaignModals';
 import { WhatsAppBulkInvite, WhatsAppInviteButton, invitedLabel } from '../components/WhatsAppInvite';
 import { RiderAvatar } from '../components/AdminCrud';
 import { useCityName } from '../components/CitySwitcher';
@@ -22,6 +23,7 @@ export default function RidersView({
   setFilterStatus,
   onViewRider,
   onApproveRider,
+  onApproveRiders,
   onRejectRider,
   onAddNewRider,
   onAssignBrand,
@@ -32,6 +34,7 @@ export default function RidersView({
   showTabs = true,
 }) {
   const [bulkInvite, setBulkInvite] = useState(false);
+  const [approvingAll, setApprovingAll] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const cityName = useCityName(); // City is chosen in the top bar
   const [vehicleFilter, setVehicleFilter] = useState('ALL');
@@ -49,6 +52,8 @@ export default function RidersView({
     const matchesVehicle = vehicleFilter === 'ALL' || (vehicleFilter === 'NONE' ? !r.vehicle_category : r.vehicle_category === vehicleFilter);
     return matchesStatus && matchesSearch && matchesVehicle;
   });
+  // Approve all: the pending riders the current search and filters show.
+  const approvable = filterStatus === 'PENDING' && onApproveRiders ? filteredRiders.filter((r) => r.status === 'PENDING' && !r.archived_at) : [];
 
   return (
     <div className="page-container">
@@ -59,6 +64,12 @@ export default function RidersView({
           <p className="page-subtitle">Review applications, assign brands, and manage rider fleet</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {approvable.length > 0 ? (
+            <button className="btn-approve-all" onClick={() => setApprovingAll(true)} title="Approve every pending rider shown below">
+              <CheckCheck size={16} />
+              <span>Approve All ({approvable.length})</span>
+            </button>
+          ) : null}
           <button className="btn-whatsapp" onClick={() => setBulkInvite(true)} title="Send the WhatsApp community invite to many riders">
             <MessageCircle size={16} />
             <span>WhatsApp Invites</span>
@@ -245,6 +256,17 @@ export default function RidersView({
           </table>
         </div>
       </div>
+      {approvingAll ? (
+        <ConfirmDialog
+          title="Approve all pending riders"
+          message={`Approve ${approvable.length} pending rider${approvable.length === 1 ? '' : 's'}${
+            term || vehicleFilter !== 'ALL' ? ' matching your search and filters' : ''
+          }? Each one gets the "Registration Approved" notification, the same as approving them one by one.`}
+          confirmLabel={`Approve ${approvable.length}`}
+          onConfirm={() => onApproveRiders(approvable.map((r) => r.id))}
+          onClose={() => setApprovingAll(false)}
+        />
+      ) : null}
       {bulkInvite ? <WhatsAppBulkInvite riders={riders} onClose={() => setBulkInvite(false)} onInvited={onWhatsappInvited} /> : null}
     </div>
   );

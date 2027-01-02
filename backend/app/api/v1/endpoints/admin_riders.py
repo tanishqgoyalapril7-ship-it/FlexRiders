@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import or_, desc
 from app.core.database import get_db
-from app.models.all_models import Rider, RiderBrandAssignment, User, RiderStatus
+from app.models.all_models import AuditLog, Notification, Rider, RiderBrandAssignment, User, RiderStatus
 from app.schemas.all_schemas import (
     AdminRiderCreate,
     AdminRiderUpdate,
@@ -22,6 +22,7 @@ from app.services import data_admin_service as das
 from app.services.rider_service import commit_with_selfie, generate_next_rider_id, store_selfie
 from app.core.security import get_password_hash, UserRole
 from typing import List, Optional
+from pydantic import BaseModel
 
 router = APIRouter()
 
@@ -231,6 +232,64 @@ def get_rider_detail(
     )
 
 
+APPROVED_TITLE = "Registration Approved"
+APPROVED_MESSAGE = "Your registration has been approved. A brand assignment will be made shortly to activate your account."
+MAX_BULK_APPROVE = 500
+
+
+class BulkApproveIn(BaseModel):
+    ids: List[int]
+
+
+@router.post("/bulk-approve")
+def bulk_approve_riders(
+    payload: BulkApproveIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Pending Approval → Approve all: approves every listed rider that is still PENDING (archived ones are
+    skipped). Same result per rider as approving them one by one (status, audit entry, notification), saved
+    in one transaction so a long list is one quick request."""
+    ids = set(payload.ids)
+    if not ids:
+        raise HTTPException(status_code=400, detail="No riders selected.")
+    if len(ids) > MAX_BULK_APPROVE:
+        raise HTTPException(status_code=400, detail=f"Approve at most {MAX_BULK_APPROVE} riders at a time.")
+    riders = (
+        db.query(Rider)
+        .filter(Rider.id.in_(ids), Rider.status == RiderStatus.PENDING, Rider.archived_at.is_(None))
+        .order_by(Rider.id)
+        .all()
+    )
+    admin_email = admin.email or admin.phone
+    for rider in riders:
+        rider.status = RiderStatus.APPROVED
+        db.add(
+            AuditLog(
+                admin_id=admin.id,
+                admin_email=admin_email,
+                action="RIDER_APPROVED",
+                target_type="RIDER",
+                target_id=rider.rider_id,
+                details=f"Rider {rider.full_name} ({rider.rider_id}) approved by {admin_email} (approve all)",
+                ip_address="127.0.0.1",
+            )
+        )
+        if rider.user_id:
+            db.add(
+                Notification(
+                    user_id=rider.user_id,
+                    is_admin_notification=False,
+                    title=APPROVED_TITLE,
+                    message=APPROVED_MESSAGE,
+                    category="REGISTRATION",
+                    reference_id=rider.rider_id,
+                )
+            )
+    db.commit()
+    return {"approved": len(riders), "skipped": len(ids) - len(riders), "ids": [r.id for r in riders]}
+
+
 @router.patch("/{id}/approve")
 def approve_rider(
     id: int,
@@ -261,8 +320,8 @@ def approve_rider(
         send_notification(
             db=db,
             user_id=rider.user_id,
-            title="Registration Approved",
-            message="Your registration has been approved. A brand assignment will be made shortly to activate your account.",
+            title=APPROVED_TITLE,
+            message=APPROVED_MESSAGE,
             category="REGISTRATION",
             reference_id=rider.rider_id,
         )
